@@ -534,9 +534,9 @@ class ZshTest(Home):
 class DocsTest(Home):
     def test_shared_decks_use_the_same_personality_names_and_rules(self):
         from cmux_wrapped import aggregate
-        template = (Path(aggregate.__file__).parent / "template.html").read_text(encoding="utf-8")
+        source = (Path(__file__).parent.parent / "web/deck/data.ts").read_text(encoding="utf-8")
         for key, name, rule, _ in aggregate.PERSONALITIES:
-            self.assertIn('"%s": ["%s", "%s"]' % (key, name, rule), template)
+            self.assertIn('"%s": ["%s", "%s"]' % (key, name, rule), source)
 
     def test_landing_page_deck_is_current(self):
         from cmux_wrapped import deck

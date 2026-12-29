@@ -1,4 +1,4 @@
-"""Rebuild docs/demo.html from the sample data. Run after changing the template or the sample."""
+"""Rebuild docs/demo.html from the sample data. Run after changing the sample, or the deck (which is built first: npm run deck, in web/)."""
 
 import sys
 from pathlib import Path

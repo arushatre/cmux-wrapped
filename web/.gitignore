@@ -1,7 +1,7 @@
 node_modules/
 .next/
 .probe/
-/deck/
+/old/demo.html
 /public/*.woff2
 /public/OFL.txt
 /public/sample.png

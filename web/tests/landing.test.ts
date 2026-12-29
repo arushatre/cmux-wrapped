@@ -84,13 +84,16 @@ test("the sample deck is public and labelled, runs only its own code, and asks f
   const { status, text, header } = await get("/demo"), policy = header("content-security-policy")!;
   assert.deepEqual([status, header("content-type"), header("x-robots-tag")], [200, "text/html; charset=utf-8", null]);
   assert.match(text, /<title>Sample deck: cmux Wrapped<\/title>\n<meta name="description" content="[^"]+made-up data/);
-  assert.doesNotMatch(text, /noindex|http-equiv/);
+  // React's own code has words like "http-equiv" in it, so the page is checked without its script, and the script by itself.
+  const script = /<script>([^]*?)<\/script>/.exec(text)![1], markup = text.replace(script, () => "");
+  assert.doesNotMatch(markup, /noindex|http-equiv/);
   assert.match(text, /"sample": true/);
   const sha = (pattern: RegExp) => [...text.matchAll(pattern)].map(([, inline]) => `'sha256-${createHash("sha256").update(inline).digest("base64")}'`).join(" ");
   // Exact, so nothing that loads from an address can be added, and two policies can't hide in one header.
   assert.equal(policy, `default-src 'none'; script-src ${sha(/<script>([^]*?)<\/script>/g)}; style-src 'unsafe-hashes' ${sha(/<style>([^]*?)<\/style>/g)} ${sha(/ style="([^"]*)"/g)}; `
     + "font-src data:; img-src data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'");
-  assert.doesNotMatch(text, /(?:src|href)="(?!\/")|url\((?!data:)|@import|\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket/);
+  assert.doesNotMatch(markup, /(?:src|href)="(?!\/")|url\((?!data:)|@import/);
+  assert.doesNotMatch(script, /\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket|\bimport\(/);
 });
 
 test("the privacy page names everything an upload can hold", async () => {

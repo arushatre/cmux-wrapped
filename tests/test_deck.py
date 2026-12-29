@@ -1,48 +1,59 @@
 """What the deck page itself does: its security policy, and which names reach a saved image."""
 
+import base64
+import hashlib
 import json
 import re
 import shutil
 import subprocess
 import unittest
+from pathlib import Path
 
 from cmux_wrapped import aggregate, deck, demo
 from tests.helpers import Home, at
 
-# Just enough of a browser for the page's own script: every part of the page answers anything, and text drawn on a
-# canvas is noted.
-BROWSER = r"""
-const drawn = [], ids = {}, box = { checked: false };
-function part(kept = {}) {
-  return new Proxy(function () {}, {
-    get: (_, k) => k in kept ? kept[k] : k === Symbol.toPrimitive ? () => 0 : k === Symbol.iterator ? function* () {} : part(),
-    set: (_, k, v) => { kept[k] = v; return true; }, apply: () => part() });
-}
-const canvas = { getContext: () => part({ measureText: (t) => ({ width: t.length * 10 }), fillText: (t) => drawn.push(t) }) };
-ids.stats = { textContent: require("fs").readFileSync(0, "utf8") };
-ids.names = part({ querySelector: () => box });
-globalThis.document = part({ getElementById: (id) => ids[id] = ids[id] || part(), createElement: () => part({ ...canvas }) });
-Object.assign(globalThis, { addEventListener() {}, getComputedStyle: () => part(), history: part(), innerWidth: 1000, innerHeight: 800, location: { hash: "" } });
-"""
+ROOT = Path(__file__).resolve().parent.parent
+
+# Draws every image the way the page does, from the deck's own source, on a canvas that only notes the words.
 SAVE = r"""
-const text = (press) => { drawn.length = 0; press(); return drawn.join("|").replace(/\u200b/g, ""); };
-const out = cards.map((card, i) => {
-  show(i, false);
-  const saved = [false, true].map((on) => { box.checked = on; return text(save); });
-  return { lead: card.lead, images: saved, summary: text($("post").onclick), box: !$("names").hidden };
-});
-process.stdout.write(JSON.stringify(out));
+const drawn = [];
+globalThis.document = { createElement: () => ({ getContext: () => new Proxy({ font: "", measureText: (t) => ({ width: t.length * 10 }), fillText: (t) => drawn.push(t),
+  createLinearGradient: () => ({ addColorStop() {} }) }, { get: (o, k) => k in o ? o[k] : () => {} }) }) };
+const [{ readData }, { coverage, forImage, makeCards, offersNames }, { paint }] = await Promise.all(["data", "cards", "image"].map((name) => import(`${process.argv[1]}/${name}.ts`)));
+const data = readData(JSON.parse(require("fs").readFileSync(0, "utf8"))), deck = makeCards(data);
+const text = (at, named, height) => { drawn.length = 0; paint(forImage(deck, at, named), { height, coverage: coverage(data.stats) }); return drawn.join("|").replace(/\u200b/g, ""); };
+process.stdout.write(JSON.stringify(deck.cards.map((card, at) => ({ lead: card.lead, images: [text(at, false), text(at, true)], summary: text(at, false, 1350), box: offersNames(card, data) }))));
 """
+
+
+def runs_typescript():
+    """The deck's source is TypeScript, which Node runs as it is from 22.18."""
+    node = shutil.which("node")
+    version = subprocess.run([node, "-p", "process.versions.node"], capture_output=True, text=True).stdout if node else "0.0"
+    return tuple(map(int, version.split(".")[:2])) >= (22, 18)
 
 
 class DeckTest(Home):
     def test_the_deck_may_load_nothing(self):
         html = deck.render(demo.stats())
         policies = re.findall(r'<meta http-equiv="Content-Security-Policy" content="([^"]*)">', html)
-        self.assertEqual(policies, ["default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; "
-                                    "font-src data:; img-src data: blob:"])
+        # The one script and the one style in the file, by hash, so that nothing else can run, whatever the data holds.
+        script, style = (re.findall(r"<%s>(.*?)</%s>" % (tag, tag), html, re.S) for tag in ("script", "style"))
+        self.assertEqual((len(script), len(style)), (1, 1))
+        sha = ["'sha256-%s'" % base64.b64encode(hashlib.sha256(text.encode()).digest()).decode() for text in script + style]
+        self.assertEqual(policies, ["default-src 'none'; script-src %s; style-src %s; font-src data:; img-src data: blob:; "
+                                    "base-uri 'none'; form-action 'none'" % tuple(sha)])
+        self.assertIsNone(re.search(r"url\((?!data:)|@import", style[0]))
         # A policy covers only what comes after it.
         self.assertLess(html.index(policies[0]), min(html.index("<style"), html.index("<script")))
+
+    def test_the_built_deck_is_as_new_as_its_source(self):
+        """The same sum as in web/scripts/build-deck.mjs. It goes by content, because Git doesn't keep file times."""
+        web = ROOT / "web"
+        files = [p for p in (web / "deck").rglob("*") if p.suffix in (".ts", ".tsx", ".css", ".html", ".woff2")]
+        names = sorted(p.relative_to(web).as_posix() for p in files + [web / "scripts/build-deck.mjs", web / "package.json"])
+        source = hashlib.sha256("".join("%s\0%s\n" % (n, hashlib.sha256((web / n).read_bytes()).hexdigest()) for n in names).encode())
+        self.assertIn('<meta name="deck-source" content="%s">' % source.hexdigest(), deck.render({}), "run: npm run deck, in web/")
 
     def custom_agents(self):
         """20 minutes of one custom agent, 1 of another and 1 of Claude, in two projects, with W1 left alone for 3 days."""
@@ -70,13 +81,12 @@ class DeckTest(Home):
 
     def cards(self):
         stats = aggregate.build(2026, now=at("2026-03-10 00:00:00"))
-        script = re.findall(r"<script>(.*?)</script>", deck.render(stats), re.S)[0]
-        done = subprocess.run(["node", "-e", BROWSER + script + SAVE], input=json.dumps(stats), capture_output=True,
-                              text=True, encoding="utf-8")
+        done = subprocess.run(["node", "--input-type=commonjs", "-e", "(async () => {%s})()" % SAVE, str(ROOT / "web/deck")],
+                              input=json.dumps(stats), capture_output=True, text=True, encoding="utf-8")
         self.assertEqual(done.returncode, 0, done.stderr[-2000:])
         return json.loads(done.stdout)
 
-    @unittest.skipUnless(shutil.which("node"), "needs Node to run the page's script")
+    @unittest.skipUnless(runs_typescript(), "needs Node 22.18 or newer to run the deck's source")
     def test_an_agent_named_like_a_part_of_javascript_is_a_custom_agent(self):
         self.write_events([self.hook("2026-03-02 09:0%d:00" % i, hook, "s", "constructor")
                            for i, hook in ((0, "UserPromptSubmit"), (6, "Stop"))])
@@ -86,7 +96,7 @@ class DeckTest(Home):
         self.assertIn("|constructor|1 session", real)
         self.assertIn("|Other agents|1 session", safe)
 
-    @unittest.skipUnless(shutil.which("node"), "needs Node to run the page's script")
+    @unittest.skipUnless(runs_typescript(), "needs Node 22.18 or newer to run the deck's source")
     def test_saved_images_have_real_names_only_when_asked(self):
         self.custom_agents()
         cards = self.cards()

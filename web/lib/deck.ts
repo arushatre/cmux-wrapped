@@ -3,10 +3,10 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-const template = readFileSync(path.join(process.cwd(), "deck/template.html"), "utf8");
-const display = readFileSync(path.join(process.cwd(), "deck/display.woff2"), "base64");
-const text = readFileSync(path.join(process.cwd(), "deck/text.woff2"), "base64");
-const demo = readFileSync(path.join(process.cwd(), "deck/demo.html"), "utf8");
+const template = readFileSync(path.join(process.cwd(), "old/template.html"), "utf8");
+const display = readFileSync(path.join(process.cwd(), "old/display.woff2"), "base64");
+const text = readFileSync(path.join(process.cwd(), "old/text.woff2"), "base64");
+const demo = readFileSync(path.join(process.cwd(), "old/demo.html"), "utf8");
 /** Without the deck's own security rules: a header replaces them. */
 const bare = (page: string) => page.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>\n/, "");
 

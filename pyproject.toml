@@ -9,7 +9,7 @@ description = "An unofficial recap deck for people who live in cmux. Nothing lea
 readme = "README.md"
 requires-python = ">=3.9"
 license = "MIT"
-license-files = ["LICENSE", "src/cmux_wrapped/assets/OFL.txt"]
+license-files = ["LICENSE", "src/cmux_wrapped/assets/OFL.txt", "src/cmux_wrapped/assets/React-LICENSE.txt"]
 authors = [{ name = "cmux-wrapped contributors" }]
 keywords = ["cmux", "terminal", "recap", "wrapped", "ai-agents"]
 classifiers = [
