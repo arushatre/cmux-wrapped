@@ -324,6 +324,19 @@ class CollectTest(Home):
         self.assertEqual(self.rows(), [{"t": utc(t), "state": "present", "active": "W1", "open": [
             {"id": "W1", "name": "alpha", "folder": "/work/alpha"}, {"id": "W2", "name": "Beta", "folder": "/work/beta"}]}])
 
+    def test_a_missing_answer_from_cmux_is_not_a_change(self):
+        # Answers: A, none, A, none, B, then away without an answer, then B again, also for a poller that just started.
+        a, b = ([{"id": "W1", "name": "x", "folder": "/x"}], "W1"), ([], None)
+        none, p, t = (None, None), self.poller(), at("2026-03-02 09:00:00")
+        for i, (answer, idle) in enumerate(((a, 0), (none, 0), (a, 0), (none, 0), (b, 0), (none, 2000), (b, 2045), (b, 2090))):
+            if i == 7:
+                p = self.poller()
+            p.idle = lambda: float(idle)
+            with mock.patch.object(collect, "snapshot", lambda: answer):
+                p.tick(t + 45 * i)
+        self.assertEqual([(r["state"], r["open"], r["active"]) for r in self.rows()],
+                         [("present", *a), ("present", *b), ("away", *none)])
+
     def test_a_lone_surrogate_is_saved_and_still_makes_a_deck(self):
         self.write_events([self.hook("2026-03-02 09:00:00", "UserPromptSubmit", cwd="/work/x\ud800y")])
         store = collect.EventStore()
@@ -409,6 +422,9 @@ class CollectTest(Home):
 
     def test_poller_marks_a_missed_stretch_asleep(self):
         t = at("2026-03-02 23:00:00")
+        clock = mock.patch.object(collect.time, "monotonic", return_value=0.0)  # or the first scan's own time shows
+        clock.start()
+        self.addCleanup(clock.stop)
         self.poller().tick(t)
         for _ in range(2):  # killed and restarted right after waking: still one asleep row
             self.poller().tick(t + 8 * 3600)

@@ -372,6 +372,7 @@ class Poller:
         self.log, self.sessions = Log("workspaces"), Log("sessions")
         rows = self.log.recent(1 << 20)
         self.last = rows[-1] if rows else None
+        self.known = next(((r["open"], r.get("active")) for r in reversed(rows) if r.get("open") is not None), None)
         self.state_path = paths.data_dir() / "poller-state.json"
         state = paths.read_json(self.state_path)
         self.last_tick = parse_ts(state.get("last_tick"))
@@ -384,6 +385,8 @@ class Poller:
         record = {"t": iso(t), **record}
         self.log.write([(t, record)], now)
         self.last = record  # only now, so that a failed write is tried again
+        if record.get("open") is not None:
+            self.known = record["open"], record["active"]
 
     def tick(self, now: float) -> None:
         idle, slept = self.idle(), self.slept()
@@ -395,7 +398,8 @@ class Poller:
             self._write(self.last_tick, {"state": "asleep", **touched, **({"slept": True} if real else {})}, now)
         open_now, active = snapshot()
         record = {"state": "away" if idle > AWAY else "present", "open": open_now, "active": active}
-        if not self.last or {k: self.last.get(k) for k in record} != record:
+        # cmux not answering for once is no change, and neither is the same answer after that.
+        if not self.last or self.last["state"] != record["state"] or open_now is not None and (open_now, active) != self.known:
             changed = self.last is not None and self.last["state"] not in ("asleep", record["state"])
             # Away starts at the last touch, not 15 minutes later when we notice.
             t = max(now - idle, parse_ts(self.last["t"])) if changed else now
