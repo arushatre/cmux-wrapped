@@ -372,6 +372,11 @@ def _project(cwd: str, cache: dict) -> tuple[str, str]:
     return cache[cwd]
 
 
+def _agent(name: str, hide: bool) -> str:
+    """An unknown agent's name can be the user's own words, so a deck without names calls it "other"."""
+    return "other" if hide and name not in sources.AGENTS and name != "unknown" else name
+
+
 def _alias(i: int) -> str:
     return "Project " + (chr(65 + i) if i < 26 else str(i + 1))
 
@@ -559,7 +564,7 @@ def build(year: Optional[int] = None, month: Optional[int] = None, hide_names: b
     # Agent runs
     runs = [(max(a, start), min(b, end), agent) for a, b, agent in _runs(hooks) if b > start and a < end]
     agent_total = sum(b - a for a, b, _ in runs)
-    at_once = elsewhere = 0
+    at_once = elsewhere = agent_count = 0
     if agent_total >= 60:
         agent_days: Counter = Counter()
         for a, b in _split_hours([(a, b) for a, b, _ in runs]):
@@ -569,7 +574,8 @@ def build(year: Optional[int] = None, month: Optional[int] = None, hide_names: b
         at_once, when = _most_at_once([(a, b) for a, b, _ in runs])
         dated("agents_at_once", first, last, count=at_once, at=iso(when))
         a, b, agent = max(runs, key=lambda r: r[1] - r[0])
-        dated("longest_run", first, last, seconds=round(b - a), start=iso(a), end=iso(b), agent=agent or "unknown")
+        dated("longest_run", first, last, seconds=round(b - a), start=iso(a), end=iso(b),
+              agent=_agent(agent or "unknown", hide_names))
         front = _merge(_key_spans(events))
         if front:  # without any window events there is no telling
             elsewhere = sum(y - x for a, b, _ in runs for x, y in _subtract([(a, b)], front))
@@ -679,9 +685,9 @@ def build(year: Optional[int] = None, month: Optional[int] = None, hide_names: b
             sessions[named[session], session] += sessions.pop(("", session))
     if sessions:
         spans = [t for times in sessions.values() for t in times]
-        by_agent, talk = Counter(agent or "unknown" for agent, _ in sessions), Counter()
-        for p in prompts:
-            talk[p.get("agent") or "unknown"] += 1
+        agent_count = len({agent or "unknown" for agent, _ in sessions})
+        by_agent = Counter(_agent(agent or "unknown", hide_names) for agent, _ in sessions)
+        talk = Counter(_agent(p.get("agent") or "unknown", hide_names) for p in prompts)
         agents = {"sessions": len(sessions), "list": [
             {"agent": a, "sessions": n, "prompts": talk[a]} for a, n in by_agent.most_common()]}
         for mid, message in sources.read_tokens({session for _, session in sessions}).items():
@@ -703,7 +709,7 @@ def build(year: Optional[int] = None, month: Optional[int] = None, hide_names: b
     if stats:
         night = sum(datetime.fromtimestamp(p["t"]).hour in (22, 23, 0, 1, 2, 3, 4) for p in prompts)
         facts = {"prompts": len(prompts), "night": night / len(prompts) if prompts else 0, "peak": peak,
-                 "agents": len(stats.get("agents", {}).get("list", [])), "block": longest, "focus": focus_total,
+                 "agents": agent_count, "block": longest, "focus": focus_total,
                  "switches": stats.get("switches", {}).get("count", 0), "prompt_days": len(prompt_days),
                  "at_once": at_once, "agent_time": agent_total, "unattended": elsewhere}
         key, name, rule, _ = next(p for p in PERSONALITIES if p[3](facts))

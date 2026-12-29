@@ -44,7 +44,7 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--version", action="version", version=__version__)
     p.add_argument("--year", type=_year, help="the year to show (default: this year, or last year in January)")
     p.add_argument("--month", type=_month, metavar="[YYYY-]MM", help="show one month, by default the latest one")
-    p.add_argument("--hide-names", action="store_true", help="hide project and workspace names in the whole deck")
+    p.add_argument("--hide-names", action="store_true", help="hide project, workspace and custom agent names in the whole deck")
     p.add_argument("--demo", action="store_true", help="show a deck of sample data; needs no cmux")
     p.add_argument("--with-zsh", action="store_true", help="add your top zsh commands, from all terminals")
     p.add_argument("--output", type=Path, metavar="FILE", help="write the deck here instead of ~/.cmux-wrapped")

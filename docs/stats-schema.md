@@ -11,7 +11,7 @@ Times ending in `Z` are UTC. Days (`YYYY-MM-DD`), hours and weekdays are local. 
 | `schema_version` | `1` |
 | `tool_version`, `generated_at` | What built the file, and when |
 | `sample` | `true` only for `--demo` |
-| `names_hidden` | `true` if built with `--hide-names`; project names are then "Project A" and so on, and the workspace name is "Workspace A" |
+| `names_hidden` | `true` if built with `--hide-names`; project names are then "Project A" and so on, the workspace name is "Workspace A", and agents cmux doesn't know are `other` |
 | `requested` | `{year, month}` asked for; `month` may be `null` |
 | `range` | `{from, to, days}` really covered by any stat, or `null` if there is no data |
 | `stats` | See below |
@@ -35,7 +35,7 @@ A key is missing when there wasn't enough data. Every entry except `personality`
 | `streak` | `days` (most days in a row with a prompt), `start`, `end` |
 | `agent_time` | `seconds` (all agent runs added up), `runs`, `by_day` `{day: seconds}` |
 | `agents_at_once` | `count`, `at` |
-| `longest_run` | `seconds`, `start`, `end`, `agent` (`unknown` if not named) |
+| `longest_run` | `seconds`, `start`, `end`, `agent` (`unknown` if not named, `other` as above) |
 | `unattended` | `seconds` (agent time with no cmux window as the key window), `of` (all agent time); only if there are window events |
 | `tools` | `count` (tool calls), `subagents` (finished), `list` of up to 5 `{name, count}`; names outside a built-in list are `Custom tools` |
 | `prompts` | Typed ones only, without automatic messages: `count`, `active_days`, `by_day` `{day: count}`, `longest_characters` (if known) |

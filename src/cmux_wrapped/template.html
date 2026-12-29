@@ -191,6 +191,8 @@ const COVERAGE = (() => {
 const modelName = (m) => { const x = /^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?$/.exec(m); return x ? x[1][0].toUpperCase() + x[1].slice(1) + " " + x[2] + (x[3] ? "." + x[3] : "") : m; };
 const AGENTS = { claude: "Claude Code", codex: "Codex", pi: "Pi", amp: "Amp", cursor: "Cursor", opencode: "OpenCode", gemini: "Gemini", grok: "Grok", "hermes-agent": "Hermes Agent", copilot: "Copilot", codebuddy: "CodeBuddy", factory: "Factory", qoder: "Qoder", other: "Other agents", unknown: "Unnamed agent" };
 const agentName = (a) => AGENTS[a] || a;
+/* Any other agent's name can be the user's own words. */
+const custom = (list) => list.some((a) => !AGENTS[a]);
 const pick = (n, steps) => steps.find(([limit]) => n < limit)[1];
 const ALL = Infinity;
 const topDay = (byDay, fmt) => { const [d, v] = Object.entries(byDay).reduce((a, b) => b[1] > a[1] ? b : a); return date(d) + ", with " + fmt(v); };
@@ -403,7 +405,7 @@ const CARDS = [
     quip: pick(s.count, [[3, "One to do the work. One to undo it."], [5, "You weren\u2019t coding. You were chairing a meeting."], [9, "That isn\u2019t a workflow. That\u2019s a kitchen on a Saturday night."], [ALL, "Legally, this may be a small company."]]),
     unit: "Each pane is one agent session.", fine: (s.at ? "Reached on " + date(isoDay(s.at)) + " at " + time(s.at) + ". " : "") + "Subagents aren\u2019t counted here.", when: s,
     alt: s.count + " panes side by side", chart: (w, h) => mosaic(Math.min(s.count, 60), w, h, [INK, MAR, CHALK, ULT, ORC]) }),
-  (s = S.longest_run) => s && s.seconds >= 300 && ({ ground: ULT, ink: CHALK, lead: "The longest an agent kept going was", big: span(s.seconds), tail: s.agent === "unknown" ? "" : "That was " + agentName(s.agent) + ".",
+  (s = S.longest_run) => s && s.seconds >= 300 && ({ ground: ULT, ink: CHALK, lead: "The longest an agent kept going was", big: span(s.seconds), names: custom([s.agent]), tail: s.agent === "unknown" ? "" : "That was " + (s.agent === "other" ? "one of your other agents" : agentName(s.agent)) + ".",
     quip: pick(s.seconds, [[1200, "Long enough to make coffee. You made coffee, didn\u2019t you?"], [3600, "You said \u201cquick fix\u201d. It heard \u201cquest\u201d."], [10800, "Entire films are shorter, and have fewer edits."], [ALL, "It has seen things in that repository. It won\u2019t talk about them."]]),
     fine: "One session, with no quiet stretch over 10 minutes.", when: s,
     ...(s.start ? { unit: date(isoDay(s.start)) + ", " + time(s.start) + " to " + time(s.end) + ".", alt: "The day hour by hour, with the run filled in", chart: (w, h) => dayStrip(s.start, s.end, w, h, MAR, mix(ULT, CHALK, .16), CHALK) } : minutes(s.seconds, MAR)) }),
@@ -433,11 +435,11 @@ const CARDS = [
       unit: each("block", hours, 1500, "hour") + " The colour changes every 24 hours.", fine: (s.start ? "From " + date(isoDay(s.start)) + " to " + date(isoDay(s.end)) + ", when you " + (s.closed ? "closed it" : "came back") + ". " : "") + "Workspaces you never returned to or closed aren\u2019t counted.", when: s,
       alt: "A field of blocks", chart: (w, h) => waffle(Math.round(hours / k), w, h, (i) => Math.floor(i * k / 24) % 2 ? MAR : INK) }; },
   (s = S.agents) => { if (!s) return null;
-    const t = s.tokens, one = s.list.length === 1, mine = (s.list.find((a) => a.agent === "claude") || s).sessions, books = t ? t.output * .75 / 587287 : 0;
+    const t = s.tokens, one = s.list.length === 1 && s.list[0].agent !== "other", mine = (s.list.find((a) => a.agent === "claude") || s).sessions, books = t ? t.output * .75 / 587287 : 0;
     const list = s.list.map((a) => ({ name: agentName(a.agent), value: a.sessions, text: num(a.sessions || 0) + plural(a.sessions, " session") })).slice(0, 7);
     if (SHARED) list.forEach((l) => { l.value = 1; l.text = ""; });
-    return { ground: ORC, ink: INK, lead: t ? "Claude Code wrote you" : "You ran", big: t ? short(t.output) : num(s.sessions), tail: t ? "tokens" + (SHARED ? "" : " in " + num(mine) + plural(mine, " session")) : plural(s.sessions, "agent session"),
-      quip: t ? (books >= 1.5 ? "That\u2019s about " + num(Math.round(books)) + " copies of War and Peace. You skimmed the diff." : "Not quite War and Peace. Give it time.") : one ? "All with the same agent. Monogamy isn\u2019t dead." : "One of them is your favourite. The others can tell.",
+    return { ground: ORC, ink: INK, names: custom(s.list.map((a) => a.agent)), lead: t ? "Claude Code wrote you" : "You ran", big: t ? short(t.output) : num(s.sessions), tail: t ? "tokens" + (SHARED ? "" : " in " + num(mine) + plural(mine, " session")) : plural(s.sessions, "agent session"),
+      quip: t ? (books >= 1.5 ? "That\u2019s about " + num(Math.round(books)) + " copies of War and Peace. You skimmed the diff." : "Not quite War and Peace. Give it time.") : one ? "All with the same agent. Monogamy isn\u2019t dead." : s.list.length < 2 ? "" : "One of them is your favourite. The others can tell.",
       unit: SHARED ? "Agents used, most sessions first." : t && one ? "Tokens by kind." : "Sessions by agent.", fine: (t ? "Output tokens only, and only sessions cmux saw. Another " + short(t.cache_read) + " were re-read from cache." + (one ? "" : " Token counts exist only for Claude Code.") : "Only sessions cmux saw.") + (s.list.length > 7 ? " Showing the top 7 agents." : ""), when: s,
       alt: list.map((l) => l.name + " " + l.text).join(", "),
       chart: t && one && !SHARED ? (w, h) => rows([["Written to cache", t.cache_write], ["Output", t.output], ["Fresh input", t.input]].filter((k) => k[1]).sort((a, b) => b[1] - a[1]).map(([name, value]) => ({ name, value, text: short(value) })), w, h, INK, INK, ULT) : (w, h) => shares(list, w, h, [ULT, INK, VIR, CHALK, MAR]) }; },
@@ -457,12 +459,17 @@ const CARDS = [
 function isoDay(iso) { const d = new Date(iso); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
 const make = () => CARDS.map((f) => f()).filter(Boolean);
 const cards = make();
-/* The same cards with project and workspace names replaced, for images. */
+/* The same cards with project, workspace and custom agent names replaced, for images. */
 const safeCards = (() => {
-  const p = S.projects, n = S.neglected; if (DATA.names_hidden) return cards;
+  const p = S.projects, n = S.neglected, r = S.longest_run, a = S.agents; if (DATA.names_hidden) return cards;
   if (p) S.projects = { ...p, list: p.list.map((l, i) => ({ ...l, name: "Project " + "ABCDE"[i] })) };
   if (n && n.name) S.neglected = { ...n, name: "Workspace A" };
-  const out = make(); S.projects = p; S.neglected = n; return out;
+  if (r && custom([r.agent])) S.longest_run = { ...r, agent: "other" };
+  if (a) {
+    const other = a.list.filter((l) => !AGENTS[l.agent]), sessions = other.reduce((sum, l) => sum + l.sessions, 0);
+    if (other.length) S.agents = { ...a, list: a.list.filter((l) => AGENTS[l.agent]).concat({ agent: "other", sessions }).sort((x, y) => y.sessions - x.sessions) };
+  }
+  const out = make(); S.projects = p; S.neglected = n; S.longest_run = r; S.agents = a; return out;
 })();
 
 /* ---------- Draw ---------- */
@@ -564,7 +571,7 @@ function show(i, animate = true) {
   [...$("top").children].forEach((b, n) => { b.classList.toggle("done", n <= i); b.tabIndex = n === i ? 0 : -1; if (n === i) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current"); });
   if ($("top").contains(document.activeElement)) $("top").children[i].focus();
   $("prev").disabled = i === 0; $("next").disabled = i === cards.length - 1;
-  $("names").hidden = !card.named || DATA.names_hidden;
+  $("names").hidden = !(card.named || card.names) || DATA.names_hidden;
   $("post").hidden = !card.finale || SHARED;
   $("tip").hidden = true;
   $("live").textContent = [card.lead, card.big, card.tail, card.quip].filter(Boolean).join(" ");

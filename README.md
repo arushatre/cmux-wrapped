@@ -18,7 +18,7 @@ This is an unofficial community project. It is not affiliated with or endorsed b
 | --- | --- |
 | `cmux-wrapped` | Build this year's deck and open it. In January, last year's. |
 | `--year 2026`, `--month 2026-12` | Show another year, or one month |
-| `--hide-names` | Leave project and workspace names out of the whole deck |
+| `--hide-names` | Leave project, workspace and custom agent names out of the whole deck |
 | `--with-zsh` | Add your top commands from zsh history, in all terminals |
 | `--demo` | Show the sample deck |
 | `--output FILE`, `--no-open` | Choose where the deck goes; don't open it |
@@ -26,7 +26,7 @@ This is an unofficial community project. It is not affiliated with or endorsed b
 | `cmux-wrapped status` | Show what is being collected, and your link if you shared one |
 | `cmux-wrapped doctor` | Check the setup. The report has no personal data, so it's safe to paste into an issue. |
 
-In the deck, use the arrow keys, click, or swipe. **Save image** exports a 1080x1920 PNG, and on the last card **Save summary** exports a 1080x1350 image with the main numbers. Images show "Project A" and "Workspace A" instead of real names unless you tick **Names in image**.
+In the deck, use the arrow keys, click, or swipe. **Save image** exports a 1080x1920 PNG, and on the last card **Save summary** exports a 1080x1350 image with the main numbers. Images show "Project A", "Workspace A" and "Other agents" instead of your own names unless you tick **Names in image**.
 
 ## Install, for a fuller deck
 
@@ -71,7 +71,7 @@ uv tool uninstall cmux-wrapped
 - cmux's and Claude's files are only read. They are never written, locked or moved.
 - Prompt text, previews, command arguments, notification text, question answers and file contents are dropped before anything is saved. [`sanitize.py`](src/cmux_wrapped/sanitize.py) is a short allowlist you can check.
 - What is saved: event names and times, folder names, agent, model and tool names, counts, and whether a message was typed or automatic (a yes or no, worked out from its first characters). In Automation mode, also the names you or your agents gave workspaces. It lives in `~/.cmux-wrapped`, readable only by you.
-- A normal deck shows project names and one workspace name. Use `--hide-names` for one that contains none.
+- A normal deck shows project names, one workspace name and the names of any custom agents. Use `--hide-names` for one that contains none.
 
 If you run `share` and say yes, this is everything in the upload. It is built from [one short list](src/cmux_wrapped/online.py), and printed before you are asked:
 
