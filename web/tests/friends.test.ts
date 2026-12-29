@@ -299,7 +299,7 @@ test("the pages have the strict policy, nothing inline, and stay out of caches a
   for (const [who, place] of [[ann, at], [bob, at], [out, at], [ann, `/boards/${MISSING}`], [ann, "/join"], [out, "/join"], [ann, "/account"]] as const) {
     const { text, headers } = await who.get(place);
     assert.deepEqual(["content-security-policy", "cache-control", "x-robots-tag"].map((name) => headers.get(name)), [csp, "no-store", "noindex"], place);
-    assert(text.includes('<meta name="robots" content="noindex">'));
+    assert.match(text, /<meta name="robots" content="noindex"\/?>/);
     assert.doesNotMatch(text, /<style|<script(?! type="module" src="\/[a-z]+\.js"><\/script>)|\sstyle=|\son[a-z]+=/i);
     for (const [, file] of text.matchAll(/(?:src|href)="(\/[a-z]+\.(?:js|css))"/g)) assert.equal((await out.get(file)).status, 200, file);
   }

@@ -1,8 +1,9 @@
+import { pageRoute } from "../../components/reply.tsx";
 import { avatar, signedIn, type Person } from "../../lib/auth.ts";
 import { boardsOpen } from "../../lib/boards.ts";
 import { db, rpc } from "../../lib/db.ts";
 import { siteUrl } from "../../lib/http.ts";
-import { html, page, pageRoute, type Html } from "../../lib/page.ts";
+import { html, page, type Html } from "../../lib/page.ts";
 import { ask, done, inviteLink, reportForm, signInShares } from "../../lib/parts.ts";
 
 const NOTICES: Record<string, Html> = {

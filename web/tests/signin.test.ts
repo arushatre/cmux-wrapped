@@ -244,7 +244,7 @@ test("every page has the strict policy, nothing inline, and stays out of caches 
   for (const { text, headers } of pages) {
     assert.match(headers.get("content-security-policy")!, new RegExp(`^${policy.source}$`));
     assert.deepEqual([headers.get("content-type"), headers.get("cache-control"), headers.get("x-robots-tag")], ["text/html; charset=utf-8", "no-store", "noindex"]);
-    assert(text.includes('<meta name="robots" content="noindex">'));
+    assert.match(text, /<meta name="robots" content="noindex"\/?>/);
     assert.doesNotMatch(text, /<style|<script(?! type="module" src="\/[a-z]+\.js"><\/script>)|\sstyle=|\son[a-z]+=/i);
     for (const [, file] of text.matchAll(/(?:src|href)="(\/[a-z]+\.(?:js|css))"/g)) assert.equal((await out.get(file)).status, 200, file);
   }

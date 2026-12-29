@@ -19,10 +19,10 @@ const STRICT = "default-src 'self'; script-src 'self'; style-src 'self'; font-sr
 
 test("the landing and privacy pages are public, with the strict policy and nothing inline", async () => {
   for (const place of ["/", "/privacy"]) {
-    const { status, text, header } = await get(place);
-    assert.deepEqual([status, header("content-type"), header("content-security-policy"), header("x-robots-tag")], [200, "text/html; charset=utf-8", STRICT, null], place);
-    assert.doesNotMatch(text, /noindex|<noscript|<style|<script(?! type="module" src="\/[a-z]+\.js"><\/script>)|\sstyle=|\son[a-z]+=/i, place);
-    for (const tag of [/<title>[^<]*cmux Wrapped[^<]*<\/title>/, /<meta name="description" content="[^"]{40,}">/, /not affiliated with cmux/]) assert.match(text, tag, place);
+    const { status, text, header } = await get(place), nonce = /'nonce-([^']+)'/.exec(header("content-security-policy")!)?.[1];
+    assert.deepEqual([status, header("content-type"), header("content-security-policy"), header("x-robots-tag")], [200, "text/html; charset=utf-8", place === "/" ? STRICT : STRICT.replace("script-src 'self'", `script-src 'self' 'nonce-${nonce}'`), null], place);
+    assert.doesNotMatch(text.replaceAll(` nonce="${nonce}"`, " nonced"), /noindex|<noscript|<style|<script(?! type="module" src="\/[a-z]+\.js"><\/script>|[^>]* nonced)|\sstyle=|\son[a-z]+=/i, place);
+    for (const tag of [/<title>[^<]*cmux Wrapped[^<]*<\/title>/, /<meta name="description" content="[^"]{40,}"\/?>/, /not affiliated with cmux/]) assert.match(text, tag, place);
     // Every address on this site leads somewhere.
     for (const [, link] of text.matchAll(/(?:src|href)="(\/[^"#]*)/g)) assert.equal((await get(link)).status, 200, `${place}: ${link}`);
   }

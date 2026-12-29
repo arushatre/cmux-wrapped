@@ -5,16 +5,8 @@ import { mayWrite, mustBeSignedIn } from "./auth.ts";
 import { db } from "./db.ts";
 import { checkOrigin, hashToken, isId, readFields, Refusal, siteUrl } from "./http.ts";
 import { limit } from "./limit.ts";
-import { html, page } from "./page.ts";
 
 export const boardsOpen = () => process.env.BOARDS_ENABLED === "1";
-
-/** What every leaderboard page shows while they are off. */
-export const closedPage = () => page({ title: "Leaderboards aren’t open", status: 404, body: html`<section class="row one"><div class="pane mar">
-<h1>The boards aren’t open.</h1>
-<p>Your link works without them, so there is nothing you need to do.</p>
-<p><a href="/account">Your account</a></p>
-</div></section>` });
 
 const mustBeOpen = () => {
   if (!boardsOpen()) throw new Refusal(404, "Leaderboards aren't open.");

@@ -193,8 +193,8 @@ test("a share page is the deck with the upload in it, and has a preview image", 
 test("a share page has one security policy, which allows its own script and styles and no others", async () => {
   const token = newToken(), id = shareId(token);
   await call("PUT", token);
-  const missing = "/s/abcdefghijkl";
-  for (const place of [`/s/${id}`, missing, "/s/short"]) {
+  const script = sha(inline((await visit(`/s/${id}`)).body.toString(), "script"));
+  for (const place of [`/s/${id}`, "/s/abcdefghijkl", "/s/short"]) {
     const reply = await visit(place), page = reply.body.toString(), policies = reply.header("content-security-policy");
     assert.equal(policies.length, 1, place);
     assert(!page.includes("http-equiv"), place);
@@ -202,8 +202,7 @@ test("a share page has one security policy, which allows its own script and styl
     assert.deepEqual([rules["font-src"], rules["img-src"]], [["data:"], ["data:", "blob:"]]);
     assert(rules["style-src"].includes(sha(inline(page, "style"))), place);
     assert(!policies[0].includes("unsafe-inline") && !rules["script-src"].includes("'unsafe-hashes'"));
-    if (reply.status === 404) continue;
-    assert.deepEqual(rules["script-src"], [sha(inline(page, "script"))]);
+    assert.deepEqual([reply.status, rules["script-src"], page.includes("<script")], place === `/s/${id}` ? [200, [script], true] : [404, [script], false], place);
     // Hashes cover style attributes only because of 'unsafe-hashes'. Anything the script adds must go through .style, which needs no exception.
     const attributes = [...page.matchAll(/ style="([^"]*)"/g)].map(([, style]) => sha(style));
     assert(rules["style-src"].includes("'unsafe-hashes'"));
@@ -397,6 +396,38 @@ test("every reply has the security headers", async () => {
     assert.equal(headers.get("x-content-type-options"), "nosniff", place);
     assert.match(headers.get("strict-transport-security") ?? "", /max-age=\d{8}/, place);
     assert.equal(headers.get("x-powered-by"), null, place);
+  }
+});
+
+test("a React page allows only the scripts that carry this visit's nonce, and is never stored", async () => {
+  const seen = new Set<string>();
+  for (const place of ["/privacy", "/privacy", "/privacy?nonce=chosen"]) {
+    // Whatever a visitor sends, the site makes its own.
+    const reply = await fetch(site.url + place, { headers: { "content-security-policy": "script-src 'nonce-chosen'", "x-nonce": "chosen" } }), page = await reply.text();
+    const nonce = /script-src 'self' 'nonce-([\w+/=]{48})';/.exec(reply.headers.get("content-security-policy")!)?.[1], scripts = page.match(/<script[^>]*>/gi) ?? [];
+    assert(nonce && !seen.has(nonce), place);
+    seen.add(nonce);
+    assert(scripts.length > 1 && scripts.every((tag) => tag.includes(` nonce="${nonce}"`)), place);
+    assert.deepEqual([reply.status, /no-store/.test(reply.headers.get("cache-control")!)], [200, true]);
+    assert.equal((await visit(place)).header("content-security-policy").length, 1);
+    for (const method of ["POST", "OPTIONS", "DELETE"]) assert.equal((await fetch(site.url + place, { method })).status, 405, method);
+  }
+});
+
+test("a page that can't be loaded, or isn't there, has the right status and says so without JavaScript", async () => {
+  const [down, closed] = await Promise.all([start({ SUPABASE_URL: `http://127.0.0.1:${await freePort()}` }), start({ BOARDS_ENABLED: "0" })]);
+  for (const [on, status, heading, places] of [
+    [down, 503, "This page can’t be loaded right now.", ["/leaderboard/last-week/prompts", "/boards/abcdefghijkl", "/account", "/claim", "/join"]],
+    [site, 404, "There’s no such board.", ["/leaderboard/nope", "/boards/short", "/boards/abcdefghijkl/nope"]],
+    [site, 404, "There’s no page here.", ["/nope", "/privacy/nope"]],
+    [closed, 404, "The boards aren’t open.", ["/leaderboard", "/boards/abcdefghijkl", "/claim", "/join"]],
+  ] as const) for (const place of places) {
+    const reply = await fetch(on.url + place, { headers: { cookie: "__Host-session=invented" } }), page = await reply.text();
+    assert.deepEqual([reply.status, /<h1[^>]*>([^<]*)<\/h1>/.exec(page)?.[1], reply.headers.get("cache-control"), reply.headers.get("content-type")],
+      [status, heading, "no-store", "text/html; charset=utf-8"], place);
+    assert.match(page, /^<!DOCTYPE html>.*<meta name="robots" content="noindex"\/>.*<link rel="stylesheet" href="\/look\.css"\/>.*<main[^>]*>.*<p>/s, place);
+    assert.doesNotMatch(page, /<script|<style|\sstyle=|\son[a-z]+=|\shidden|<template/i, place);
+    assert.match(reply.headers.get("content-security-policy")!, /script-src 'self';/, place);
   }
 });
 

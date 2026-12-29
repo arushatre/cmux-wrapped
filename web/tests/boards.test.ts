@@ -113,7 +113,7 @@ test("an unknown board is a 404 that never reaches the database, and last year i
   }
   const missing = await december.get("/leaderboard/month/focus");
   assert.match(missing.text, /There’s no such board/);
-  assert.match(missing.text, /<meta name="robots" content="noindex">/);
+  assert.match(missing.text, /<meta name="robots" content="noindex"\/?>/);
 
   const who = await person("year:2042", "2042-12-31", { prompts: 5 });
   const { text } = await january.get("/leaderboard"), last = await january.get("/leaderboard/last-year/prompts");
@@ -216,7 +216,7 @@ test("a visited board loads with the database down, and an unvisited one says to
     const reply = await get("/leaderboard/year/workspaces");
     assert.equal(reply.status, 503);
     assert.match(reply.text, /can’t be loaded right now.*Try again in a few minutes/s);
-    assert.match(reply.text, /<meta name="robots" content="noindex">/);
+    assert.match(reply.text, /<meta name="robots" content="noindex"\/?>/);
     assert.equal(reply.headers.get("cache-control"), "no-store");
   }
   await new Promise((done) => setTimeout(done, 300));

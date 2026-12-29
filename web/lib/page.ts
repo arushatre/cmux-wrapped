@@ -1,6 +1,5 @@
 // Pages as plain HTML. React pages need inline scripts, which the security policy forbids.
 import "server-only";
-import { report } from "./http.ts";
 
 class Html {
   readonly text: string;
@@ -43,16 +42,3 @@ ${body}
 `;
   return new Response(text, { status, headers: { "Content-Type": "text/html; charset=utf-8", ...(!index && { "Cache-Control": "no-store" }), ...headers } });
 }
-
-/** Wraps an uncached page. A cached one must throw instead, because Next.js stores whatever it returns. */
-export const pageRoute = (handler: (request: Request) => Promise<Response>) => async (request: Request): Promise<Response> => {
-  try {
-    return await handler(request);
-  } catch (error) {
-    const down = report(error);
-    return page({ title: "This page can’t be loaded right now", status: down ? 503 : 500, body: html`<section class="row one"><div class="pane mar">
-<h1>This page can’t be loaded right now.</h1>
-<p>Try again in a few minutes.</p>
-</div></section>` });
-  }
-};

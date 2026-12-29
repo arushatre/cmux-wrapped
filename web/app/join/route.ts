@@ -1,6 +1,7 @@
 import { avatar, signedIn } from "../../lib/auth.ts";
-import { boardsOpen, closedPage } from "../../lib/boards.ts";
-import { html, page, pageRoute } from "../../lib/page.ts";
+import { closedPage, pageRoute } from "../../components/reply.tsx";
+import { boardsOpen } from "../../lib/boards.ts";
+import { html, page } from "../../lib/page.ts";
 import { signInShares, state } from "../../lib/parts.ts";
 
 const seen = html`<p>Everyone on it sees your GitHub name and picture, and your numbers for the weeks and years you share. That’s so even if you’re not on the public boards.</p>`;

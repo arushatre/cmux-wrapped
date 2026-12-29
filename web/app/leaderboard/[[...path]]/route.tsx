@@ -1,5 +1,7 @@
-import { boardsOpen, closedPage } from "../../../lib/boards.ts";
-import { html, page, pageRoute } from "../../../lib/page.ts";
+import { closedPage, pageRoute, reply } from "../../../components/reply.tsx";
+import { Notice } from "../../../components/ui.tsx";
+import { boardsOpen } from "../../../lib/boards.ts";
+import { html, page } from "../../../lib/page.ts";
 import { readBoard } from "../../../lib/share.ts";
 import { choose, METRICS, SELF_REPORTED, table } from "../../../lib/standings.ts";
 
@@ -13,10 +15,8 @@ export const dynamic = "force-dynamic";
 export const GET = pageRoute(async (request) => {
   if (!boardsOpen()) return closedPage();
   const view = choose("/leaderboard", new URL(request.url).pathname.split("/").slice(2));
-  if (!view) return page({ title: "There’s no such board", status: 404, body: html`<section class="row one"><div class="pane mar">
-<h1>There’s no such board.</h1>
-<p><a href="/leaderboard">This week’s focus time</a></p>
-</div></section>` });
+  if (!view) return reply({ title: "There’s no such board", status: 404,
+    children: <Notice heading="There’s no such board."><p><a href="/leaderboard">This week’s focus time</a></p></Notice> });
   const { period: { key, name, dates }, metric, nav } = view, rows = await readBoard(key, metric), title = METRICS[metric].name;
   return page({ title: `${title}, ${name.toLowerCase()}: cmux Wrapped leaderboard`, index: true, headers: { "Cache-Control": "private, no-cache" },
     description: `${title} in cmux, ${name.toLowerCase()} (${dates}). Self-reported by people who chose to be listed. Unofficial.`,

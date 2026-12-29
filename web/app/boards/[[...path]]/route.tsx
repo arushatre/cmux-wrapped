@@ -1,8 +1,10 @@
+import { closedPage, pageRoute, reply } from "../../../components/reply.tsx";
+import { Notice } from "../../../components/ui.tsx";
 import { signedIn } from "../../../lib/auth.ts";
-import { boardsOpen, closedPage } from "../../../lib/boards.ts";
+import { boardsOpen } from "../../../lib/boards.ts";
 import { rpc } from "../../../lib/db.ts";
 import { isId } from "../../../lib/http.ts";
-import { html, page, pageRoute } from "../../../lib/page.ts";
+import { html, page } from "../../../lib/page.ts";
 import { ask, done, inviteLink, signInShares } from "../../../lib/parts.ts";
 import { choose, METRICS, SELF_REPORTED, table, type Row } from "../../../lib/standings.ts";
 
@@ -10,11 +12,10 @@ type Member = Row & { id: string | null };
 type Board = { name: string; mine: boolean; rows: Member[] };
 
 /** For a board that doesn't exist and for one that somebody isn't on alike. Any difference would say which boards exist. */
-const missing = () => page({ title: "There’s no such board", status: 404, body: html`<section class="row one"><div class="pane mar">
-<h1>There’s no such board.</h1>
-<p>Or you’re not on it. Whoever owns a friend board can send you an invite link.</p>
-<p><a href="/account">Your account</a></p>
-</div></section>` });
+const missing = () => reply({ title: "There’s no such board", status: 404, children: <Notice heading="There’s no such board.">
+  <p>Or you’re not on it. Whoever owns a friend board can send you an invite link.</p>
+  <p><a href="/account">Your account</a></p>
+</Notice> });
 
 const signedOut = () => page({ title: "Sign in to see this board: cmux Wrapped", script: "/site.js", body: html`<section class="row two">
 <div class="pane ver">
