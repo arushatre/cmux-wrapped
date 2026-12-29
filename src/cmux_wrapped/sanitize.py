@@ -17,17 +17,20 @@ PAYLOAD = ("hook_event_name", "phase", "_source", "session_id", "tool_name", "cw
            "tab_count", "workspace_count", "previous_workspace_id",
            "message_length", "prompt_length", "_opencode_request_id")
 
+NUMBERS = {"seq", "tab_count", "workspace_count", "message_length", "prompt_length"}  # every other field is text
 
-def _scalar(value):
+
+def _typed(key, value):
+    """The value, or None if it has the wrong type, so no reader has to check again."""
     if isinstance(value, str):
-        return value[:1024]
-    return value if isinstance(value, (int, float, bool)) else None
+        return None if key in NUMBERS else value[:1024]
+    return value if type(value) in (int, float) and (key in NUMBERS or key == "id") else None
 
 
 def _pick(source, keys):
     if not isinstance(source, dict):
         return {}
-    picked = ((key, _scalar(source.get(key))) for key in keys)
+    picked = ((key, _typed(key, source.get(key))) for key in keys)
     return {key: value for key, value in picked if value is not None}
 
 

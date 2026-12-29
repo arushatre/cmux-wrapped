@@ -341,6 +341,12 @@ def idle_seconds() -> Optional[float]:
     return int(match.group(1)) / 1e9 if match else None
 
 
+def slept_seconds() -> float:
+    """Seconds this Mac has slept since it started, however the time of day was set meanwhile."""
+    # On macOS, time.monotonic() is mach_absolute_time(), which stops during sleep. The raw clock runs on.
+    return time.clock_gettime(time.CLOCK_MONOTONIC_RAW) - time.monotonic()
+
+
 def snapshot() -> tuple:
     """(open workspaces across all windows, active workspace id), or (None, None) if cmux won't say."""
     try:
@@ -367,18 +373,20 @@ class Poller:
         state = paths.read_json(self.state_path)
         self.last_tick = parse_ts(state.get("last_tick"))
         self.sessions_day = state.get("sessions_day")
-        self.idle = idle_seconds
+        self.idle, self.slept = idle_seconds, slept_seconds
+        self.last_slept: Optional[float] = None  # not saved: only a poller that ran throughout can vouch for sleep
 
     def _write(self, t: float, record: dict, now: float) -> None:
         self.last = {"t": iso(t), **record}
         self.log.write([(t, self.last)], now)
 
     def tick(self, now: float) -> None:
-        idle = self.idle()
+        idle, slept = self.idle(), self.slept()
         if idle is None:
             return  # can't tell, so claim nothing; the stretch will read as asleep
         if self.last_tick and now - self.last_tick > 3 * TICK and self.last and self.last["state"] != "asleep":
-            self._write(self.last_tick, {"state": "asleep"}, now)
+            real = self.last_slept is not None and (slept - self.last_slept) * 2 > now - self.last_tick
+            self._write(self.last_tick, {"state": "asleep", **({"slept": True} if real else {})}, now)
         open_now, active = snapshot()
         record = {"state": "away" if idle > AWAY else "present", "open": open_now, "active": active}
         if not self.last or {k: self.last.get(k) for k in record} != record:
@@ -386,7 +394,7 @@ class Poller:
             # Away starts at the last touch, not 15 minutes later when we notice.
             t = max(now - idle, parse_ts(self.last["t"])) if changed else now
             self._write(t, record, now)
-        self.last_tick = now
+        self.last_tick, self.last_slept = now, slept
         if self.sessions_day != local_day(now):
             started = time.monotonic()
             save_sessions(self.sessions, now)

@@ -151,6 +151,27 @@ class CollectTest(Home):
         gap = json.loads((self.data / "gaps.jsonl").read_text())
         self.assertEqual((gap["from"], gap["to"]), (first["occurred_at"], last["occurred_at"]))
 
+    def test_the_next_number_from_another_boot_is_still_a_gap(self):
+        self.write_events([self.prompt("2026-03-01 09:00:00")])  # B1, 1
+        store = collect.EventStore()
+        collect.DiskTail().sync(store)
+        self.write_events([self.prompt("2026-03-02 09:00:00", boot="B2")])  # B2, 2
+        collect.DiskTail().sync(store)
+        store.close()
+        self.assertTrue((self.data / "gaps.jsonl").exists())
+
+    def test_wrongly_typed_fields_do_not_stop_the_copier(self):
+        bad = [dict(self.prompt(), **{field: value}) for field, value in
+               (("boot_id", {"a": 1}), ("boot_id", ["B1"]), ("seq", True), ("seq", "9"), ("occurred_at", 1e30))]
+        good = self.prompt()
+        self.write_events([*bad, good])
+        for _ in range(2):  # and nothing it saved stops the next start
+            store = collect.EventStore()
+            collect.DiskTail().sync(store)
+            store.close()
+        self.assertEqual(self.ids(), [e["id"] for e in bad[:4] + [good]])
+        self.assertEqual(store.last[1:], ("B1", good["seq"]))
+
     def test_new_year_archives_and_late_events_go_to_their_own_year(self):
         old, late = self.prompt("2026-12-31 23:00:00"), self.prompt("2026-12-31 23:59:59")
         new = self.prompt("2027-01-01 00:00:01")
@@ -240,7 +261,7 @@ class CollectTest(Home):
 
     def poller(self, idle=0.0):
         p = collect.Poller()
-        p.idle = lambda: idle
+        p.idle, p.slept = lambda: idle, lambda: 0.0
         return p
 
     def rows(self):
@@ -276,6 +297,25 @@ class CollectTest(Home):
             self.poller().tick(t + 8 * 3600)
         self.assertEqual([(r["t"], r["state"]) for r in self.rows()],
                          [(utc(t), "present"), (utc(t), "asleep"), (utc(t + 8 * 3600), "present")])
+
+    def test_poller_says_when_a_missed_stretch_was_real_sleep(self):
+        # Ten minutes are missed each time. The Mac slept for 9 of them, then for none (the clock was set, or
+        # the poller hung), then slept again but with a poller that wasn't there before, so it can't know.
+        t = at("2026-03-02 09:00:00")
+        p = self.poller()
+        p.tick(t)
+        p.slept = lambda: 540.0
+        p.tick(t + 600)
+        p.tick(t + 1200)
+        p = self.poller()
+        p.slept = lambda: 1080.0
+        p.tick(t + 1800)
+        self.assertEqual([r.get("slept") for r in self.rows() if r["state"] == "asleep"], [True, None, None])
+
+    def test_the_sleep_clock_ignores_awake_time(self):
+        before = collect.slept_seconds()
+        time.sleep(0.2)
+        self.assertAlmostEqual(collect.slept_seconds(), before, delta=0.1)
 
     def test_poller_quiet_when_refused_but_still_knows_away(self):
         self.server(refuse=True)
@@ -313,6 +353,12 @@ class CollectTest(Home):
         rows = [json.loads(line) for line in (self.data / "sessions.jsonl").read_text().splitlines()]
         self.assertEqual([[m[0] for m in r["messages"]] for r in rows], [["m1"], ["m2"]])
         self.assertNotIn("secret", json.dumps(rows))
+
+    def test_a_token_day_is_local(self):
+        self.write(self.home / ".claude" / "projects" / "p" / "s1.jsonl", [  # already 3 March in UTC
+            {"type": "assistant", "timestamp": utc(at("2026-03-02 22:00:00")),
+             "message": {"id": "m", "model": "x", "usage": {"output_tokens": 1}}}])
+        self.assertEqual(sources.read_tokens({"s1"})["m"][1], "2026-03-02")
 
     def test_a_message_logged_in_parts_keeps_its_final_count(self):
         t = at("2026-03-02 09:00:00")

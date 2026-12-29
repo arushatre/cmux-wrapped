@@ -36,6 +36,13 @@ class CliTest(Cli):
         self.assertIn("--demo", out)
         self.assertNotIn("Traceback", out)
 
+    def test_empty_logs_are_no_logs(self):
+        for name in ("events.jsonl", "workstream.jsonl"):
+            (self.cmux / name).touch()
+        code, out = self.run_cli()
+        self.assertEqual(code, 1)
+        self.assertIn("nothing to recap yet", out)
+
     def test_demo_is_labelled_and_separate(self):
         self.assertEqual(self.run_cli("--demo")[0], 0)
         self.assertTrue(self.stats("demo.html")["sample"])

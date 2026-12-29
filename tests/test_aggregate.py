@@ -106,6 +106,22 @@ class AggregateTest(Home):
             {"t": utc(at("2026-03-05 10:00:00")), "state": "present"}])
         self.assertEqual(self.build()["stats"]["focus"]["seconds"], 600)
 
+    def test_typing_on_both_sides_of_a_short_sleep_is_not_focus_in_between(self):
+        # Key 09:00-09:20. Last check 09:05:00, typing 09:05:20, sleep, typing 09:15:10, next check 09:15:30.
+        # Known sleep: 5 min + 4.5 min. Without that word the poller may have been off, so the typing
+        # proves another 9 min 50 s.
+        self.write_events([self.event("2026-03-02 09:00:00", "window.keyed", ws="W1", win="N1", workspace_count=1),
+                           self.event("2026-03-02 09:05:20", "workspace.prompt.submitted", ws="W1"),
+                           self.event("2026-03-02 09:15:10", "workspace.prompt.submitted", ws="W1"),
+                           self.event("2026-03-02 09:20:00", "window.unkeyed", ws="W1", win="N1", workspace_count=1)])
+        for extra, seconds in (({"slept": True}, 570), ({}, 570 + 590)):
+            self.write(self.home / ".cmux-wrapped" / "workspaces.jsonl", [
+                {"t": utc(at("2026-03-02 08:00:00")), "state": "present"},
+                {"t": utc(at("2026-03-02 09:05:00")), "state": "asleep", **extra},
+                {"t": utc(at("2026-03-02 09:15:30")), "state": "present"},
+                {"t": utc(at("2026-03-02 10:00:00")), "state": "asleep"}])
+            self.assertEqual(self.build()["stats"]["focus"]["seconds"], seconds)
+
     def test_too_little_focus_for_a_busiest_day(self):
         self.write_events(self.keyed("2026-03-02 09:00:00", "2026-03-02 09:00:15")
                           + self.keyed("2026-03-03 09:00:00", "2026-03-03 09:00:15"))
@@ -125,6 +141,28 @@ class AggregateTest(Home):
         self.assertEqual(out["stats"]["workspaces"]["count"], 2)
         self.assertEqual(out["warnings"]["malformed_lines"], 1)
         self.assertNotIn("hunter2", json.dumps(out))
+
+    def test_wrongly_typed_fields_are_ignored(self):
+        def broken(place, field, value):
+            e = self.hook("2026-03-02 09:01:00", "UserPromptSubmit")
+            (e if place == "event" else e["payload"])[field] = value
+            return e
+        events = [broken(*row) for row in (
+            ("event", "boot_id", {"a": 1}), ("event", "seq", "9"), ("event", "seq", True), ("event", "workspace_id", 5),
+            ("payload", "_source", 5), ("payload", "cwd", 5), ("payload", "session_id", ["s"]),
+            ("payload", "hook_event_name", 5), ("payload", "tool_name", 5))]
+        self.write_events(events + [dict(events[0], id="x", occurred_at=1e30)])
+        self.write(self.cmux / "workstream.jsonl", [
+            dict(self.item("2026-02-01 09:00:00", "userPrompt", {"a": 1}), sourceID=5, cwd=5)])
+        self.write(self.cmux / "codex-hook-sessions.json", [{"sessions": {"s7": {
+            "sessionId": {"a": 1}, "startedAt": at("2026-03-02 09:00:00"), "updatedAt": at("2026-03-02 09:01:00")}}}])
+        self.transcript("s1.jsonl", [("2026-03-02 09:01:00", {"a": 1}, 3, 20)])
+        self.write(self.home / ".cmux-wrapped" / "workspaces.jsonl", [
+            {"t": utc(at("2026-03-02 09:00:00")), "state": "present", "open": [{"id": {"a": 1}}]}])
+        s = self.build()["stats"]
+        # Eight hooks still say they are prompts, and the workstream has one more.
+        self.assertEqual((s["prompts"]["count"], s["agents"]["tokens"]["output"]), (9, 20))
+        self.assertIn("codex", [a["agent"] for a in s["agents"]["list"]])
 
     def test_same_seq_after_a_restart_is_a_different_event(self):
         self.seq = 0
@@ -152,6 +190,12 @@ class AggregateTest(Home):
         s = self.build()["stats"]
         self.assertEqual(s["peak_open"]["count"], 7)
         self.assertEqual(s["peak_open"]["at"], utc(at("2026-03-02 09:01:00")))
+
+    def test_peak_starts_over_when_cmux_restarts(self):
+        # Boot 1 had 3 open and never logged its window closing. Boot 2 has 2: never 5.
+        self.write_events(self.keyed("2026-03-02 09:00:00", "2026-03-02 09:05:00", win="N1", count=3)
+                          + self.keyed("2026-03-02 10:00:00", "2026-03-02 10:05:00", win="N2", count=2, boot="B2"))
+        self.assertEqual(self.build()["stats"]["peak_open"]["count"], 3)
 
     def test_a_late_event_from_a_closed_window_does_not_reopen_it(self):
         # N2 closes, then loses key status. N1 grows to 7. The peak is 7, not 7 + 3.
@@ -360,6 +404,25 @@ class AggregateTest(Home):
         self.write_events([self.hook("2026-03-02 11:00:00", "SessionStart", session="aa")])
         self.transcript("aa.jsonl", [("2026-03-02 09:01:00", "m1", 0, 100), ("2026-03-02 11:01:00", "m2", 0, 100)])
         self.assertEqual(self.build()["stats"]["agents"]["tokens"]["output"], 200)
+
+    def test_two_agents_with_the_same_session_id_are_two_sessions(self):
+        self.write_events([self.hook("2026-03-02 09:0%d:00" % i, "UserPromptSubmit", agent=agent, session="1")
+                           for i, agent in enumerate(("claude", "codex"))])
+        self.transcript("1.jsonl", [("2026-03-02 09:01:00", "m1", 3, 20)])
+        a = self.build()["stats"]["agents"]
+        self.assertEqual(a["sessions"], 2)
+        self.assertEqual({x["agent"]: x["sessions"] for x in a["list"]}, {"claude": 1, "codex": 1})
+        self.assertEqual(a["tokens"]["output"], 20)
+
+    def test_a_session_whose_agent_is_missing_in_one_log_is_one_session(self):
+        # The event has no agent, the hook file knows it. The other session's agent is never learned.
+        self.write_events([self.event("2026-03-02 09:0%d:00" % i, "agent.hook.Stop", session_id=session)
+                           for i, session in enumerate(("s1", "s2"))])
+        t = at("2026-03-02 09:05:00")
+        self.write(self.cmux / "codex-hook-sessions.json", [
+            {"sessions": {"s1": {"sessionId": "s1", "startedAt": t, "updatedAt": t}}}])
+        a = self.build()["stats"]["agents"]
+        self.assertEqual({x["agent"]: x["sessions"] for x in a["list"]}, {"codex": 1, "unknown": 1})
 
     def test_no_claude_code(self):
         self.write_events([self.hook("2026-03-02 09:00:00", "UserPromptSubmit", agent="codex", request="a")])

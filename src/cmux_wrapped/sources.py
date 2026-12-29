@@ -25,14 +25,14 @@ def parse_ts(value) -> Optional[float]:
     if isinstance(value, bool):
         return None
     if isinstance(value, (int, float)):
-        return float(value)
+        return float(value) if 0 <= value < 1e11 else None  # datetime can't show a time far outside this
     if not isinstance(value, str):
         return None
     # Python 3.9 accepts neither "Z" nor fractions that aren't 3 or 6 digits long.
     text = _FRACTION.sub(lambda m: "." + m.group(1)[:6].ljust(6, "0"), value.replace("Z", "+00:00"))
     try:
         parsed = datetime.fromisoformat(text)
-        return (parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)).timestamp()
+        return parse_ts((parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)).timestamp())
     except (ValueError, OverflowError):
         return None
 
@@ -105,12 +105,13 @@ def read_events(files, warnings: Warnings) -> Iterator[tuple[float, dict]]:
 def event_key(event: dict) -> tuple:
     """(boot_id, id), with the usual "<boot_id>-<seq>" id shortened to an int to save memory."""
     boot, key = event.get("boot_id"), event.get("id")
-    if isinstance(key, str) and isinstance(boot, str) and key.startswith(boot + "-"):
+    boot = boot if isinstance(boot, str) else None
+    if isinstance(key, str) and boot is not None and key.startswith(boot + "-"):
         tail = key[len(boot) + 1:]
         # The round trip keeps "7" and "07" apart.
         if tail.isascii() and tail.isdigit() and str(int(tail)) == tail:
             return boot, int(tail)
-    return boot, key if isinstance(key, (str, int)) else None
+    return boot, key if type(key) in (str, int) else None
 
 
 def decode_session(value, agent: str = "") -> tuple[str, str]:
@@ -163,7 +164,8 @@ def read_workstream(warnings: Warnings) -> list[dict]:
                                                      ("mode",)).get("mode")
         elif kind == "userPrompt" and isinstance(body, dict) and isinstance(body.get("text"), str):
             item["length"] = len(body["text"])
-        items[raw.get("id") or (t, kind, session)] = item
+        key = raw.get("id")
+        items[key if isinstance(key, str) and key else (t, kind, session)] = item
     return sorted(items.values(), key=lambda i: i["t"])
 
 
@@ -180,7 +182,8 @@ def read_hook_sessions() -> list[dict]:
             first, last = parse_ts(raw.get("startedAt")), parse_ts(raw.get("updatedAt"))
             if first is None or last is None:
                 continue
-            out.append({"agent": agent, "session": raw.get("sessionId") or key,
+            session = raw.get("sessionId")
+            out.append({"agent": agent, "session": session if isinstance(session, str) and session else key,
                         "workspace": raw.get("workspaceId"), "cwd": raw.get("cwd"),
                         "first": first, "last": last})
     return out
@@ -226,7 +229,7 @@ def read_tokens(session_ids: set) -> dict:
                 counts = [usage.get(k) if isinstance(usage.get(k), int) else 0 for k in
                           ("input_tokens", "output_tokens", "cache_read_input_tokens",
                            "cache_creation_input_tokens")]
-                key = mid or raw.get("uuid")
+                key = next((k for k in (mid, raw.get("uuid")) if isinstance(k, str) and k), None)
                 old = messages.get(key)
                 if old is None:
                     messages[key] = (session, local_day(t), model, counts)

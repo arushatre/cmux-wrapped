@@ -103,14 +103,16 @@ def _presence(snapshots, last_tick):
 def _focus_spans(events, snapshots, last_tick):
     human = sorted(t for t, e in events if e["name"] in HUMAN)
     lively = _merge([(a, b) for a, b in zip(human, human[1:]) if b - a <= QUIET])
-    asleep = []
+    asleep, unsure = [], []
     for i, (t, record) in enumerate(snapshots):
         if record.get("state") == "asleep" and i + 1 < len(snapshots):
             asleep.append((t, snapshots[i + 1][0]))
+            if not record.get("slept"):
+                unsure.append(asleep[-1])
     covered, present = _presence(snapshots, last_tick)
-    # "Asleep" means the poller wasn't running. Events from inside such a stretch prove someone was there.
+    # "Asleep" without "slept" can mean the poller was off. Events from inside such a stretch prove someone was there.
     awake = []
-    for a, b in asleep:
+    for a, b in unsure:
         inside = human[bisect.bisect_right(human, a):bisect.bisect_left(human, b)]
         awake += [(x, y) for x, y in zip(inside, inside[1:]) if y - x <= QUIET]
     there = _merge(present + awake + _subtract(_subtract(lively, covered), _merge(asleep)))
@@ -399,9 +401,8 @@ def build(year: Optional[int] = None, month: Optional[int] = None, hide_names: b
     def saw_session(agent, session, t, days=()):
         if not session:
             return
-        s = sessions.setdefault(session, {"agent": agent, "times": [t, t]})
-        s["agent"] = s["agent"] or agent
-        s["times"] = [min(s["times"][0], t), max(s["times"][1], t)]
+        times = sessions.setdefault((agent or "", session), [t, t])
+        times[:] = min(times[0], t), max(times[1], t)
 
     own = sources.own_logs("events")
     for t, e in sources.read_events(own + sources.cmux_logs(), warnings) if pairs is None else pairs:
@@ -463,7 +464,7 @@ def build(year: Optional[int] = None, month: Optional[int] = None, hide_names: b
     for t, r in snapshots:
         if inside(t):
             for w in r.get("open") or []:
-                if isinstance(w, dict) and w.get("id"):
+                if isinstance(w, dict) and isinstance(w.get("id"), str):
                     workspaces.setdefault(w["id"], t)
     in_range = [(t, e) for t, e in events if inside(t)]
     shots = [(t, r) for t, r in snapshots if inside(t)]
@@ -623,14 +624,19 @@ def build(year: Optional[int] = None, month: Optional[int] = None, hide_names: b
             for mid, day, model, *counts in r.get("messages") or []:
                 if mid not in messages or counts[1] > messages[mid][3][1]:
                     messages[mid] = (sid, day, model, counts)
+    # A session can turn up in one log without its agent and in another with it. That is one session.
+    named = {session: agent for agent, session in sessions if agent}
+    for _, session in [key for key in sessions if not key[0]]:
+        if session in named:
+            sessions[named[session], session] += sessions.pop(("", session))
     if sessions:
-        spans = [t for s in sessions.values() for t in s["times"]]
-        by_agent, talk = Counter(s["agent"] or "unknown" for s in sessions.values()), Counter()
+        spans = [t for times in sessions.values() for t in times]
+        by_agent, talk = Counter(agent or "unknown" for agent, _ in sessions), Counter()
         for p in prompts:
             talk[p.get("agent") or "unknown"] += 1
         agents = {"sessions": len(sessions), "list": [
             {"agent": a, "sessions": n, "prompts": talk[a]} for a, n in by_agent.most_common()]}
-        for mid, message in sources.read_tokens(set(sessions)).items():
+        for mid, message in sources.read_tokens({session for _, session in sessions}).items():
             if mid not in messages or message[3][1] > messages[mid][3][1]:
                 messages[mid] = message
         lo, hi = local_day(start), local_day(end - 1)
