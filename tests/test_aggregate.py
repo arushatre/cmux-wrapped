@@ -530,6 +530,14 @@ class AggregateTest(Home):
             out = self.build()
             self.assertEqual((out["gaps"], out["stats"]["neglected"]["seconds"]), ([], 72 * 3600))
 
+    def test_neglect_at_the_edges_of_a_hole(self):
+        # The hole begins with the visit on the 3rd and ends with the one on the 6th, so only those three days are unknown.
+        self.write_events([self.visit("2026-03-%s 09:00:00" % d, "W1") for d in ("01", "03", "06", "07")])
+        self.write(self.home / ".cmux-wrapped" / "gaps.jsonl", [
+            {"from": utc(at("2026-03-03 09:00:00")), "to": utc(at("2026-03-06 09:00:00"))}])
+        n = self.build()["stats"]["neglected"]
+        self.assertEqual((n["seconds"], n["end"]), (48 * 3600, utc(at("2026-03-03 09:00:00"))))
+
     def test_neglected_name_prefers_the_snapshot_and_can_be_hidden(self):
         self.write_events([self.visit("2026-03-02 09:00:00", "W1", cwd="/work/alphasecret"),
                            self.visit("2026-03-05 09:00:00", "W1", cwd="/work/alphasecret")])

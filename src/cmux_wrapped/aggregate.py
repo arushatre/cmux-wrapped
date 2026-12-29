@@ -525,8 +525,7 @@ def build(year: Optional[int] = None, month: Optional[int] = None, hide_names: b
             and not any(b > own_end for _, b, _ in holes)):
         holes.append((own_end, cmux_start, {"from": iso(own_end), "to": iso(cmux_start)}))
     gaps = [{"from": r["from"], "to": r["to"]} for a, _, r in holes if inside(a)]
-    gap_starts = [sources.parse_ts(g["from"]) for g in gaps]
-    lost = lambda a, b: any(a <= g < b for g in gap_starts)
+    lost = lambda a, b: any(x < b and y > a for x, y, _ in holes)
 
     def dated(key, first, last, **values):
         stats[key] = dict(values, **{"from": local_day(first), "to": local_day(last)})

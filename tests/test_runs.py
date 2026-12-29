@@ -141,6 +141,19 @@ class RunsTest(Home):
             {"from": utc(at(DAY + "09:01:00")), "to": utc(at(DAY + "10:00:00"))}])
         self.assertIsNone(self.waited([self.ask("09:00:00", "a"), self.h("10:00:00", "Stop")]))
 
+    def test_a_wait_that_began_inside_a_hole_is_unknown(self):
+        # Asked on 1 March, inside a hole that began the month before, with the next step logged after it.
+        self.write(self.home / ".cmux-wrapped" / "gaps.jsonl", [
+            {"from": utc(at("2026-02-20 09:00:00")), "to": utc(at(DAY + "09:00:00"))}])
+        self.write(self.cmux / "workstream.jsonl", [
+            {"id": "i", "workstreamId": "claude-s1", "source": "claude", "kind": "question",
+             "createdAt": utc(at("2026-03-01 09:00:00")), "payload": {"question": {"requestId": "a"}},
+             "status": {"pending": {}}}])
+        steps = [self.hook("2026-02-20 09:00:00", "Stop"), self.h("09:00:00", "Stop")]
+        self.assertIsNone(self.waited(steps))
+        self.write(self.home / ".cmux-wrapped" / "gaps.jsonl", [])
+        self.assertIsNotNone(self.waited(steps))
+
     def test_an_ask_from_before_the_event_log_has_no_known_next_step(self):
         self.write(self.cmux / "workstream.jsonl", [
             {"id": "i", "workstreamId": "claude-s1", "source": "claude", "kind": "question",
