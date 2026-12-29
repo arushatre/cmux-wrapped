@@ -163,8 +163,8 @@ def _call(method: str, token: str, body: Optional[bytes] = None) -> dict:
     finally:
         connection.close()
     try:
-        reply = json.loads(text)
-    except (ValueError, RecursionError):
+        reply = paths.parse_json(text)
+    except ValueError:
         reply = None
     reply = reply if isinstance(reply, dict) else {}
     if 200 <= status < 300:

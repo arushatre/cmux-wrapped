@@ -33,7 +33,7 @@ def parse(line: bytes) -> dict:
     if not line.endswith(b"\n"):
         raise ConnectionError("cmux closed the connection")
     try:
-        value = json.loads(line)
+        value = paths.parse_json(line)
     except ValueError:
         # A denial is plain text: "ERROR: Access denied - only processes started inside cmux can connect"
         raise Refused(line.decode("utf-8", "replace").strip()) from None

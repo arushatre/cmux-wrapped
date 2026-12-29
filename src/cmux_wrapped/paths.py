@@ -65,10 +65,18 @@ def write_atomic(path: Path, text: str) -> None:
         raise
 
 
+def parse_json(text):
+    """json.loads, with nesting too deep to read as one more way of being damaged: a ValueError."""
+    try:
+        return json.loads(text)
+    except RecursionError:
+        raise ValueError("nested too deeply") from None
+
+
 def read_json(path: Path) -> dict:
     """A JSON object from path, or {} if it is missing or damaged."""
     try:
-        value = json.loads(path.read_text(encoding="utf-8"))
+        value = parse_json(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
     return value if isinstance(value, dict) else {}

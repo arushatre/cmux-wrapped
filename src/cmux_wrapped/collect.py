@@ -129,7 +129,7 @@ class Log:
                     chunk = []
                     for line in f:
                         try:
-                            chunk.append(json.loads(line))
+                            chunk.append(paths.parse_json(line))
                         except ValueError:
                             continue
             except FileNotFoundError:
@@ -259,7 +259,7 @@ class DiskTail:
                 break
             self.offset += len(line)
             try:
-                value = json.loads(line)
+                value = paths.parse_json(line)
             except ValueError:
                 continue
             if isinstance(value, dict):

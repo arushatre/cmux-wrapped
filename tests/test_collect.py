@@ -207,6 +207,26 @@ class CollectTest(Home):
         self.assertEqual(self.ids("events-2026.jsonl"), [old["id"], late["id"]])
         self.assertEqual(self.ids(), [new["id"]])
 
+    def test_a_line_nested_too_deeply_stops_nothing(self):
+        deep = '{"usage":"assistant","a":' + "[" * 200000 + "\n"
+        t = at("2026-03-02 09:00:00")
+        self.write_events([self.prompt()], tail=deep)
+        transcript = self.home / ".claude" / "projects" / "p" / "s1.jsonl"
+        self.write(transcript, [{"type": "assistant", "timestamp": utc(t), "message": {
+            "id": "m", "model": "x", "usage": {"output_tokens": 5}}}])
+        transcript.write_text(deep + transcript.read_text())
+        self.write(self.cmux / "codex-hook-sessions.json", [], tail=deep)
+        self.write(self.data / "events.jsonl", [], tail=deep)
+        store = collect.EventStore()
+        collect.DiskTail().sync(store)
+        store.close()
+        self.assertIn("B1-1", (self.data / "events.jsonl").read_text())
+        self.assertEqual(sources.read_tokens({"s1"})["m"][3][1], 5)
+        self.assertEqual(sources.read_hook_sessions(), [])
+        out = aggregate.build(2026, now=t + 86400)
+        self.assertEqual((out["stats"]["prompts"]["count"], out["warnings"]["malformed_lines"]), (1, 2))
+        self.assertRaises(socketclient.Refused, socketclient.parse, deep.encode())
+
     def test_only_one_collector_at_a_time(self):
         store = collect.EventStore()
         self.assertRaises(collect.Busy, collect.EventStore)

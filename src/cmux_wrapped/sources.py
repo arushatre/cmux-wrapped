@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import base64
 import binascii
-import json
 import re
 from collections import defaultdict
 from datetime import datetime, timezone
@@ -64,7 +63,7 @@ def read_jsonl(path: Path, warnings: Warnings) -> Iterator[dict]:
             if not line.strip():
                 continue
             try:
-                value = json.loads(line)
+                value = paths.parse_json(line)
             except ValueError:
                 warnings.malformed += 1
                 continue
@@ -215,7 +214,7 @@ def read_tokens(session_ids: set) -> dict:
                 if b'"usage"' not in line or b'"assistant"' not in line:
                     continue
                 try:
-                    raw = json.loads(line)
+                    raw = paths.parse_json(line)
                 except ValueError:
                     continue
                 if not isinstance(raw, dict) or raw.get("type") != "assistant":
