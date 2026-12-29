@@ -6,8 +6,8 @@
     "node": ">=24"
   },
   "scripts": {
-    "dev": "next dev",
-    "build": "next build && node scripts/check-bundle.mjs",
+    "dev": "node scripts/copy-deck.mjs && next dev",
+    "build": "node scripts/copy-deck.mjs && next build && node scripts/check-bundle.mjs",
     "test": "node tests/support/run.mjs"
   },
   "dependencies": {

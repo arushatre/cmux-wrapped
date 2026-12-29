@@ -10,7 +10,7 @@ One line per requirement. When two conflict, the newest one wins.
 | ID | Requirement | Status | Proof |
 | --- | --- | --- | --- |
 | A1 | One command builds a deck from the logs cmux already has, with no setup | verified | `scripts/new_user_test.sh`: built wheel, clean environment, home folder with a space |
-| A2 | Python 3.9+, standard library only | verified | 136 tests pass on 3.9.6 and 3.15.3; nothing outside the standard library is imported |
+| A2 | Python 3.9+, standard library only | verified | 147 tests pass on 3.9.6 and 3.15.3; nothing outside the standard library is imported |
 | A3 | `install` explains, asks, then starts two independent launchd jobs | verified | New-user test with real launchd and separate labels; asking first is covered by `test_install_asks_first` |
 | A4 | `install` from a temporary uvx copy is refused, with instructions | verified | New-user test |
 | A5 | Event stream loses and repeats nothing when killed, restarted or gapped | verified | Real launchd: killed 24 times with a live socket, plus a cmux restart. Nothing repeated; the only events missing had left cmux's own log, and each such gap was recorded |
@@ -18,7 +18,7 @@ One line per requirement. When two conflict, the newest one wins.
 | A7 | 45 s workspace poller; writes only changes; a missed stretch reads as asleep | verified | Real launchd: no write on unchanged checks, one on a new workspace, a 200 s stop logged as asleep from the last check |
 | A8 | Daily backup of hook sessions and transcript token counts before they are pruned | verified | Sources deleted afterwards, and the token total was still right |
 | A9 | Logs archive per local year | verified | Events of 2025, one of them late, went to their own file; both years build |
-| A10 | Sleep and away time are never focus; agents working alone are never the user | building | An overnight run matched a hand calculation. A real sleep under 15 minutes, with typing on both sides, could still count as focus: being fixed |
+| A10 | Sleep and away time are never focus; agents working alone are never the user | built | An overnight run matched a hand calculation. Naps under 15 minutes are now told apart from the poller being off, with a clock that stops during sleep (tests). A real sleep is still to try |
 | A11 | Cards: workspaces, peak open, focus, longest block, heatmap, busiest day, switches, prompts, agents, most agents at once, tokens, top projects, personality | verified | Every card viewed at 1440x900 and 390x844 in the sample deck; the real deck rendered at both sizes with no overflow or errors |
 | A12 | Extra cards from the council: agent hours, longest run, elsewhere, tools and subagents, streak, Claude models | verified | Same |
 | A13 | Card: approvals and denials, with median response time | built | Counts and median match a hand calculation on invented events. No real decision seen in any log yet |
@@ -34,8 +34,8 @@ One line per requirement. When two conflict, the newest one wins.
 | A23 | Never writes to `~/.cmuxterm` or a Claude folder, or changes the socket mode | verified | Checksums of cmux's folder, the Claude folder and cmux's settings were unchanged after 47 commands |
 | A24 | No prompt text, command arguments or file contents are saved | verified | Allowlist in `sanitize.py`; new-user test searches for a planted prompt; mutation caught |
 | A25 | Data folder 700, files 600 | verified | New-user test; tests |
-| A26 | Clear errors with a next step, no stack traces: no cmux, no logs, one day, huge history | building | No cmux, empty, damaged and unreadable logs give clear messages. One wrongly typed field still gave "TypeError": being fixed. One million events (400 MB) took 40 s and 1.4 GB on a busy Mac |
-| A27 | Tests for duplicates, half-written lines, restarts, gaps, sleep, time zones, no Claude Code, empty logs | building | Independent check: 6 of 10 new deliberate breaks caught. Tests for the other 4 are being added |
+| A26 | Clear errors with a next step, no stack traces: no cmux, no logs, one day, huge history | built | No cmux, empty, damaged, unreadable and wrongly typed logs all handled (tests). One million events (400 MB) took 40 s and 1.4 GB on a busy Mac. Left: a lone surrogate in a log still stops the deck |
+| A27 | Tests for duplicates, half-written lines, restarts, gaps, sleep, time zones, no Claude Code, empty logs | verified | Independent check found 4 gaps in the tests; all closed. 20 of 20 further deliberate breaks caught |
 | A28 | Works for any agent cmux reports | built | Six agents counted correctly in invented logs, one of them unknown. Only one agent seen in real logs |
 | A29 | Keyboard, click and swipe navigation; reduced motion | verified | Arrow keys, taps, swipes both ways and reduced motion driven in Chrome. Swiping was broken on touch screens; fixed |
 
@@ -50,10 +50,10 @@ One line per requirement. When two conflict, the newest one wins.
 | B5 | Heatmap is off by default, because it reveals a daily schedule | built | Only with `share --heatmap`, which warns that it reveals a daily schedule (tests) |
 | B6 | Sharing again updates the same link | verified | 28 Dec, independent review: the real CLI against the built website on a throwaway Postgres. Same link, one row, numbers updated, also after a lost reply |
 | B7 | `unshare` deletes it, and the link stops working | built | 28 Dec, independent review: the real CLI against the built website on a throwaway Postgres. Row and key gone; with the database down or the cache failing, it says so and the key is kept. The page itself, and the live site, are still to prove |
-| B8 | Share page is a web version of the deck, with a "Get yours" command | building | The template draws a deck from an upload: 20 cards from the shared example, seen at 1440x900 and 390x844; the local sample deck is identical before and after. The web page that serves it is missing |
-| B9 | Each share has its own preview image for X, iMessage and Discord | missing | |
-| B10 | Share pages are noindex | missing | |
-| B11 | Visited share pages load when the database is down; delete clears the cache | missing | |
+| B8 | Share page is a web version of the deck, with a "Get yours" command | built | Served from the real API: 20 cards at 1440x900 and 390x844 with no overflow, console errors or blocked content. The page source holds only what the deck shows. Not on Vercel yet |
+| B9 | Each share has its own preview image for X, iMessage and Discord | built | 1200x630 PNG with personality, up to four numbers and dates; six variants viewed, with the longest name and huge values. Not tried in X, iMessage or Discord yet |
+| B10 | Share pages are noindex | verified | Header and tag on every share page (tests) |
+| B11 | Visited share pages load when the database is down; delete clears the cache | built | Visited page and image load with the database down, also after the recheck time and a rebuild; both are gone after a delete (tests). Vercel's own cache is still to prove |
 
 ## C. Leaderboard
 
@@ -86,7 +86,7 @@ One line per requirement. When two conflict, the newest one wins.
 | D11 | Website users can delete their account and all their data | missing | |
 | D12 | Plain-language privacy page | missing | |
 | D13 | Daily health check queries the database and alerts the owner on failure | built | `/api/health` runs several real queries and returns 200 or 503 (tests). The two schedules and the alert are missing |
-| D14 | With the database unreachable, the local app works and visited links load | missing | |
+| D14 | With the database unreachable, the local app works and visited links load | built | Local app: no internet used. Visited links: see B11 |
 | D15 | No prompts, commands, project names or secrets in uploads, logs, the repo or git history | built | Searched every commit on `main` for home paths, email and key patterns: none. Repeat before release |
 
 ## E. Launch
@@ -120,7 +120,7 @@ One line per requirement. When two conflict, the newest one wins.
 | F4 | Every page and card viewed at laptop and phone sizes, no overflow or console errors | building | Deck done. Website pages don't exist yet |
 | F5 | `uvx cmux-wrapped` works from PyPI on a clean setup | needs owner | The PyPI account's email must be verified, then the publisher added |
 | F6 | A fresh reviewer who built none of it checks the code against this file | missing | |
-| F7 | All tests pass from a clean install | building | 28 Dec, clean copy: 136 Python tests on 3.9 and the newest installed Python, 42 website and 42 database tests, website build, 0 known vulnerabilities. Repeat at release |
+| F7 | All tests pass from a clean install | building | 28 Dec 21:15, clean copy: 147 Python tests on 3.9.6 and 3.15.3, 53 website and 42 database tests, website build. Repeat at release |
 
 ## Later (ideas, not being built)
 

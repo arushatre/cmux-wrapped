@@ -1,14 +1,16 @@
-// The built app, as it will run: the share API, its headers, the health check, its logs, and what reaches the browser.
+// The built app, as it will run: the share API and pages, their caching, headers, the health check, logs, and what reaches the browser.
 import assert from "node:assert/strict";
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { randomBytes } from "node:crypto";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createHash, randomBytes } from "node:crypto";
+import { cpSync, existsSync, globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import http from "node:http";
 import net from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { after, before, test } from "node:test";
 import { db, rpc } from "../lib/db.ts";
+import { COMMAND } from "../lib/deck.ts";
 import { hashToken, MAX_BODY, shareId } from "../lib/http.ts";
 
 const web = path.resolve(import.meta.dirname, ".."), next = path.join(web, "node_modules/next/dist/bin/next");
@@ -192,6 +194,189 @@ test("a page that couldn't be cleared is an error, and trying again works", asyn
   assert.deepEqual(cleared(id), [...TAGS(id), ...TAGS(id)]);
 });
 
+/** A page as sent, with every header line: fetch would join two security policies into one. */
+const visit = (place: string, on = site) => new Promise<{ status: number; body: Buffer; header: (name: string) => string[] }>((done, fail) => {
+  http.get(on.url + place, async (reply) => {
+    const lines = reply.rawHeaders, header = (name: string) => lines.filter((_, i) => i % 2 && lines[i - 1].toLowerCase() === name);
+    done({ status: reply.statusCode!, body: Buffer.concat(await reply.toArray()), header });
+  }).on("error", fail);
+});
+const inline = (page: string, tag: string) => new RegExp(`<${tag}>([^]*?)</${tag}>`).exec(page)![1];
+const sha = (text: string) => `'sha256-${createHash("sha256").update(text).digest("base64")}'`;
+const payload = (page: string) => JSON.parse(/<script id="stats" type="application\/json">(.*?)<\/script>/.exec(page)![1]);
+const isImage = ({ status, body, header }: Awaited<ReturnType<typeof visit>>) => {
+  assert.deepEqual([status, ...header("content-type")], [200, "image/png"]);
+  assert.deepEqual([body.toString("latin1", 1, 4), body.readUInt32BE(16), body.readUInt32BE(20)], ["PNG", 1200, 630]);
+};
+
+test("a share page is the deck with the upload in it, and has a preview image", async () => {
+  const token = newToken(), id = shareId(token);
+  await call("PUT", token);
+  const reply = await visit(`/s/${id}`), page = reply.body.toString();
+  assert.equal(reply.status, 200);
+  assert.deepEqual(payload(page), { deck: upload().deck });
+  assert(page.includes(`Get yours: " + COMMAND`) && page.includes(`"${COMMAND}"`) && page.includes(">Get yours</a>"));
+  for (const tag of ["<title>The Regular: a cmux Wrapped</title>", '<meta name="description" content="Somebody', '<meta property="og:title" content="The Regular',
+    '<meta property="og:description" content="Somebody', `<meta property="og:url" content="https://wrapped.example/s/${id}">`,
+    `<meta property="og:image" content="https://wrapped.example/s/${id}/opengraph-image">`, '<meta property="og:image:width" content="1200">',
+    '<meta property="og:image:height" content="630">', '<meta name="twitter:card" content="summary_large_image">', '<meta name="robots" content="noindex">'])
+    assert.equal(page.split(tag).length, 2, tag);
+  assert.deepEqual(reply.header("x-robots-tag"), ["noindex"]);
+  isImage(await visit(`/s/${id}/opengraph-image`));
+});
+
+test("a share page has one security policy, which allows its own script and styles and no others", async () => {
+  const token = newToken(), id = shareId(token);
+  await call("PUT", token);
+  const missing = "/s/abcdefghijkl";
+  for (const place of [`/s/${id}`, missing, "/s/short"]) {
+    const reply = await visit(place), page = reply.body.toString(), policies = reply.header("content-security-policy");
+    assert.equal(policies.length, 1, place);
+    assert(!page.includes("http-equiv"), place);
+    const rules = Object.fromEntries(policies[0].split("; ").map((rule) => [rule.split(" ")[0], rule.split(" ").slice(1)]));
+    assert.deepEqual([rules["font-src"], rules["img-src"]], [["data:"], ["data:", "blob:"]]);
+    assert(rules["style-src"].includes(sha(inline(page, "style"))), place);
+    assert(!policies[0].includes("unsafe-inline") && !rules["script-src"].includes("'unsafe-hashes'"));
+    if (reply.status === 404) continue;
+    assert.deepEqual(rules["script-src"], [sha(inline(page, "script"))]);
+    // Hashes cover style attributes only because of 'unsafe-hashes'. Anything the script adds must go through .style, which needs no exception.
+    const attributes = [...page.matchAll(/ style="([^"]*)"/g)].map(([, style]) => sha(style));
+    assert(rules["style-src"].includes("'unsafe-hashes'"));
+    assert.deepEqual(rules["style-src"].filter((rule) => attributes.includes(rule)), attributes);
+    assert.doesNotMatch(page, /innerHTML|insertAdjacentHTML|cssText|setAttribute\("style"/);
+  }
+});
+
+test("text in an upload can't break out of the page", async () => {
+  const id = shareId(newToken()), nasty = `</script><script>alert(1)</script><!--<script>$&$'$\`$$__STATS__`;
+  // The API refuses this, so the row is made by hand.
+  const row = { ...upload(), deck: { ...upload().deck, personality: nasty, agents: [nasty], [nasty]: nasty } };
+  await rpc("save_share", { p_id: id, p_edit_hash: hashToken(newToken()), p_payload: row, p_claim_hash: hashToken(newToken()) });
+  const page = (await visit(`/s/${id}`)).body.toString();
+  assert.deepEqual(payload(page), { deck: row.deck });
+  assert.equal(page.split("</script>").length, 3);
+  assert(!page.includes("<script>alert"));
+  isImage(await visit(`/s/${id}/opengraph-image`));
+});
+
+/** Stands between a server and the database: it counts the questions, and can stop answering. */
+async function gate() {
+  const state = { open: true, asked: [] as string[], url: "" };
+  const server = http.createServer(async (request, response) => {
+    state.asked.push(request.url!);
+    if (!state.open) return request.socket.destroy();
+    const { method, headers } = request, body = method === "GET" ? undefined : Buffer.concat(await request.toArray());
+    const reply = await fetch(process.env.SUPABASE_URL + request.url!, { method, body, headers: { apikey: String(headers.apikey) } });
+    response.writeHead(reply.status).end(Buffer.from(await reply.arrayBuffer()));
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  server.unref();
+  state.url = `http://127.0.0.1:${(server.address() as net.AddressInfo).port}`;
+  return state;
+}
+/** A server with Next.js's own cache, which the stand-in above replaces, and a clock that can be moved. */
+async function keeping(database: { url: string }) {
+  const file = path.join(cache, `clock-${randomBytes(4).toString("hex")}`), wind = (seconds: number) => writeFileSync(file, String(seconds));
+  wind(0);
+  const on = await start({ SUPABASE_URL: database.url, CLOCK_FILE: file, NODE_OPTIONS: `--import=${pathToFileURL(path.join(import.meta.dirname, "support/clock.mjs"))}` });
+  return { ...on, wind };
+}
+async function until(what: string, check: () => unknown) {
+  for (let i = 0; i < 100; i++) {
+    if (await check()) return;
+    await new Promise((done) => setTimeout(done, 50));
+  }
+  assert.fail(`never happened: ${what}`);
+}
+const both = (id: string) => [`/s/${id}`, `/s/${id}/opengraph-image`];
+const statuses = (id: string, on: Site) => Promise.all(both(id).map(async (place) => (await visit(place, on)).status));
+
+test("a missing link is a 404 with the command, and a badly formed one never reaches the database", async () => {
+  const database = await gate(), on = await keeping(database), id = shareId(newToken());
+  for (const bad of ["short", `${id}x`, "abcdefghijk%20", "abcdefghijk.", "abc&id=neq.x", "-", "%2e%2e%2fshares1"]) assert.deepEqual(await statuses(bad, on), [404, 404], bad);
+  assert.deepEqual(database.asked, []);
+  assert.deepEqual(globSync(".next/server/route-cache/**/s/short*", { cwd: web }), [], "badly formed ids each stored a page");
+  const uploads = () => globSync(".next/cache/fetch-cache/*", { cwd: web }), before = uploads();
+  assert.deepEqual(await statuses(id, on), [404, 404]);
+  assert.equal(database.asked.length, 2);
+  await new Promise((done) => setTimeout(done, 300));
+  assert.deepEqual(uploads(), before, "a missing row was stored");
+  for (const place of [`/s/${id}`, "/s/short"]) {
+    const reply = await visit(place, on), page = reply.body.toString();
+    assert(page.includes("There is no cmux Wrapped at this address.") && page.includes(COMMAND), place);
+    assert.deepEqual([reply.header("x-robots-tag"), reply.header("referrer-policy")], [["noindex"], ["no-referrer"]]);
+  }
+});
+
+test("a stored page changes when its link does, and is gone when its link is", async () => {
+  const database = await gate(), on = await keeping(database), token = newToken(), id = shareId(token);
+  assert.deepEqual(await statuses(id, on), [404, 404]);
+  await call("PUT", token, { on });
+  const first = await Promise.all(both(id).map((place) => visit(place, on)));
+  assert.equal(payload(first[0].body.toString()).deck.stats.prompts, 5);
+  isImage(first[1]);
+  const asked = database.asked.length;
+  assert.deepEqual(await statuses(id, on), [200, 200]);
+  assert.equal(database.asked.length, asked, "a second visit asked the database");
+
+  await call("PUT", token, { on, body: JSON.stringify(upload(9)) });
+  const second = await Promise.all(both(id).map((place) => visit(place, on)));
+  assert.equal(payload(second[0].body.toString()).deck.stats.prompts, 9);
+  isImage(second[1]);
+  assert(!second[1].body.equals(first[1].body), "the old image was served");
+
+  await call("DELETE", token, { on });
+  assert.deepEqual(await statuses(id, on), [404, 404]);
+});
+
+test("visited links load with the database down: after the recheck, and after a new deployment", async () => {
+  const database = await gate(), on = await keeping(database), token = newToken(), id = shareId(token), unseen = shareId(newToken());
+  await call("PUT", token, { on });
+  assert.deepEqual(await statuses(id, on), [200, 200]);
+  database.open = false;
+  assert.deepEqual(await statuses(id, on), [200, 200]);
+
+  for (const hours of [1, 2, 3]) {
+    on.wind(hours * 3601);
+    const asked = database.asked.length;
+    assert.deepEqual(await statuses(id, on), [200, 200]);
+    await until("a recheck", () => database.asked.length > asked);
+    // The visit after a recheck gets what the recheck stored.
+    await new Promise((done) => setTimeout(done, 500));
+    assert.equal(payload((await visit(`/s/${id}`, on)).body.toString()).deck.stats.prompts, 5);
+    isImage(await visit(`/s/${id}/opengraph-image`, on));
+  }
+
+  // Vercel empties the page cache with each deployment, and keeps the uploads.
+  rmSync(path.join(web, ".next/server/route-cache"), { recursive: true });
+  const deployed = await keeping(database);
+  assert.deepEqual(await statuses(id, deployed), [200, 200]);
+
+  // A link nobody had visited is an error, not a 404, and works as soon as the database does.
+  await rpc("save_share", { p_id: unseen, p_edit_hash: hashToken(newToken()), p_payload: upload(), p_claim_hash: hashToken(newToken()) });
+  assert.deepEqual(await statuses(unseen, on), [500, 500]);
+  database.open = true;
+  assert.deepEqual(await statuses(unseen, on), [200, 200]);
+});
+
+test("a stored upload has the same name in every build, so that a new deployment finds it", async () => {
+  const id = "fixed-id-000", file = path.join(web, ".next/cache/fetch-cache/5e78f136015605480446adb7dda14848d9682020ea4598e7249e6e3f659d2915");
+  rmSync(file, { force: true }); // Next.js keeps this folder between builds.
+  await rpc("save_share", { p_id: id, p_edit_hash: hashToken(newToken()), p_payload: upload(), p_claim_hash: hashToken(newToken()) });
+  assert.deepEqual(await statuses(id, await keeping(await gate())), [200, 200]);
+  await until("the upload is stored", () => existsSync(file));
+});
+
+test("a row deleted by hand is a 404 after the recheck, not the old copy", async () => {
+  const database = await gate(), on = await keeping(database), token = newToken(), id = shareId(token);
+  await call("PUT", token, { on });
+  assert.deepEqual(await statuses(id, on), [200, 200]);
+  await db("DELETE", `shares?id=eq.${id}`);
+  assert.deepEqual(await statuses(id, on), [200, 200]);
+  on.wind(3601);
+  await until("404 for both", async () => String(await statuses(id, on)) === "404,404");
+});
+
 test("the health check asks the database, clears old rows, and is never cached", async () => {
   const day = 86400_000, key = (n: string) => `health:${n.repeat(64)}`;
   await db("POST", "rate_limits", [
@@ -217,7 +402,8 @@ test("the health check says 503 when the database is unreachable or refuses the 
 test("every reply has the security headers", async () => {
   for (const place of ["/", "/api/health", "/s/abcdefghijkl", "/nothing/here"]) {
     const { headers } = await fetch(site.url + place), csp = headers.get("content-security-policy") ?? "";
-    for (const rule of ["default-src 'self'", "script-src 'self';", "object-src 'none'", "base-uri 'none'", "frame-ancestors 'none'", "form-action 'self'"])
+    const own = place.startsWith("/s/") ? ["default-src 'none'", "script-src 'sha256-", "form-action 'none'"] : ["default-src 'self'", "script-src 'self';", "form-action 'self'"];
+    for (const rule of [...own, "object-src 'none'", "base-uri 'none'", "frame-ancestors 'none'"])
       assert(csp.includes(rule), `${place}: ${rule}`);
     assert(!/unsafe-(inline|eval)/.test(csp), place);
     assert.equal(headers.get("referrer-policy"), "no-referrer", place);
@@ -276,7 +462,7 @@ test("browser code that imports the database module doesn't build", async () => 
     });
   };
   try {
-    const files = ["db", "http", "limit", "upload", "cache"];
+    const files = ["db", "http", "limit", "upload", "cache", "share"];
     const [fine, ...refused] = await Promise.all([build("fine", "const db = 1;"),
       ...files.map((file) => build(file, `import * as db from "../lib/${file}.ts";`))]);
     assert.equal(fine.status, 0, fine.output);

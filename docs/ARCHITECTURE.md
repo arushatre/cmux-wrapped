@@ -116,7 +116,7 @@ The folder is readable only by its owner.
 | File | Holds |
 | --- | --- |
 | `events*.jsonl` | cmux events, without text; one archive per year |
-| `workspaces*.jsonl` | Open workspaces, and present, away or asleep |
+| `workspaces*.jsonl` | Open workspaces, and present, away or asleep (`slept: true` when the Mac really slept, and the poller wasn't just off) |
 | `sessions*.jsonl` | Agent sessions and token counts |
 | `gaps.jsonl`, `cursor.json`, `poller-state.json` | Bookkeeping |
 | `stats.json`, `deck*.html` | The latest output |

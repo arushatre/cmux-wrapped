@@ -21,6 +21,7 @@ const run = (args, env) => new Promise((done) => {
   child.on("close", (code) => done({ code, output }));
 });
 
+await import("../../scripts/copy-deck.mjs");
 const folder = mkdtempSync(path.join(tmpdir(), "cmux-wrapped-test-")), port = await freePort();
 const postgres = new EmbeddedPostgres({ databaseDir: path.join(folder, "data"), user: "postgres", password: "postgres", port,
   persistent: false, initdbFlags: ["--encoding=UTF8", "--locale=C"], onLog: () => {} });

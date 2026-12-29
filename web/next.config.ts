@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { SHARE_CSP } from "./lib/deck.ts";
 
 // No inline scripts or styles. A page that needs one adds its own exception, for itself only.
 const csp = [
@@ -20,7 +21,11 @@ export default {
       "Strict-Transport-Security": "max-age=63072000; includeSubDomains",
       "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
     }) },
+    // The last rule for a header wins, so a share page gets this one and never both.
+    { source: "/s/:id", headers: headers({ "Content-Security-Policy": SHARE_CSP }) },
     ...["/s/:path*", "/claim", "/join", "/boards/:path*", "/account", "/api/:path*", "/auth/:path*"].map((source) => (
       { source, headers: headers({ "X-Robots-Tag": "noindex" }) })),
   ],
+  // Pages are stored by address, so every badly formed id shares one. "-" is badly formed too, and gets the 404 page.
+  rewrites: async () => [{ source: "/s/:id((?![\\w-]{12}(?:/|$))[^/]+)/:rest*", destination: "/s/-/:rest*" }],
 } satisfies NextConfig;
