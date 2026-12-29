@@ -506,6 +506,30 @@ class AggregateTest(Home):
             {"from": utc(at("2026-03-03 09:00:00")), "to": utc(at("2026-03-04 09:00:00"))}])
         self.assertNotIn("neglected", self.build()["stats"])
 
+    def test_a_collector_that_was_turned_off_leaves_a_hole_like_any_other(self):
+        # Our log ends on 2 March and cmux's starts on the 12th. W1 was seen at both ends. W2 went unseen for a day
+        # after that. The hole shows once, whether or not a collector noted it too.
+        own = [self.visit("2026-03-02 09:00:00", "W1"), self.hook("2026-03-02 09:01:00", "Stop")]
+        cmux = [self.visit("2026-03-12 09:00:00", "W1"), self.visit("2026-03-12 09:00:00", "W2"),
+                self.visit("2026-03-13 09:00:00", "W2")]
+        gap = {"from": own[1]["occurred_at"], "to": cmux[0]["occurred_at"]}
+        # An event from a clock that ran ahead isn't the end of our log.
+        self.write(self.home / ".cmux-wrapped" / "events.jsonl", own + [self.hook("2028-01-01 09:00:00", "Stop")])
+        self.write_events(cmux)
+        for noted in ([], [gap]):
+            self.write(self.home / ".cmux-wrapped" / "gaps.jsonl", noted)
+            out = self.build()
+            self.assertEqual((out["gaps"], out["stats"]["neglected"]["seconds"]), ([gap], 86400))
+
+    def test_a_collector_that_kept_up_left_no_hole(self):
+        # cmux's log has rotated: it starts with an event that ours has too.
+        a, b, c = (self.visit("2026-03-0%d 09:00:00" % d, "W1") for d in (2, 5, 6))
+        self.write_events([b, c])
+        for own in ([a, b], [a, b, c]):
+            self.write(self.home / ".cmux-wrapped" / "events.jsonl", own)
+            out = self.build()
+            self.assertEqual((out["gaps"], out["stats"]["neglected"]["seconds"]), ([], 72 * 3600))
+
     def test_neglected_name_prefers_the_snapshot_and_can_be_hidden(self):
         self.write_events([self.visit("2026-03-02 09:00:00", "W1", cwd="/work/alphasecret"),
                            self.visit("2026-03-05 09:00:00", "W1", cwd="/work/alphasecret")])

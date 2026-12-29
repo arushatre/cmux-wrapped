@@ -245,3 +245,23 @@ def first_time(path: Path) -> Optional[float]:
         if t is not None:
             return t
     return None
+
+
+def last_time(stem: str, limit: float) -> Optional[float]:
+    """When our own log ends, from its last readable line dated before `limit`."""
+    for path in reversed(own_logs(stem)):
+        try:
+            with open(path, "rb") as f:
+                f.seek(max(0, f.seek(0, 2) - (1 << 20)))  # the end is enough, and the log can be huge
+                lines = f.read().splitlines()
+        except OSError:
+            continue
+        for line in reversed(lines):
+            try:
+                raw = paths.parse_json(line)
+            except ValueError:
+                continue
+            t = parse_ts(raw.get("occurred_at")) if isinstance(raw, dict) else None
+            if t is not None and t < limit:
+                return t
+    return None

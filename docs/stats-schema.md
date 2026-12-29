@@ -15,7 +15,7 @@ Times ending in `Z` are UTC. Days (`YYYY-MM-DD`), hours and weekdays are local. 
 | `requested` | `{year, month}` asked for; `month` may be `null` |
 | `range` | `{from, to, days}` really covered by any stat, or `null` if there is no data |
 | `stats` | See below |
-| `gaps` | `[{from, to}]` stretches the collector knows it missed |
+| `gaps` | `[{from, to}]` stretches missing from the event log |
 | `sources` | `{collector, event_log, workstream}`: which inputs had data |
 | `warnings` | `{malformed_lines, unreadable_files}` |
 

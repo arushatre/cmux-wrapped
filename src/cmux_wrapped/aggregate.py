@@ -455,9 +455,7 @@ def build(year: Optional[int] = None, month: Optional[int] = None, hide_names: b
 
     # One pass over the events. Tool calls are most of the volume, so only their effect is kept.
     events, workspaces, sessions = [], {}, {}
-    log_start = log_end = before = None
-    # A collector that was turned off can't note the hole between its last event and cmux's oldest one.
-    cmux_start = next((t for t in map(sources.first_time, sources.cmux_logs()) if t is not None), None)
+    log_start = log_end = None
     hooks, steps, tools, made = [], defaultdict(list), Counter(), Counter()
     seen_from = seen_to = None
 
@@ -473,8 +471,6 @@ def build(year: Optional[int] = None, month: Optional[int] = None, hide_names: b
             continue
         log_start = t if log_start is None else min(log_start, t)
         log_end = t if log_end is None else max(log_end, t)
-        if cmux_start is not None and t < cmux_start:
-            before = t if before is None else max(before, t)
         # A day either side keeps spans that cross the edge whole until they are clipped.
         if not start - 86400 <= t < end + 86400:
             continue
@@ -522,6 +518,12 @@ def build(year: Optional[int] = None, month: Optional[int] = None, hide_names: b
     holes = [(sources.parse_ts(r.get("from")), sources.parse_ts(r.get("to")), r)
              for r in sources.read_jsonl(paths.data_dir() / "gaps.jsonl", warnings)]
     holes = [hole for hole in holes if None not in hole]
+    # A collector that was turned off can't note the hole between its last event and cmux's oldest one.
+    own_end = sources.last_time("events", now + AHEAD)
+    cmux_start = next((t for t in map(sources.first_time, sources.cmux_logs()) if t is not None), None)
+    if (own_end is not None and cmux_start is not None and own_end < cmux_start < now + AHEAD
+            and not any(b > own_end for _, b, _ in holes)):
+        holes.append((own_end, cmux_start, {"from": iso(own_end), "to": iso(cmux_start)}))
     gaps = [{"from": r["from"], "to": r["to"]} for a, _, r in holes if inside(a)]
     gap_starts = [sources.parse_ts(g["from"]) for g in gaps]
     lost = lambda a, b: any(a <= g < b for g in gap_starts)
@@ -529,8 +531,7 @@ def build(year: Optional[int] = None, month: Optional[int] = None, hide_names: b
     def dated(key, first, last, **values):
         stats[key] = dict(values, **{"from": local_day(first), "to": local_day(last)})
 
-    prompts, automatic = _prompts(events, workstream, log_start, [(a, b) for a, b, _ in holes]
-                                 + ([(before, cmux_start)] if before is not None else []))
+    prompts, automatic = _prompts(events, workstream, log_start, [(a, b) for a, b, _ in holes])
     prompts = [p for p in prompts if inside(p["t"])]
     # From here on, a message nobody typed is no sign of anyone being there.
     events = [(t, {**e, "name": ""} if id(e) in automatic else e) for t, e in events]
