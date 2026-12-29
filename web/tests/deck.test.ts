@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { COMMAND, DECK, PERSONALITIES } from "../lib/deck.ts";
 import { BG, BLACK, contrast, GLOW, GRADIENT, GRADIENT_TEXT, shade, SURFACE } from "../deck/charts.ts";
 import { makeCards } from "../deck/cards.ts";
+import { fit } from "../deck/fit.ts";
 import { readData } from "../deck/data.ts";
 import { checkUpload } from "../lib/upload.ts";
 
@@ -46,6 +47,21 @@ test("a chart in a frame that has hardly any room yet has no sizes below zero, w
   const stats = JSON.parse(/<script id="stats" type="application\/json">(.*?)<\/script>/.exec(readFileSync(`${web}/../docs/demo.html`, "utf8"))![1]);
   for (const card of makeCards(readData(stats)).cards) for (const [w, h] of [[1, 1], [40, 8], [600, 5]])
     for (const it of card.chart(w, h)) if (it.text === undefined) assert(it.w >= 0 && it.h >= 0 && !(it.r! < 0), `${card.tab} at ${w} by ${h}`);
+});
+
+test("a number and its unit stay on one line, and hours may still go above minutes", () => {
+  // A stand-in for the browser's canvas, in which every letter is as wide as the monospace's.
+  const pen = { font: "", measureText: (text: string) => ({ width: text.length * .6 * parseFloat(/([\d.]+)px/.exec(pen.font)![1]) }) };
+  const before = globalThis.document;
+  globalThis.document = { createElement: () => ({ getContext: () => pen }) } as unknown as Document;
+  try {
+    for (const width of [200, 300, 520, 952]) {
+      for (const text of ["4 days", "365 days", "1,234 tokens", "36 min"]) assert.deepEqual(fit(text, width, 430, 300).lines, [text], `${text} at ${width}`);
+      assert.deepEqual(fit("142h 24m", 300, 430, 300).lines, ["142h", "24m"]);
+    }
+  } finally {
+    globalThis.document = before;
+  }
 });
 
 test("every label on every chart can be read on what is behind it", () => {

@@ -34,12 +34,14 @@ export function balance(ctx: CanvasRenderingContext2D, text: string, width: numb
   while (count > 1 && width > 200 && wrap(ctx, text, width - 12).length === count) width -= 12;
   return wrap(ctx, text, width);
 }
+/** One number and its unit, such as "4 days". They stay beside each other, in smaller type if they must. */
+const UNIT = /^[\d.,]+[KMB]? [^\d\s]+$/;
 /** Up to three lines. A `name` may also break after - _ / and dots, and is cut short rather than set in small type. */
 export function fit(text: string, width: number, maxHeight: number, maxSize: number, name?: boolean): { size: number; lines: string[] } {
   const pen = measurer(), font = bigFont(text, name), mono = font.endsWith(MONO);
   const lay = (size: number, text: string) => {
     pen.font = font.replace("100px", size + "px");
-    const wide = (line: string) => measure(pen, line, size, mono), lines = name ? wrap(pen, text.replace(/([-_/.])(?=[^-_/.])/g, "$1\u200b"), width, "\u200b") : wrap(pen, text, width, " ", wide);
+    const wide = (line: string) => measure(pen, line, size, mono), lines = name ? wrap(pen, text.replace(/([-_/.])(?=[^-_/.])/g, "$1\u200b"), width, "\u200b") : UNIT.test(text) ? [text] : wrap(pen, text, width, " ", wide);
     return lines.length <= 3 && lines.length * size <= maxHeight && lines.every((l) => wide(l) <= width) && { size, lines };
   };
   const least = Math.min(name ? 34 : 22, maxSize);
