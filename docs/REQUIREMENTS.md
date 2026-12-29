@@ -60,14 +60,14 @@ One line per requirement. When two conflict, the newest one wins.
 | ID | Requirement | Status | Proof |
 | --- | --- | --- | --- |
 | C1 | Opt-in, through a one-time claim link and GitHub sign-in | built | The whole path runs through the built site against a stand-in for Supabase and GitHub: share, sign in, look, claim (tests, and in Chrome at both sizes). The GitHub app is set up in Supabase: its sign-in address carries a real client id. The secret is unproven until a real sign-in |
-| C2 | Shows only the GitHub username and avatar | missing | |
-| C3 | Boards for focus time, peak workspaces, prompts and most agents at once | missing | |
-| C4 | Each board for this week and this year | built | Upload half: this week, last week and one year, tested across New Year. The boards are missing |
+| C2 | Shows only the GitHub username and avatar | built | The board pages hold the username, picture, numbers and dates, and no ids, links or email addresses (tests). Friend boards are still to come |
+| C3 | Boards for focus time, peak workspaces, prompts and most agents at once | built | Four public boards in the built site, each ranked by its own number (tests); viewed at 1440x900 and 390x844 with no overflow or console errors. The live site is still to prove |
+| C4 | Each board for this week and this year | built | This week, last week and this year, plus last year in January. Checked on every day around New Year and at odd week numbers (tests). The live site is still to prove |
 | C5 | Friend boards: create, invite link, compare only with members | missing | |
 | C6 | The owner can remove members; anyone can leave | built | Database half verified live; the website half is missing |
-| C7 | Boards are labelled "self-reported" | missing | |
+| C7 | Boards are labelled "self-reported" | built | "Self-reported" and what it means, on every public board and in its description (tests). Friend boards are still to come |
 | C8 | Impossible values are rejected, such as over 24 focus hours in a day | verified | The database half verified live. The API refuses impossible values, tested on both sides of every limit, and breaking each limit fails a test |
-| C9 | The site owner can hide an entry | built | Database half verified live: a hidden entry stays hidden after sharing again |
+| C9 | The site owner can hide an entry | built | Database half verified live: a hidden entry stays hidden after sharing again. On the site, a hidden entry or person goes within about five minutes (tests) |
 
 ## D. Backend and security
 
@@ -120,7 +120,7 @@ One line per requirement. When two conflict, the newest one wins.
 | F4 | Every page and card viewed at laptop and phone sizes, no overflow or console errors | building | Deck done. Website pages don't exist yet |
 | F5 | `uvx cmux-wrapped` works from PyPI on a clean setup | needs owner | The PyPI account's email must be verified, then the publisher added |
 | F6 | A fresh reviewer who built none of it checks the code against this file | missing | |
-| F7 | All tests pass from a clean install | building | 28 Dec 21:15, clean copy: 147 Python tests on 3.9.6 and 3.15.3, 53 website and 42 database tests, website build. Repeat at release |
+| F7 | All tests pass from a clean install | building | 28 Dec 21:15, clean copy: 147 Python tests on 3.9.6 and 3.15.3, 53 website and 42 database tests, website build. Many more since. Repeat at release |
 
 ## Later (ideas, not being built)
 

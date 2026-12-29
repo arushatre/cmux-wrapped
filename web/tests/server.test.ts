@@ -4,7 +4,6 @@ import { spawn, spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { cpSync, existsSync, globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import http from "node:http";
-import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -12,7 +11,7 @@ import { after, before, test } from "node:test";
 import { db, rpc } from "../lib/db.ts";
 import { COMMAND } from "../lib/deck.ts";
 import { hashToken, MAX_BODY, shareId } from "../lib/http.ts";
-import { address, freePort, newToken, next, sameHour, type Site, start, upload, web } from "./support/site.ts";
+import { address, freePort, gate, keeping, newToken, next, sameHour, type Site, start, until, upload, web } from "./support/site.ts";
 
 let site: Site;
 // The stand-in cache writes down what it is asked to clear, and fails while the file `broken` exists.
@@ -225,35 +224,6 @@ test("text in an upload can't break out of the page", async () => {
   isImage(await visit(`/s/${id}/opengraph-image`));
 });
 
-/** Stands between a server and the database: it counts the questions, and can stop answering. */
-async function gate() {
-  const state = { open: true, asked: [] as string[], url: "" };
-  const server = http.createServer(async (request, response) => {
-    state.asked.push(request.url!);
-    if (!state.open) return request.socket.destroy();
-    const { method, headers } = request, body = method === "GET" ? undefined : Buffer.concat(await request.toArray());
-    const reply = await fetch(process.env.SUPABASE_URL + request.url!, { method, body, headers: { apikey: String(headers.apikey) } });
-    response.writeHead(reply.status).end(Buffer.from(await reply.arrayBuffer()));
-  });
-  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
-  server.unref();
-  state.url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  return state;
-}
-/** A server with Next.js's own cache, which the stand-in above replaces, and a clock that can be moved. */
-async function keeping(database: { url: string }) {
-  const file = path.join(cache, `clock-${randomBytes(4).toString("hex")}`), wind = (seconds: number) => writeFileSync(file, String(seconds));
-  wind(0);
-  const on = await start({ SUPABASE_URL: database.url, CLOCK_FILE: file, NODE_OPTIONS: `--import=${pathToFileURL(path.join(import.meta.dirname, "support/clock.mjs"))}` });
-  return { ...on, wind };
-}
-async function until(what: string, check: () => unknown) {
-  for (let i = 0; i < 100; i++) {
-    if (await check()) return;
-    await new Promise((done) => setTimeout(done, 50));
-  }
-  assert.fail(`never happened: ${what}`);
-}
 const both = (id: string) => [`/s/${id}`, `/s/${id}/opengraph-image`];
 const statuses = (id: string, on: Site) => Promise.all(both(id).map(async (place) => (await visit(place, on)).status));
 
@@ -459,7 +429,7 @@ test("browser code that imports the database module doesn't build", async () => 
     });
   };
   try {
-    const files = ["db", "http", "limit", "upload", "cache", "share", "auth", "boards", "page"];
+    const files = ["db", "http", "limit", "upload", "cache", "share", "auth", "boards", "page", "standings"];
     const [fine, ...refused] = await Promise.all([build("fine", "const db = 1;"),
       ...files.map((file) => build(file, `import * as db from "../lib/${file}.ts";`))]);
     assert.equal(fine.status, 0, fine.output);

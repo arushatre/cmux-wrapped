@@ -2,7 +2,7 @@
 
 cmux Wrapped is a local command-line tool with an optional website. The tool builds a recap deck from logs cmux already keeps, and works fully offline. The website exists only for people who run `cmux-wrapped share` and say yes.
 
-**Status.** Part 1 (local app) is built, except where marked *planned*. Part 2 (online) is partly built: the share API, share pages, preview images, caching, rate limits, health check, sign-in, claims and the account page in `web/` are built and tested locally, against a stand-in for Supabase and GitHub. Boards are not built yet, and nothing in `web/` is deployed. Statements about Vercel, Supabase and GitHub limits come from the pages in [Sources](#sources), looked up on 28 December 2026. Items marked *to prove* must be shown by a test before release.
+**Status.** Part 1 (local app) is built, except where marked *planned*. Part 2 (online) is partly built: the share API, share pages, preview images, caching, rate limits, health check, sign-in, claims, the account page and the public leaderboards in `web/` are built and tested locally, against a stand-in for Supabase and GitHub. Friend boards are not built yet, and nothing in `web/` is deployed. Statements about Vercel, Supabase and GitHub limits come from the pages in [Sources](#sources), looked up on 28 December 2026. Items marked *to prove* must be shown by a test before release.
 
 ## Contents
 
@@ -311,7 +311,8 @@ These stop absurd values, not plausible lies. Every board says "Self-reported".
 - Weeks are ISO weeks, Monday to Sunday, keyed by the **ISO year** (`week:2026-W53`). Years are keyed by the **calendar year** (`year:2026`). Neither is ever worked out from the other: ISO week 53 of 2026 runs from 28 December to 3 January, so it belongs to two calendar years.
 - The Mac works out keys from the user's local date, like every other stat. The API accepts this week and last week as seen from any time zone.
 - Last week is included in each upload, so sharing on a Monday completes last week's board.
-- Through 31 January, the API still accepts last year's totals, and the yearly board opens on last year with this year one tap away. This matches the deck, which also shows last year in January.
+- Through 31 January, the API still accepts last year's totals, and the public boards offer "Last year" before "This year". Outside January, last year's board is a 404. This matches the deck, which also shows last year in January.
+- The public boards go by the UTC date. Someone ahead of UTC can share into a week or year whose board opens a few hours later.
 - Each row shows the days it covers and when it was updated. People with a longer history would otherwise look better for no visible reason.
 
 ## 6. Database
@@ -361,7 +362,7 @@ erDiagram
 | `hidden` | boolean, default false | Hides this one entry |
 | `updated_at` | timestamptz | |
 
-There is an index on `(period, metric desc)` for each metric. Replacing a link deletes the old link's entries before adding the new ones. An update never changes `hidden`, so sharing again can't bring back an entry the site owner hid. To stop someone replacing a hidden entry with a new link, hide the profile.
+There is an index on `(period, metric desc)` for each metric. `top_entries` uses only its `period` part so far: it sorts everyone in the period. Replacing a link deletes the old link's entries before adding the new ones. An update never changes `hidden`, so sharing again can't bring back an entry the site owner hid. To stop someone replacing a hidden entry with a new link, hide the profile.
 
 **`friend_boards`**: `id` (12 random characters), `owner_id` (cascade), `invite_hash`, `created_at`. At most 10 per owner.
 
@@ -373,7 +374,7 @@ There is an index on `(period, metric desc)` for each metric. Replacing a link d
 
 - Row Level Security is on for every table, with no policies.
 - All rights on tables, sequences and functions are also revoked from `anon` and `authenticated`, including default rights for future ones. This is a second layer in case a policy is ever added by mistake.
-- Multi-step changes are Postgres functions, so they happen fully or not at all: `save_share`, `claim_share`, `write_entries` (used by both), `save_profile`, `create_board`, `join_board`, `remove_member` and `hit_rate_limit`. `preview_claim` only reads. Only the secret key's role may run them.
+- Multi-step changes are Postgres functions, so they happen fully or not at all: `save_share`, `claim_share`, `write_entries` (used by both), `save_profile`, `create_board`, `join_board`, `remove_member` and `hit_rate_limit`. `preview_claim` and `top_entries` only read. Only the secret key's role may run them.
 - `join_board` locks the board row, so two people can't take the last place.
 
 ## 7. API and pages
@@ -409,20 +410,25 @@ Errors have one shape: `{ "error": "A sentence the user can act on." }`.
 | `/leaderboard` and its boards | The rows, for 5 minutes. Cleared at once when a link, listing or account changes | Yes |
 | `/claim`, `/join`, `/boards/{id}`, `/account` | Never | No |
 
+The public boards are `/leaderboard`, which is this week's focus time, and `/leaderboard/{period}/{metric}`: `week`, `last-week`, `year` or (in January) `last-year`, and `focus`, `prompts`, `workspaces` or `agents`. Any other address under `/leaderboard` is a 404 that does no database work. `top_entries` picks the rows: people who chose to be listed, nothing hidden, no nulls or zeros, best first, equal values sharing a rank, at most 100.
+
 Share pages use a `noindex` tag and header. They are not blocked in `robots.txt`, because that could also stop the crawlers that fetch link previews.
 
 ## 8. Caching
 
-Two layers, cleared together:
+Share pages have two layers, cleared together:
 
 - **The page and image** use Next.js Incremental Static Regeneration: built on the first visit, then served from Vercel's cache. Vercel keeps this cache per deployment, so a deploy starts it empty.
 - **The validated upload** behind them is read through `unstable_cache`, tagged with the link id. Vercel documents that a new deployment can always read these entries, so pages can be rebuilt after a deploy even if the database is down. A missing row is never stored.
 
+The public boards have only the second layer. The page is made for each visit, and its rows are read through `unstable_cache` under one tag for every board, for 5 minutes. An empty board is a real answer, so unlike a missing link it is stored. After the 5 minutes, the next visitor gets the old rows once more while new ones are read.
+
 | Event | Result |
 | --- | --- |
-| Share again | The page and image are cleared at once |
-| Unshare, or delete account | The row is deleted, then the page and image are cleared |
-| Any page after 1 hour | Rechecked when next visited. This catches a clear that failed |
+| Share again | The page, the image and the boards are cleared at once |
+| Unshare, or delete account | The row is deleted, then the page, the image and the boards are cleared |
+| Claim a link | The boards are cleared at once |
+| Any share page after 1 hour | Rechecked when next visited. This catches a clear that failed |
 | The database is down during a recheck | The code **throws**, so Vercel keeps the last good page and tries again up to an hour later |
 | The row is confirmed gone | 404, cached as a page like any other (the missing upload itself isn't stored). This is the only case that may produce one |
 
@@ -432,7 +438,7 @@ A recheck happens in the background, so the first visitor after the hour may sti
 
 **The limit of this promise.** Once a link has been visited, it loads while the database is down, including after a deploy. It stops holding if the link has just been changed, or if Vercel dropped the entry because nobody had opened it for a long time or the cache was full. It also has one gap: if a row is deleted by hand in the database, an outage during a later recheck can bring the old deck back. Check `/api/health` before deploying anyway.
 
-A link nobody has visited can't be shown during an outage. It gets a short "try again in a few minutes" page with a 503, from `web/pages/`, the only place Next.js looks when a route handler throws. The route must throw and never return that page, because Next.js stores whatever a route returns.
+A link nobody has visited can't be shown during an outage. It gets a short "try again in a few minutes" page with a 503, from `web/pages/`, the only place Next.js looks when a route handler throws. The route must throw and never return that page, because Next.js stores whatever a route returns. A leaderboard's route isn't stored, so it returns its own 503 page. Only reading the rows must throw.
 
 *To prove:* that both the page and the image behave this way on Vercel, that Vercel shows that 503 page instead of its own, including clearing, and after a deploy made while the database is unreachable.
 
@@ -479,11 +485,11 @@ The privacy page must mention the email address, although nothing displays it. I
 | --- | --- |
 | No internet, or the site is down | Decks work as usual. `share` says it couldn't connect, and that running it again is safe |
 | The reply to `share` is lost | Running it again updates the same link |
-| The database is down or paused | Visited links load (see the [limit](#8-caching)). A link nobody has visited yet says to try later, and that reply is never stored. New links, boards and sign-in say to try later. `/api/health` returns 503 and the owner is alerted |
+| The database is down or paused | Visited links and public boards load (see the [limit](#8-caching)). One that nobody has visited yet says to try later, and that reply is never stored. New links, friend boards and sign-in say to try later. `/api/health` returns 503 and the owner is alerted |
 | `unshare` deletes the row but can't clear the cache | An error, not "Deleted". Retrying clears it; otherwise the hourly recheck does |
 | Deleting from `/account` works but the cache can't be cleared | "Deleted, but your page may still show for up to an hour". Nothing is left that names the link, so it can't be retried; the hourly recheck removes the page |
 | Supabase is down during a delete from `/account` | An error, and nothing is deleted. If only the reply was lost, the account may be gone: trying again then says "not signed in any more" |
-| A page is being built while its link is deleted | The old page could be cached just after the clear. The hourly recheck removes it |
+| A page is being built while its link is deleted | The old page could be cached just after the clear. The hourly recheck removes it. A public board read at the moment of a change can keep the old rows the same way, for 5 minutes |
 | `unshare` gets a 404 | It counts as a failure and the key is kept. Our API says yes for a link that is already gone, so a 404 means the API itself isn't there |
 | `share.json` is lost, link claimed | Sign in and delete it from `/account` |
 | `share.json` is lost, link not claimed | It can't be proven to be theirs. The privacy page explains how to ask the site owner to remove it |
@@ -519,7 +525,7 @@ GitHub turns off scheduled workflows in public repositories after 60 days withou
 
 ### Hiding an entry
 
-There is no admin page. In Supabase's table editor, set `hidden` on the entry, or on the profile to hide everything they post. It takes about 5 minutes to show. To take down a link, delete its row in `shares`; its page goes on the first visit after the hourly recheck.
+There is no admin page. In Supabase's table editor, set `hidden` on the entry, or on the profile to hide everything they post. It shows on the second visit after 5 minutes, because the first one still gets the old rows. To take down a link, delete its row in `shares`; its page goes on the first visit after the hourly recheck.
 
 ### Release order
 

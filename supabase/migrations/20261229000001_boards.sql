@@ -17,6 +17,20 @@ language sql stable set search_path = '' as $$
   from public.shares s where s.claim_hash = p_claim_hash and s.claim_expires_at > now();
 $$;
 
+-- The public board for one period and metric, best first: at most 100 people who chose to be listed, and nobody hidden.
+-- Zero counts as no number. Equal values share a rank. The GitHub id is only for the picture.
+-- shortcut: it sorts everyone in the period, once per board every five minutes. Past about 100,000 people, sort by each metric's index.
+create function public.top_entries(p_period text, p_metric text) returns jsonb
+language sql stable set search_path = '' as $$
+  select coalesce(jsonb_agg(t order by t.rank, lower(t.username), t.github_id), '[]') from (
+    select rank() over (order by v.value desc), p.github_id, p.username, v.value, e.from_day, e.to_day, e.updated_at
+    from public.leaderboard_entries e join public.profiles p on p.id = e.profile_id
+    cross join lateral (select case p_metric when 'focus' then e.focus_seconds when 'prompts' then e.prompts
+      when 'workspaces' then e.peak_workspaces when 'agents' then e.agents_at_once end) v(value)
+    where e.period = p_period and v.value > 0 and p.public and not p.hidden and not e.hidden
+    order by v.value desc, lower(p.username), p.github_id limit 100) t;
+$$;
+
 -- Said outright as well, so this doesn't rest on the first migration's defaults.
 revoke all on all tables in schema public from public, anon, authenticated;
 revoke all on all functions in schema public from public, anon, authenticated;

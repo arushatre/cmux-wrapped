@@ -1,9 +1,10 @@
-// Reading a link's upload, so that visited links survive an outage. See docs/ARCHITECTURE.md, section 8.
+// Reading what is stored, a link's upload or a public board's rows, so that visited pages survive an outage. See docs/ARCHITECTURE.md, section 8.
 import "server-only";
 import { unstable_cache } from "next/cache";
-import { shareTag } from "./cache.ts";
-import { db } from "./db.ts";
+import { BOARDS_TAG, shareTag } from "./cache.ts";
+import { db, rpc } from "./db.ts";
 import { hashToken, isId } from "./http.ts";
+import type { Metric, Row } from "./standings.ts";
 
 /** The upload behind a link, or null if there is certainly none. Throws if the database didn't answer. */
 export async function readShare(id: string): Promise<any> {
@@ -25,4 +26,11 @@ export async function readShare(id: string): Promise<any> {
     if (gone) return null;
     throw error;
   }
+}
+
+/** A public board's rows, at most five minutes old, or older while the database is down. Throws if it didn't answer and there is no copy.
+ *  Unlike a missing link, an empty board is a real answer, so it is stored. Bound for the same reason as above. */
+export function readBoard(period: string, metric: Metric): Promise<Row[]> {
+  const read = (): Promise<Row[]> => rpc("top_entries", { p_period: period, p_metric: metric });
+  return unstable_cache(read.bind(null), ["board", period, metric], { tags: [BOARDS_TAG], revalidate: 300 })();
 }

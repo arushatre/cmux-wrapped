@@ -57,4 +57,4 @@ export async function deleteUser(id: string): Promise<void> {
 }
 
 /** Shown beside the username, which is why it needs no text of its own. */
-export const avatar = (person: Person) => `https://avatars.githubusercontent.com/u/${person.github_id}?s=80&v=4`;
+export const avatar = (person: Pick<Person, "github_id">) => `https://avatars.githubusercontent.com/u/${person.github_id}?s=80&v=4`;

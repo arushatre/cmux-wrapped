@@ -99,9 +99,9 @@ function clocksWentBack({ from, to }: Span): boolean {
 const mostFocus = (focus: number, s: Span, now: number) =>
   passed(s, now, focus > days(s) * 86400 && clocksWentBack(s) ? 3600 : 0);
 
-const yearKey = (at: number) => `year:${new Date(at).getUTCFullYear()}`;
+export const yearKey = (at: number) => `year:${new Date(at).getUTCFullYear()}`;
 /** ISO weeks belong to the year that holds their Thursday. */
-function weekKey(at: number): string {
+export function weekKey(at: number): string {
   const thursday = new Date(at + (3 - ((new Date(at).getUTCDay() + 6) % 7)) * DAY), year = thursday.getUTCFullYear();
   const week = Math.floor((thursday.getTime() - Date.UTC(year, 0, 1)) / (7 * DAY)) + 1;
   return `week:${year}-W${String(week).padStart(2, "0")}`;

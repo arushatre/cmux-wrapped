@@ -67,11 +67,8 @@ before(async () => {
 });
 after(async () => {
   // Deleting a user removes all they own, which one of the tests proves. Every step runs, even if one fails.
-  const done = await Promise.allSettled([
-    ...users.map((u) => ok("DELETE", `/auth/v1/admin/users/${u}`)),
-    ...shares.map((s) => ok("DELETE", `/rest/v1/shares?id=eq.${s}`)),
-    ...keys.map((k) => ok("DELETE", `/rest/v1/rate_limits?key=eq.${k}`)),
-  ]);
+  const places = [...users.map((u) => `/auth/v1/admin/users/${u}`), ...shares.map((s) => `/rest/v1/shares?id=eq.${s}`), ...keys.map((k) => `/rest/v1/rate_limits?key=eq.${k}`)], done = [];
+  while (places.length) done.push(...await Promise.allSettled(places.splice(0, 25).map((place) => ok("DELETE", place))));
   const failed = done.filter((d) => d.status === "rejected" && !/ 404 /.test(d.reason.message));
   assert.deepEqual(failed.map((f) => f.reason.message), [], "cleanup failed");
 });
@@ -104,6 +101,7 @@ test("the publishable key opens no table and no function, signed out or signed i
     hit_rate_limit: { p_key: key, p_window_seconds: 3600, p_limit: 5 },
     save_profile: { p_id: ann.id, p_github_id: 1, p_username: "x" },
     preview_claim: { p_claim_hash: s.claim, p_profile_id: ann.id },
+    top_entries: { p_period: "week:2026-W53", p_metric: "focus" },
   };
   for (const [table, [row]] of Object.entries(tables))
     assert.equal((await rows(`${table}?${row}`)).length > 0, true, `${table} has a row to attack`);
@@ -153,6 +151,44 @@ test("looking at a claim shows its numbers and changes nothing", async () => {
   assert.equal((await look()).replaces, true);
   await ok("PATCH", `/rest/v1/shares?id=eq.${s.id}`, { claim_expires_at: new Date(Date.now() - 1000).toISOString() });
   assert.equal(await look(), null);
+});
+
+// In 2099, where nobody else has entries.
+test("a public board lists only people who chose it and aren't hidden, best first, and at most 100", async () => {
+  const COLUMNS = { focus: "focus_seconds", prompts: "prompts", workspaces: "peak_workspaces", agents: "agents_at_once" };
+  const s = await share(), top = (metric, p_period = "year:2099") => rpc("top_entries", { p_period, p_metric: metric });
+  const enter = (who, values, over) => ok("POST", "/rest/v1/leaderboard_entries", { profile_id: who.id, period: "year:2099", share_id: s.id,
+    from_day: "2099-02-01", to_day: "2099-02-03", ...values, ...over });
+  const all = (value) => Object.fromEntries(Object.values(COLUMNS).map((column) => [column, value]));
+  const [first, tieB, tieA, last, unlisted, hidden, hiddenEntry, zero, none, other] = await Promise.all(Array.from({ length: 10 }, person));
+  const change = (who, body) => ok("PATCH", `/rest/v1/profiles?id=eq.${who.id}`, body);
+  const n = randomBytes(5).toString("hex");
+  await Promise.all([change(first, { public: true }), change(tieB, { public: true, username: `B-${n}` }), change(tieA, { public: true, username: `a-${n}` }),
+    change(last, { public: true }), change(hidden, { public: true, hidden: true }), change(hiddenEntry, { public: true }), change(zero, { public: true }),
+    change(none, { public: true }), change(other, { public: true })]);
+  // Each metric has its own number, so that no column can stand in for another.
+  const values = (value) => ({ focus_seconds: value, prompts: value + 1, peak_workspaces: value + 2, agents_at_once: value + 3 });
+  await Promise.all([enter(first, values(500)), enter(tieB, values(400)), enter(tieA, values(400)), enter(last, values(300)), enter(unlisted, all(900)), enter(hidden, all(900)),
+    enter(hiddenEntry, all(900), { hidden: true }), enter(zero, all(0)), enter(none, all(null)),
+    enter(other, all(900), { period: "week:2099-W06", from_day: "2099-02-02", to_day: "2099-02-02" })]);
+
+  for (const [i, metric] of Object.keys(COLUMNS).entries()) {
+    const board = await top(metric);
+    assert.deepEqual(board.map((row) => [row.rank, row.value]), [[1, 500 + i], [2, 400 + i], [2, 400 + i], [4, 300 + i]], metric);
+    assert.deepEqual(board.slice(1, 3).map((row) => row.username), [`a-${n}`, `B-${n}`], metric);
+    // No ids of ours: the page is made from this.
+    assert.deepEqual(Object.keys(board[0]).sort(), ["from_day", "github_id", "rank", "to_day", "updated_at", "username", "value"]);
+    assert.deepEqual([board[0].from_day, board[0].to_day], ["2099-02-01", "2099-02-03"]);
+  }
+  assert.deepEqual([await top("hidden"), await top("focus", "year:2098")], [[], []]);
+
+  for (let i = 0; i < 10; i++) await Promise.all(Array.from({ length: 10 }, async (_, j) => {
+    const one = await person();
+    await change(one, { public: true });
+    await enter(one, { prompts: 1000 + i * 10 + j });
+  }));
+  const full = await top("prompts");
+  assert.deepEqual([full.length, full[0].value, full[99].value], [100, 1099, 1000]);
 });
 
 test("a claim token works once", async () => {
