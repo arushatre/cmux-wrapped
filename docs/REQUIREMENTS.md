@@ -34,10 +34,10 @@ One line per requirement. When two conflict, the newest one wins.
 | A23 | Never writes to `~/.cmuxterm` or a Claude folder, or changes the socket mode | built | New-user test compares the log's checksum. Claude folder is opened read-only in code |
 | A24 | No prompt text, command arguments or file contents are saved | verified | Allowlist in `sanitize.py`; new-user test searches for a planted prompt; mutation caught |
 | A25 | Data folder 700, files 600 | verified | New-user test; tests |
-| A26 | Clear errors with a next step, no stack traces: no cmux, no logs, one day, huge history | built | Tests. Huge history not timed |
+| A26 | Clear errors with a next step, no stack traces: no cmux, no logs, one day, huge history | built | Tests. One million invented events (304 MB) build in 14 s, using 776 MB of memory |
 | A27 | Tests for duplicates, half-written lines, restarts, gaps, sleep, time zones, no Claude Code, empty logs | built | 22 of 22 deliberate breaks are caught, after filling 5 gaps the review found |
 | A28 | Works for any agent cmux reports | built | Tests with several agents; only one agent seen in real logs |
-| A29 | Keyboard, click and swipe navigation; reduced motion | built | Arrow keys and reduced motion driven in Chrome. Swipe not driven yet |
+| A29 | Keyboard, click and swipe navigation; reduced motion | building | Arrow keys, taps and reduced motion driven in Chrome. Bug found: swiping does nothing on touch screens. Fix pending |
 
 ## B. Share links
 
@@ -74,7 +74,7 @@ One line per requirement. When two conflict, the newest one wins.
 | ID | Requirement | Status | Proof |
 | --- | --- | --- | --- |
 | D1 | Next.js on Vercel; a new free Supabase project named `cmux-wrapped`; no other project is reused, paused or upgraded | missing | |
-| D2 | Tables: shares, profiles, leaderboard_entries, friend_boards, friend_board_members; migrations in the repo | missing | |
+| D2 | Tables: shares, profiles, leaderboard_entries, friend_boards, friend_board_members (plus rate_limits); migrations in the repo | missing | |
 | D3 | Row Level Security on every table, no public policies; all access through the API | missing | |
 | D4 | New publishable and secret keys; the secret key only in Vercel; no keys in the Python package | missing | |
 | D5 | The publishable key can't read or write any table, signed out or signed in | missing | |
@@ -93,7 +93,7 @@ One line per requirement. When two conflict, the newest one wins.
 
 | ID | Requirement | Status | Proof |
 | --- | --- | --- | --- |
-| E1 | `docs/ARCHITECTURE.md`: diagrams, data flows, schema, threat model, failure cases, decisions; council on the online part only | building | |
+| E1 | `docs/ARCHITECTURE.md`: diagrams, data flows, schema, threat model, failure cases, decisions; council on the online part only | verified | Read in full; all 6 diagrams rendered; cache and purge rules corrected in review. Items marked *to prove* are tracked in B, C and D |
 | E2 | Public GitHub repo, MIT license | verified | Public since the first commit, at the owner's request. Newer commits wait for the release checklist |
 | E3 | README opens with a demo GIF and the one-line command; has a privacy section | built | It opens with a still image. The GIF is missing |
 | E4 | README and landing wording say "unless you choose to share" once `share` exists | missing | |
