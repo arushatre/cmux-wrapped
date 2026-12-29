@@ -131,21 +131,21 @@ export function Deck({ given }: { given: unknown }) {
     <div className="deck">
       <nav className="deck-tabs" aria-label="Cards" ref={tabs} onKeyDown={alongTabs}>
         {cards.map((c, i) => <button key={i} type="button" className={i <= at ? "seen" : undefined} aria-current={i === at ? "step" : undefined} tabIndex={i === Math.max(at, 0) ? 0 : -1}
-          aria-label={`Card ${i + 1} of ${cards.length}: ${c.lead} ${c.big}`} onClick={() => go(i)}><span>{c.tab}</span></button>)}
+          aria-label={`Card ${i + 1} of ${cards.length}, ${c.tab}: ${c.lead} ${c.big}`} onClick={() => go(i)}><span>{c.tab}</span></button>)}
       </nav>
       <main className="deck-stage" ref={stage} onPointerDown={(e) => { down.current = { x: e.clientX, y: e.clientY }; }} onPointerUp={release} onPointerCancel={() => { down.current = null; }}
         onPointerMove={(e) => { const text = e.pointerType === "mouse" && (e.target as HTMLElement).dataset?.tip || ""; if (text || tip.text) setTip({ text, x: e.clientX, y: e.clientY }); }} onPointerLeave={() => setTip({ text: "", x: 0, y: 0 })}>
         {from !== null && from >= 0 && <CardView key={from} card={cards[from]} sample={data.sample} className={back ? "leave back" : "leave"} leaving />}
         {card && <CardView key={at} card={card} sample={data.sample} className={back ? "enter back" : "enter"} />}
       </main>
-      <div className="deck-bar">
+      <footer className="deck-bar">
         <button type="button" className="step" aria-label="Previous card" disabled={at <= 0} onClick={() => go(at - 1)}><Arrow d="M14 5l-7 7 7 7" /></button>
         <button type="button" className={at < last ? "step go" : "step"} aria-label="Next card" disabled={at === last} onClick={() => go(at + 1)}><Arrow d="M10 5l7 7-7 7" /></button>
         <button type="button" className={at === last ? "go" : undefined} disabled={!card} onClick={() => save("image")}>{saved === "image" ? "Saved" : "Save image"}</button>
         {card?.finale && !data.shared && <button type="button" onClick={() => save("summary")}>{saved === "summary" ? "Saved" : "Save summary"}</button>}
         {data.shared && <a href="/">Get yours</a>}
         {card && offersNames(card, data) && <label><input type="checkbox" checked={named} onChange={(e) => setNamed(e.target.checked)} /> Names in image</label>}
-      </div>
+      </footer>
       {tip.text && <div className="tip" ref={tipBox}>{tip.text}</div>}
       <div className="sr" aria-live="polite">{saved ? "Image saved" : card && [card.lead, card.big, card.tail, card.quip].filter(Boolean).join(" ")}</div>
     </div>

@@ -39,7 +39,7 @@ addEventListener("load", async () => {
   const save = async () => { drawn = []; [...document.querySelectorAll("button")].find((b) => b.textContent === "Save image").click(); await pause(); await pause(); await pause(); return drawn.join("").replace(/\u200b/g, ""); };
   for (const tab of document.querySelectorAll(".deck-tabs button")) {
     tab.click(); await pause();
-    const card = { lead: find(".card .lead").textContent, box: !!find(".deck-bar input"), unticked: await save() };
+    const card = { tab: tab.textContent, spoken: tab.getAttribute("aria-label"), lead: find(".card .lead").textContent, box: !!find(".deck-bar input"), unticked: await save() };
     if (card.box) { find(".deck-bar input").click(); await pause(); card.ticked = await save(); find(".deck-bar input").click(); await pause(); }
     out.push(card);
   }
@@ -147,6 +147,7 @@ class DeckTest(Home):
         cards = json.loads(unescape(found.group(1)))
         self.assertGreater(len(cards), 5)
         for card in cards:
+            self.assertIn(card["tab"], card["spoken"], "somebody who says what the tab shows can't open it")
             self.assertNotIn("secret", card["unticked"], card["lead"])
             self.assertTrue(card["unticked"], card["lead"])
         self.assertIn("projectsecret", "".join(card.get("ticked", "") for card in cards))
