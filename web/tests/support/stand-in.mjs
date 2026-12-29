@@ -2,8 +2,9 @@
 //
 // It runs the real migration on a real Postgres and switches to the same roles as Supabase, so it does prove
 // the tables, rights, functions and locks. It does NOT prove anything about Supabase itself: how PostgREST reads a
-// request, how real keys and sessions are checked, GitHub sign-in, or Supabase's own settings. For those, run
+// request, how real keys and sessions are checked, GitHub sign-in (it says yes at once, to anybody), or Supabase's own settings. For those, run
 // supabase/tests/security.test.mjs against the real project.
+import { createHash, randomUUID } from "node:crypto";
 import http from "node:http";
 import pg from "pg";
 
@@ -13,7 +14,8 @@ const name = pg.escapeIdentifier;
 
 export async function standIn(database, keys) {
   const pool = new pg.Pool({ ...database, max: 20 });
-  const sessions = new Set();
+  pool.on("error", () => {}); // On Ctrl+C, Postgres can be gone before this is.
+  const sessions = new Map(), codes = new Map(), github = new Map(); // access token -> user id, code -> sign-in, user id -> GitHub identity
 
   async function as(role, text, values) {
     const client = await pool.connect();
@@ -31,13 +33,45 @@ export async function standIn(database, keys) {
     }
   }
 
-  async function auth(method, path, body, role) {
-    if (path[0] === "token") {
-      const { rowCount } = await pool.query("select from auth.users where email = $1 and password = $2", [body.email, body.password]);
-      const jwt = `session-${sessions.size}`;
-      if (rowCount) sessions.add(jwt);
-      return rowCount ? [200, { access_token: jwt }] : [400, {}];
+  const signIn = (id) => {
+    const jwt = `session-${randomUUID()}`;
+    sessions.set(jwt, id);
+    return [200, { access_token: jwt, expires_in: 3600 }];
+  };
+
+  /** Supabase and GitHub in one, for somebody who says yes at once. The tests add `as` ("number:name") or `identity=none` to choose who. */
+  async function authorize(query) {
+    const [id, user_name] = (query.get("as") ?? "583231:octo-tester").split(":");
+    let [user] = [...github].find(([, identity]) => identity.id === id) ?? [];
+    if (!user || !(await pool.query("select from auth.users where id = $1", [user])).rowCount) {
+      user = (await pool.query("insert into auth.users (email) values ('invented@example.com') returning id")).rows[0].id;
     }
+    github.set(user, { id, provider: query.get("identity") === "none" ? "email" : "github", identity_data: { user_name } });
+    const code = randomUUID(), back = new URL(query.get("redirect_to"));
+    codes.set(code, { user, challenge: query.get("code_challenge") });
+    back.searchParams.set("code", code);
+    return [302, {}, { Location: back.href }];
+  }
+
+  async function auth(method, path, query, body, role, jwt) {
+    if (path[0] === "token" && query.get("grant_type") === "pkce") {
+      const { user, challenge } = codes.get(body.auth_code) ?? {};
+      if (!user) return [404, { code: 404, error_code: "flow_state_not_found" }];
+      if (createHash("sha256").update(body.code_verifier).digest("base64url") !== challenge) return [400, { code: 400, error_code: "bad_code_verifier" }];
+      codes.delete(body.auth_code);
+      return signIn(user);
+    }
+    if (path[0] === "token") {
+      const { rows: [user] } = await pool.query("select id from auth.users where email = $1 and password = $2", [body.email, body.password]);
+      return user ? signIn(user.id) : [400, {}];
+    }
+    if (path[0] === "user") {
+      const id = sessions.get(jwt), found = id && (await pool.query("select from auth.users where id = $1", [id])).rowCount;
+      if (!found) return [403, { code: 403, error_code: id ? "user_not_found" : "bad_jwt" }];
+      // Signed-in users can edit user_metadata, so here it always lies.
+      return [200, { id, identities: [github.get(id)].filter(Boolean), user_metadata: { user_name: "somebody-else", provider_id: "1", sub: "1" } }];
+    }
+    if (path[0] === "logout") return [sessions.delete(jwt) ? 204 : 403, undefined];
     if (role !== "service_role") return [403, {}];
     if (method === "POST")
       return [200, (await pool.query("insert into auth.users (email, password) values ($1, $2) returning id", [body.email, body.password])).rows[0]];
@@ -75,21 +109,22 @@ export async function standIn(database, keys) {
   }
 
   const server = http.createServer(async (request, response) => {
-    let status, data, role;
+    let status, data, role, headers;
     try {
       let raw = "";
       for await (const chunk of request) raw += chunk;
       const url = new URL(request.url, "http://localhost"), [, area, , ...path] = url.pathname.split("/");
       const jwt = request.headers.authorization?.replace("Bearer ", "");
       role = request.headers.apikey === keys.secret ? "service_role" : sessions.has(jwt) ? "authenticated" : "anon";
-      if (![keys.secret, keys.publishable].includes(request.headers.apikey)) [status, data] = [401, {}];
-      else [status, data] = await (area === "auth" ? auth(request.method, path, JSON.parse(raw || "{}"), role)
+      if (path[0] === "authorize") [status, data, headers] = await authorize(url.searchParams); // A browser goes here, without a key.
+      else if (![keys.secret, keys.publishable].includes(request.headers.apikey)) [status, data] = [401, {}];
+      else [status, data] = await (area === "auth" ? auth(request.method, path, url.searchParams, JSON.parse(raw || "{}"), role, jwt)
         : rest(request.method, path, url.searchParams, JSON.parse(raw || "null"), role));
     } catch (error) {
       // As PostgREST does, `details` quotes the refused values. Our server must never log them.
       [status, data] = [error.code === "42501" ? (role === "anon" ? 401 : 403) : 400, { code: error.code, message: error.message, details: error.detail }];
     }
-    response.writeHead(status, { "Content-Type": "application/json" }).end(JSON.stringify(data) ?? "");
+    response.writeHead(status, { "Content-Type": "application/json", ...headers }).end(JSON.stringify(data) ?? "");
   });
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
   return {

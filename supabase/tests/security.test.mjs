@@ -102,6 +102,8 @@ test("the publishable key opens no table and no function, signed out or signed i
     join_board: { p_invite_hash: b.invite, p_profile_id: ann.id },
     remove_member: { p_board_id: b.id, p_actor_id: bob.id, p_member_id: bob.id },
     hit_rate_limit: { p_key: key, p_window_seconds: 3600, p_limit: 5 },
+    save_profile: { p_id: ann.id, p_github_id: 1, p_username: "x" },
+    preview_claim: { p_claim_hash: s.claim, p_profile_id: ann.id },
   };
   for (const [table, [row]] of Object.entries(tables))
     assert.equal((await rows(`${table}?${row}`)).length > 0, true, `${table} has a row to attack`);
@@ -121,6 +123,36 @@ test("the publishable key opens no table and no function, signed out or signed i
     for (const [name, body] of Object.entries(functions))
       await t.test(`${who}: ${name}()`, () => denied("call", "POST", `/rest/v1/rpc/${name}`, body));
   }
+});
+
+test("signing in creates a profile once, then only refreshes its username", async () => {
+  const cat = await person(), [made] = await rows(`profiles?id=eq.${cat.id}`);
+  const save = (over) => ({ p_id: cat.id, p_github_id: made.github_id, p_username: "renamed", ...over });
+  await ok("DELETE", `/rest/v1/profiles?id=eq.${cat.id}`);
+  await rpc("save_profile", save({ p_username: made.username }));
+  const [fresh] = await rows(`profiles?id=eq.${cat.id}`);
+  assert.deepEqual([fresh.github_id, fresh.username, fresh.public, fresh.hidden], [made.github_id, made.username, false, false]);
+
+  await ok("PATCH", `/rest/v1/profiles?id=eq.${cat.id}`, { public: true, hidden: true });
+  await rpc("save_profile", save());
+  assert.deepEqual(await rows(`profiles?id=eq.${cat.id}`), [{ ...fresh, username: "renamed", public: true, hidden: true }]);
+  await rpc("save_profile", save({ p_github_id: made.github_id + 1, p_username: "someone-else" }));
+  assert.equal((await rows(`profiles?id=eq.${cat.id}`))[0].username, "renamed", "a name was put on another GitHub account's id");
+  await refused("POST", "/rest/v1/rpc/save_profile", save({ p_username: "<b>" }));
+  assert.equal((await call("POST", "/rest/v1/rpc/save_profile", { body: save({ p_id: ann.id }) })).status < 300, true);
+  assert.notEqual((await rows(`profiles?id=eq.${ann.id}`))[0].username, "renamed", "one account took another's GitHub id");
+});
+
+test("looking at a claim shows its numbers and changes nothing", async () => {
+  const s = await share(), cat = await person(), look = (hash = s.claim) => rpc("preview_claim", { p_claim_hash: hash, p_profile_id: cat.id });
+  const before = await rows(`shares?id=eq.${s.id}`);
+  assert.deepEqual([await look(), await look()], Array(2).fill({ periods: [period()], replaces: false }));
+  assert.deepEqual(await rows(`shares?id=eq.${s.id}`), before);
+  assert.equal(await look(token()), null);
+  await claim(await share(), cat);
+  assert.equal((await look()).replaces, true);
+  await ok("PATCH", `/rest/v1/shares?id=eq.${s.id}`, { claim_expires_at: new Date(Date.now() - 1000).toISOString() });
+  assert.equal(await look(), null);
 });
 
 test("a claim token works once", async () => {

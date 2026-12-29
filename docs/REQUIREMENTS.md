@@ -59,7 +59,7 @@ One line per requirement. When two conflict, the newest one wins.
 
 | ID | Requirement | Status | Proof |
 | --- | --- | --- | --- |
-| C1 | Opt-in, through a one-time claim link and GitHub sign-in | missing | The GitHub app is set up in Supabase: its sign-in address carries a real client id. The secret is unproven until a real sign-in |
+| C1 | Opt-in, through a one-time claim link and GitHub sign-in | built | The whole path runs through the built site against a stand-in for Supabase and GitHub: share, sign in, look, claim (tests, and in Chrome at both sizes). The GitHub app is set up in Supabase: its sign-in address carries a real client id. The secret is unproven until a real sign-in |
 | C2 | Shows only the GitHub username and avatar | missing | |
 | C3 | Boards for focus time, peak workspaces, prompts and most agents at once | missing | |
 | C4 | Each board for this week and this year | built | Upload half: this week, last week and one year, tested across New Year. The boards are missing |
@@ -79,8 +79,8 @@ One line per requirement. When two conflict, the newest one wins.
 | D4 | New publishable and secret keys; the secret key only in Vercel; no keys in the Python package | built | Server-only module; a build check searches browser files for key names and values; the Python package has none. Still to do: turn off the legacy anon and service_role keys, and put the secret in Vercel |
 | D5 | The publishable key can't read or write any table, signed out or signed in | verified | 26 attacks on every table and function, signed out and signed in, all refused; the live suite passed on real Supabase, 42 of 42; 15 deliberate breaks caught locally |
 | D6 | One user can't change another's data | built | Database half verified: the live suite passed on real Supabase, 42 of 42; 15 deliberate breaks caught locally. The API half is missing |
-| D7 | Unguessable link ids; delete and claim tokens stored only as hashes; claim token in the URL fragment | built | Database verified live: only SHA-256 hashes. The CLI and share API verified: no token in the database, replies or logs. The claim page is missing |
-| D8 | Tokens can't be reused | built | Database half verified: claims reused in sequence and at the same moment have one winner; the live suite passed on real Supabase, 42 of 42; 15 deliberate breaks caught locally. The API half is missing |
+| D7 | Unguessable link ids; delete and claim tokens stored only as hashes; claim token in the URL fragment | built | Database verified live: only SHA-256 hashes. The CLI and share API verified: no token in the database, replies or logs. The claim page moves the token out of the address bar before anything else, and no token or its hash is in any server log (tests) |
+| D8 | Tokens can't be reused | built | Database half verified: claims reused in sequence and at the same moment have one winner; the live suite passed on real Supabase, 42 of 42; 15 deliberate breaks caught locally. Through the API: the same claim twice, and at once from two accounts, has one winner; a used sign-in code gives no session (tests). Live, still to prove |
 | D9 | Every field validated; upload size capped; oversized, fake and extra fields rejected | verified | 16 KB cap counted while reading; every field checked. Independent review: 94 deliberate breaks, 91 caught, 2 changed nothing, 1 test gap now closed |
 | D10 | Rate limit by IP without storing raw IPs | built | Stores a keyed daily hash of the address; tests. The share API uses it: 30 writes an hour. Vercel's address header still to prove |
 | D11 | Website users can delete their account and all their data | missing | |

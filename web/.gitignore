@@ -2,5 +2,6 @@ node_modules/
 .next/
 .probe/
 /deck/
+/public/*.woff2
 next-env.d.ts
 *.tsbuildinfo

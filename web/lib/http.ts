@@ -17,6 +17,14 @@ export class Refusal extends Error {
 export const json = (data: unknown, status = 200) =>
   Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
 
+/** Logs a failure, and says whether it is only that Supabase can't be reached. */
+export function report(error: unknown): boolean {
+  // Only a kind and a code. An error's message can quote the request, tokens included.
+  const code = error instanceof DbError ? error.code : "unexpected";
+  console.error("request failed", error instanceof Error ? error.constructor.name : typeof error, code);
+  return code === "unreachable" || /^http-5/.test(code);
+}
+
 /** Wraps a route handler, so every failure has the same shape and gives nothing away. */
 export function route<Args extends unknown[]>(handler: (request: Request, ...args: Args) => Promise<Response>) {
   return async (request: Request, ...args: Args): Promise<Response> => {
@@ -24,10 +32,7 @@ export function route<Args extends unknown[]>(handler: (request: Request, ...arg
       return await handler(request, ...args);
     } catch (error) {
       if (error instanceof Refusal) return json({ error: error.message }, error.status);
-      // Only a kind and a code. An error's message can quote the request, tokens included.
-      const code = error instanceof DbError ? error.code : "unexpected";
-      console.error("request failed", error instanceof Error ? error.constructor.name : typeof error, code);
-      const down = code === "unreachable" || /^http-5/.test(code);
+      const down = report(error);
       return json({ error: down ? "The service can't be reached right now. Try again in a few minutes."
         : "Something went wrong on our side. Try again later." }, down ? 503 : 500);
     }
@@ -57,6 +62,14 @@ export async function readJson(request: Request): Promise<Record<string, unknown
   }
   if (typeof data !== "object" || data === null || Array.isArray(data)) throw new Refusal(400, "The request must be a JSON object.");
   return data as Record<string, unknown>;
+}
+
+/** The request's fields: all of these, and no others. */
+export async function readFields(request: Request, ...names: string[]): Promise<Record<string, unknown>> {
+  const data = await readJson(request);
+  if (Object.keys(data).length !== names.length || !names.every((name) => Object.hasOwn(data, name)))
+    throw new Refusal(400, `The request must have exactly these fields: ${names.join(", ")}.`);
+  return data;
 }
 
 /** Tokens are 32 random bytes in base64url. The database only ever sees this hash. */

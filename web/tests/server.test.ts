@@ -1,10 +1,10 @@
 // The built app, as it will run: the share API and pages, their caching, headers, the health check, logs, and what reaches the browser.
 import assert from "node:assert/strict";
-import { spawn, spawnSync, type ChildProcess } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { cpSync, existsSync, globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import http from "node:http";
-import net from "node:net";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -12,52 +12,19 @@ import { after, before, test } from "node:test";
 import { db, rpc } from "../lib/db.ts";
 import { COMMAND } from "../lib/deck.ts";
 import { hashToken, MAX_BODY, shareId } from "../lib/http.ts";
+import { address, freePort, newToken, next, sameHour, type Site, start, upload, web } from "./support/site.ts";
 
-const web = path.resolve(import.meta.dirname, ".."), next = path.join(web, "node_modules/next/dist/bin/next");
-const running: ChildProcess[] = [];
-type Site = { url: string; log: () => string };
 let site: Site;
 // The stand-in cache writes down what it is asked to clear, and fails while the file `broken` exists.
 const cache = mkdtempSync(path.join(tmpdir(), "cmux-wrapped-cache-")), broken = path.join(cache, "broken");
 
-const freePort = () => new Promise<number>((done) => {
-  const probe = net.createServer().listen(0, "127.0.0.1", () => { const { port } = probe.address() as net.AddressInfo; probe.close(() => done(port)); });
-});
-async function start(env: Record<string, string> = {}) {
-  const port = await freePort();
-  const child = spawn(process.execPath, [next, "start", "-H", "127.0.0.1", "-p", String(port)], { cwd: web, env: { ...process.env, NODE_OPTIONS: "", ...env } });
-  running.push(child);
-  let log = "";
-  for (const stream of [child.stdout, child.stderr]) stream.on("data", (text) => { log += text; });
-  const url = `http://127.0.0.1:${port}`;
-  for (let i = 0; i < 100; i++) {
-    if (await fetch(url).then(() => true, () => false)) return { url, log: () => log };
-    await new Promise((done) => setTimeout(done, 100));
-  }
-  throw new Error(`the server didn't start:\n${log}`);
-}
 const node = (args: string[], env = {}) => spawnSync(process.execPath, args, { cwd: web, encoding: "utf8", env: { ...process.env, NODE_OPTIONS: "", ...env } });
 
 before(async () => {
-  const build = node([next, "build"]);
-  assert.equal(build.status, 0, build.stdout + build.stderr);
   site = await start({ CACHE_FOLDER: cache, NODE_OPTIONS: `--import=${pathToFileURL(path.join(import.meta.dirname, "support/cache.mjs"))}` });
 });
-after(() => {
-  running.forEach((child) => child.kill());
-  rmSync(cache, { recursive: true });
-});
+after(() => rmSync(cache, { recursive: true }));
 
-const newToken = () => randomBytes(32).toString("base64url");
-/** A new address each time, unless a test is about the rate limit. */
-const address = () => `2001:db8:${randomBytes(2).toString("hex")}:${randomBytes(2).toString("hex")}::1`;
-/** Today's numbers, because the server runs on the real clock. */
-const day = new Date().toISOString().slice(0, 10);
-function upload(prompts = 5) {
-  const days = { from: day, to: day }, numbers = { prompts };
-  return { schema_version: 1, deck: { range: days, ranges: { prompts: days }, personality: "regular", agents: ["claude"], stats: numbers },
-    periods: [{ key: `year:${day.slice(0, 4)}`, ...days, ...numbers }] };
-}
 async function call(method: string, token: string | null, { id = shareId(token ?? newToken()), body = method === "PUT" ? JSON.stringify(upload()) : undefined,
   ip = address(), on = site, headers = {} }: { id?: string; body?: string; ip?: string; on?: Site; headers?: Record<string, string> } = {}) {
   const reply = await fetch(`${on.url}/api/shares/${id}`, { method, body,
@@ -143,8 +110,7 @@ test("a bad upload is refused, and leaves the link as it was", async () => {
 
 test("an address gets 30 writes an hour, and badly formed requests cost none", async () => {
   const ip = address(), token = newToken(), id = shareId(token);
-  const minute = 60_000, left = 60 * minute - (Date.now() % (60 * minute));
-  if (left < 5000) await new Promise((done) => setTimeout(done, left)); // The count starts again on the hour.
+  await sameHour();
   await call("PUT", token);
   for (let i = 0; i < 5; i++) await Promise.all([call("PUT", token, { ip, id: "short" }), call("PUT", null, { ip, id }), call("DELETE", newToken(), { ip, id })]);
   const replies = await Promise.all(Array.from({ length: 30 }, () => call("PUT", token, { ip, body: "{" })));
@@ -271,7 +237,7 @@ async function gate() {
   });
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   server.unref();
-  state.url = `http://127.0.0.1:${(server.address() as net.AddressInfo).port}`;
+  state.url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   return state;
 }
 /** A server with Next.js's own cache, which the stand-in above replaces, and a clock that can be moved. */
@@ -493,7 +459,7 @@ test("browser code that imports the database module doesn't build", async () => 
     });
   };
   try {
-    const files = ["db", "http", "limit", "upload", "cache", "share"];
+    const files = ["db", "http", "limit", "upload", "cache", "share", "auth", "boards", "page"];
     const [fine, ...refused] = await Promise.all([build("fine", "const db = 1;"),
       ...files.map((file) => build(file, `import * as db from "../lib/${file}.ts";`))]);
     assert.equal(fine.status, 0, fine.output);

@@ -1,4 +1,4 @@
-// The only door to the database, using the secret key. "server-only" fails the build if browser code imports this.
+// The only door to Supabase, and to the database with the secret key. "server-only" fails the build if browser code imports this.
 import "server-only";
 
 /** Carries a short code and nothing else: Postgres puts the refused values, such as token hashes, in its messages. */
@@ -11,15 +11,17 @@ export class DbError extends Error {
   }
 }
 
-/** One call to Supabase's REST API. Returns the parsed reply, or null if it is empty. */
-export async function db(method: "GET" | "POST" | "PATCH" | "DELETE", path: string, body?: unknown): Promise<any> {
-  const { SUPABASE_URL, SUPABASE_SECRET_KEY } = process.env;
-  if (!SUPABASE_URL || !SUPABASE_SECRET_KEY) throw new DbError("not-configured");
+type Method = "GET" | "POST" | "PATCH" | "DELETE";
+
+/** One call to Supabase, as a signed-in user if there is an access token. Returns the parsed reply, or null if it is empty. */
+export async function supabase(method: Method, path: string, key?: string, body?: unknown, token?: string): Promise<any> {
+  const { SUPABASE_URL } = process.env;
+  if (!SUPABASE_URL || !key) throw new DbError("not-configured");
   let status: number, text: string;
   try {
-    const reply = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+    const reply = await fetch(`${SUPABASE_URL}/${path}`, {
       method, cache: "no-store", signal: AbortSignal.timeout(5000),
-      headers: { apikey: SUPABASE_SECRET_KEY, "Content-Type": "application/json", Prefer: "return=minimal" },
+      headers: { apikey: key, "Content-Type": "application/json", Prefer: "return=minimal", ...(token && { Authorization: `Bearer ${token}` }) },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     [status, text] = [reply.status, await reply.text()];
@@ -37,4 +39,6 @@ export async function db(method: "GET" | "POST" | "PATCH" | "DELETE", path: stri
   return data;
 }
 
+/** One call to the database's REST API. */
+export const db = (method: Method, path: string, body?: unknown) => supabase(method, `rest/v1/${path}`, process.env.SUPABASE_SECRET_KEY, body);
 export const rpc = (name: string, args: Record<string, unknown>) => db("POST", `rpc/${name}`, args);

@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { boardsOpen } from "../../../../lib/boards.ts";
 import { clearShare } from "../../../../lib/cache.ts";
 import { db, rpc } from "../../../../lib/db.ts";
 import { bearer, checkOwner, hashToken, json, readJson, Refusal, route, siteUrl } from "../../../../lib/http.ts";
@@ -24,7 +25,7 @@ export const PUT = route(async (request, context: Context) => {
   const status = await rpc("save_share", { p_id: id, p_edit_hash: editHash, p_payload: payload, p_claim_hash: hashToken(claim) });
   if (status === "forbidden") throw new Refusal(403, "That edit token is for a different link.");
   await clearShare(id);
-  return json(status === "unclaimed" ? reply : { url: reply.url });
+  return json(status === "unclaimed" && boardsOpen() ? reply : { url: reply.url });
 });
 
 /** Deletes a link. Safe to repeat: if it is already gone, this clears the cache again. */

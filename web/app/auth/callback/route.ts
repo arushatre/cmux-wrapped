@@ -1,0 +1,31 @@
+import { auth, cookie, readCookie } from "../../../lib/auth.ts";
+import { rpc } from "../../../lib/db.ts";
+import { report } from "../../../lib/http.ts";
+
+/** Trades GitHub's code for a session. Returns the session's cookie, or throws. */
+async function session(code: string, verifier: string): Promise<string> {
+  const { access_token: token, expires_in: seconds } = await auth("POST", "token?grant_type=pkce", { auth_code: code, code_verifier: verifier });
+  const user = await auth("GET", "user", undefined, token);
+  // Never user_metadata: signed-in users can edit it, and could name themselves after someone else.
+  const github = user.identities?.find((identity: { provider: string }) => identity.provider === "github");
+  if (!github || !Number.isInteger(seconds)) throw new Error("no GitHub identity");
+  await rpc("save_profile", { p_id: user.id, p_github_id: Number(github.id), p_username: github.identity_data.user_name });
+  return cookie("session", token, seconds);
+}
+
+/** Where GitHub and Supabase send people back to. Only the browser that started the sign-in has the verifier. */
+export async function GET(request: Request): Promise<Response> {
+  const code = new URL(request.url).searchParams.get("code");
+  const [, verifier, next] = /^([\w-]{43})(\/claim|\/join|\/account)$/.exec(readCookie(request, "signin") ?? "") ?? [];
+  const headers = new Headers({ Location: "/account?signin=failed", "Cache-Control": "no-store" });
+  headers.append("Set-Cookie", cookie("signin", "", 0));
+  if (code && verifier) {
+    try {
+      headers.append("Set-Cookie", await session(code, verifier));
+      headers.set("Location", next);
+    } catch (error) {
+      if (report(error)) headers.set("Location", "/account?signin=later");
+    }
+  }
+  return new Response(null, { status: 303, headers });
+}

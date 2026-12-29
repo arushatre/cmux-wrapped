@@ -7,3 +7,5 @@ const web = path.resolve(import.meta.dirname, "..");
 mkdirSync(`${web}/deck`, { recursive: true });
 for (const file of ["template.html", "assets/display.woff2", "assets/text.woff2"])
   copyFileSync(path.resolve(web, "../src/cmux_wrapped", file), `${web}/deck/${path.basename(file)}`);
+// The other pages load the fonts as files.
+for (const font of ["display.woff2", "text.woff2"]) copyFileSync(`${web}/deck/${font}`, `${web}/public/${font}`);

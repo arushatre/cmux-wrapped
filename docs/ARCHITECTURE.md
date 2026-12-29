@@ -2,7 +2,7 @@
 
 cmux Wrapped is a local command-line tool with an optional website. The tool builds a recap deck from logs cmux already keeps, and works fully offline. The website exists only for people who run `cmux-wrapped share` and say yes.
 
-**Status.** Part 1 (local app) is built, except where marked *planned*. Part 2 (online) is partly built: the share API, share pages, preview images, caching, rate limits and health check in `web/` are built and tested locally. Sign-in, claims, boards, and account pages are not built yet, and nothing in `web/` is deployed. Statements about Vercel, Supabase and GitHub limits come from the pages in [Sources](#sources), looked up on 28 December 2026. Items marked *to prove* must be shown by a test before release.
+**Status.** Part 1 (local app) is built, except where marked *planned*. Part 2 (online) is partly built: the share API, share pages, preview images, caching, rate limits, health check, sign-in and claims in `web/` are built and tested locally, against a stand-in for Supabase and GitHub. Boards and the rest of the account page are not built yet, and nothing in `web/` is deployed. Statements about Vercel, Supabase and GitHub limits come from the pages in [Sources](#sources), looked up on 28 December 2026. Items marked *to prove* must be shown by a test before release.
 
 ## Contents
 
@@ -129,7 +129,8 @@ One Next.js app in `web/`, on Vercel's free plan, with one Supabase project on i
 - The browser never talks to Supabase's database, and never receives a Supabase key.
 - The Python package contains no keys. It knows only the website's address.
 - The share page reuses `src/cmux_wrapped/template.html`, so there is one deck to maintain. A build step copies it and its fonts into `web/`, and a test fails if the copies differ. The copy reads from outside `web/`, so on Vercel the setting "Include source files outside of the Root Directory in the Build Step" must be on. `web/fonts/*.ttf` are committed copies of the fonts, used for the preview image.
-- The boards sit behind a `BOARDS_ENABLED` setting, so a problem there can be switched off without touching share links.
+- The boards sit behind a `BOARDS_ENABLED` setting, so a problem there can be switched off without touching share links. While it is off, `PUT /api/shares/{id}` leaves out `claim_url`, and the claim, join and board pages and their API answer 404. Signing in and out and `/account` always work, so nobody is locked out of deleting their data.
+- Every page except the share page is plain HTML from a route handler, with its styles and scripts in fixed files in `web/public/`. React pages need inline scripts, which the security policy forbids.
 
 ### Three kinds of secret link
 
@@ -207,8 +208,13 @@ sequenceDiagram
   U->>B: open the claim link
   B->>B: move the token to sessionStorage, clear the address bar
   B->>A: POST /auth/github
-  A->>S: GitHub sign-in, PKCE, handled on the server
-  S-->>A: session, kept in HttpOnly cookies
+  A-->>B: JSON with Supabase's address, and the PKCE verifier in an HttpOnly cookie
+  B->>S: go there and sign in with GitHub
+  S-->>B: back to /auth/callback, with a code
+  B->>A: GET /auth/callback
+  A->>S: trade the code and verifier for an access token, read the GitHub identity
+  A->>D: save_profile()
+  A-->>B: the access token in an HttpOnly cookie, on to /claim
   B->>A: POST /api/claim/preview
   A-->>B: these numbers, as @username
   U->>B: confirm, and optionally tick "Show me on the public boards"
@@ -217,6 +223,8 @@ sequenceDiagram
   D->>D: check hash and expiry, burn the token, attach, add entries
 ```
 
+- `POST /auth/github` answers with JSON, not a redirect, because the policy's `form-action 'self'` blocks forms that lead to other sites.
+- A session lasts an hour. No refresh token is kept, so after that it takes one click to sign in again.
 - The confirmation screen shows both the numbers and the GitHub name. This guards against someone sending you *their* claim link to put your name on their numbers.
 - The public tick starts empty. Friend boards work without it.
 - If the profile already has a link from another Mac, the screen says the new one will replace it on the boards. The old link stays online, unattached.
@@ -361,7 +369,7 @@ There is an index on `(period, metric desc)` for each metric. Replacing a link d
 
 - Row Level Security is on for every table, with no policies.
 - All rights on tables, sequences and functions are also revoked from `anon` and `authenticated`, including default rights for future ones. This is a second layer in case a policy is ever added by mistake.
-- Multi-step changes are Postgres functions, so they happen fully or not at all: `save_share`, `claim_share`, `write_entries` (used by both), `create_board`, `join_board`, `remove_member` and `hit_rate_limit`. Only the secret key's role may run them.
+- Multi-step changes are Postgres functions, so they happen fully or not at all: `save_share`, `claim_share`, `write_entries` (used by both), `save_profile`, `create_board`, `join_board`, `remove_member` and `hit_rate_limit`. `preview_claim` only reads. Only the secret key's role may run them.
 - `join_board` locks the board row, so two people can't take the last place.
 
 ## 7. API and pages
@@ -377,7 +385,7 @@ There is an index on `(period, metric desc)` for each metric. Replacing a link d
 
 | Request | Does |
 | --- | --- |
-| `POST /auth/github`, `GET /auth/callback`, `POST /auth/signout` | Sign-in and out |
+| `POST /auth/github`, `GET /auth/callback`, `POST /auth/signout` | Sign-in and out. The first answers `{ "url" }`, where the page's script then goes |
 | `POST /api/claim/preview`, `POST /api/claim` | Look, then attach |
 | `PATCH /api/me`, `DELETE /api/me` | Change the public listing; delete the account |
 | `DELETE /api/me/share` | Delete the link from the website, for a lost Mac |
