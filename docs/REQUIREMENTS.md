@@ -43,13 +43,13 @@ One line per requirement. When two conflict, the newest one wins.
 
 | ID | Requirement | Status | Proof |
 | --- | --- | --- | --- |
-| B1 | `share` prints the exact JSON, asks, uploads, returns a short link; no account | missing | Draft on a local branch, for a different backend |
-| B2 | Nothing uploads without `share` and a yes | missing | |
-| B3 | Upload is built from an allowlist: numbers, date range, agent types, personality, schema version | missing | |
-| B4 | Never sends workspace, project or folder names, prompts, commands or raw events | missing | |
-| B5 | Heatmap is off by default, because it reveals a daily schedule | missing | |
-| B6 | Sharing again updates the same link | missing | |
-| B7 | `unshare` deletes it, and the link stops working | missing | |
+| B1 | `share` prints the exact JSON, asks, uploads, returns a short link; no account | building | Command-line half |
+| B2 | Nothing uploads without `share` and a yes | building | Command-line half |
+| B3 | Upload is built from an allowlist: numbers, date range, agent types, personality, schema version | built | `online.payload()` is built from one list of allowed numbers. Tests; a real upload held no text outside the allowed words. Not sent anywhere yet |
+| B4 | Never sends workspace, project or folder names, prompts, commands or raw events | built | A test plants a secret in every free-text place in the logs and finds none in the upload. Recheck on the wire |
+| B5 | Heatmap is off by default, because it reveals a daily schedule | built | Off unless asked (test). The command that asks is being built |
+| B6 | Sharing again updates the same link | building | Command-line half |
+| B7 | `unshare` deletes it, and the link stops working | building | Command-line half |
 | B8 | Share page is a web version of the deck, with a "Get yours" command | missing | |
 | B9 | Each share has its own preview image for X, iMessage and Discord | missing | |
 | B10 | Share pages are noindex | missing | |
@@ -62,7 +62,7 @@ One line per requirement. When two conflict, the newest one wins.
 | C1 | Opt-in, through a one-time claim link and GitHub sign-in | missing | Needs a GitHub OAuth app from the owner |
 | C2 | Shows only the GitHub username and avatar | missing | |
 | C3 | Boards for focus time, peak workspaces, prompts and most agents at once | missing | |
-| C4 | Each board for this week and this year | missing | The upload must carry both periods |
+| C4 | Each board for this week and this year | built | Upload half: this week, last week and one year, tested across New Year. The boards are missing |
 | C5 | Friend boards: create, invite link, compare only with members | missing | |
 | C6 | The owner can remove members; anyone can leave | built | Database half; the website half is missing |
 | C7 | Boards are labelled "self-reported" | missing | |

@@ -314,10 +314,8 @@ def doctor(_args) -> int:
         names.add(item["agent"])
     if not found:
         problems.append("There are no cmux logs yet. Open cmux, do some work and try again.")
-    known = {"claude", "codex", "pi", "amp", "cursor", "opencode", "gemini", "grok", "hermes-agent", "copilot",
-             "codebuddy", "factory", "qoder"}
-    custom = len(names - known - {""})
-    say("Agents seen", ", ".join(sorted(names & known) + (["%d other" % custom] if custom else [])) or "none")
+    custom = len(names - sources.AGENTS - {""})
+    say("Agents seen", ", ".join(sorted(names & sources.AGENTS) + (["%d other" % custom] if custom else [])) or "none")
     say("Damaged lines", warnings.malformed)
     if warnings.unreadable:
         say("Unreadable files", len(warnings.unreadable), "Some cmux logs can't be read. Check that you own the files in ~/.cmuxterm.")

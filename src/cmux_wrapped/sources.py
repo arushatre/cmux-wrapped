@@ -14,6 +14,9 @@ from typing import Iterator, Optional
 from . import paths
 from .sanitize import clean_event, pick_decision
 
+# Agent types cmux knows. Any other name can be the user's own words, so `doctor` and uploads leave it out.
+AGENTS = {"claude", "codex", "pi", "amp", "cursor", "opencode", "gemini", "grok", "hermes-agent", "copilot",
+          "codebuddy", "factory", "qoder"}
 _FRACTION = re.compile(r"\.(\d+)")
 
 

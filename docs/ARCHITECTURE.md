@@ -82,7 +82,7 @@ Python 3.9 or newer, standard library only.
 | `aggregate.py` | Turns logs into `stats.json` ([format](stats-schema.md)) |
 | `deck.py`, `template.html` | Puts `stats.json` into one self-contained HTML file |
 | `demo.py`, `zsh.py`, `paths.py` | Sample data, optional zsh commands, private file handling |
-| `online.py` *(planned)* | `share` and `unshare`. The only module that opens an internet connection |
+| `online.py` | Builds the upload for `share`. The commands, *planned*, will make it the only module that opens an internet connection |
 
 ### Collecting
 
@@ -124,7 +124,6 @@ The folder is readable only by its owner.
 
 ### Local work still to do
 
-- `aggregate.build()` takes a year or a month. `share` also needs this week and last week, ideally from one pass over the logs.
 - `template.html` assumes daily detail exists (`by_day`, `at`, `start`, `end`). None of that is uploaded, so those cards need a plainer version for the web.
 
 ## 3. Online: overview
@@ -243,14 +242,15 @@ A link that was replaced by another Mac's is no longer attached to the account, 
 
 ## 5. What is uploaded
 
-`online.py` builds the upload field by field, and the API refuses any field it doesn't know. Both lists are tested against one shared example file.
+`online.py` builds the upload field by field, and the API refuses any field it doesn't know. Both lists are tested against one shared example, [`tests/share-example.json`](../tests/share-example.json), which holds every field.
 
 ```json
 {
   "schema_version": 1,
   "deck": {
     "range": { "from": "2026-11-24", "to": "2026-12-28" },
-    "ranges": { "events": { "from": "2026-12-20", "to": "2026-12-28" }, "prompts": { "from": "2026-11-24", "to": "2026-12-28" } },
+    "ranges": { "events": { "from": "2026-12-20", "to": "2026-12-28" }, "prompts": { "from": "2026-11-24", "to": "2026-12-28" },
+                "tokens": { "from": "2026-12-01", "to": "2026-12-28" } },
     "personality": "night-shift",
     "agents": ["claude", "codex"],
     "stats": { "focus_seconds": 18000, "prompts": 412, "peak_workspaces": 9 }
@@ -266,14 +266,26 @@ A link that was replaced by another Mac's is no longer attached to the account, 
 
 | Field | Rule |
 | --- | --- |
-| `schema_version` | A version the API knows. Otherwise: "Update cmux-wrapped" |
-| `range` | Two real dates, in order, not in the future (one day of slack for time zones) |
-| `ranges` | The dates each group of numbers covers (`events`, `prompts`, `tokens`), inside `range`. Prompt history often reaches back further than the event log, so one range would overstate the rest |
-| `personality` | One of the built-in keys. The name and text come from our own code |
-| `agents` | Known agent types only. Anything else becomes `other` on the Mac and is refused by the API |
-| `stats` | Numbers, each with a name on the list and an upper limit |
-| `periods` | At most 3: this week, last week, and one year |
-| `heatmap` | Only with `--heatmap`, 7 x 24 whole numbers. Off by default because it reveals a daily schedule |
+| `schema_version` | A version the API knows. Otherwise: "Update cmux-wrapped". It is the upload's own version, not that of `stats.json` |
+| `deck` | One year: the one the local deck shows by default, so last year through January |
+| `deck.range` | The days any number in the deck covers. Two real dates, in order, not in the future (one day of slack for time zones) |
+| `deck.ranges` | The dates each group of numbers covers, inside `range`. A group with no data is left out. Prompt history often reaches back further than the event log, so one range would overstate the rest. Which numbers belong to which group is below |
+| `deck.personality` | One of the built-in keys. The name and text come from our own code |
+| `deck.agents` | Known agent types only, most sessions first; empty if none were seen. Anything else becomes one `other` on the Mac, and the API refuses any other name |
+| `deck.stats` | Numbers, each with a name on the list below and an upper limit |
+| `deck.heatmap` | Only with `--heatmap`, 7 x 24 whole numbers, Monday first. Off by default because it reveals a daily schedule. The numbers are seconds of focus if `focus_seconds` is 3,600 or more, or if there are no `prompts`; otherwise they are prompts |
+| `periods` | At most 3, in this order: this week, last week, and the deck's year. Each has a `key`, and `from` and `to`, the days its numbers really cover. A period with none of the four board numbers is left out |
+
+**Every number.** Whole numbers, except `median_answer_seconds`, which has one decimal. One that isn't known is left out, which is not the same as zero.
+
+| Dates from | Fields in `deck.stats` |
+| --- | --- |
+| `ranges.events` | `workspaces`, `tabs`, `panes`, `peak_workspaces`, `switches`, `focus_seconds`, `focus_days`, `longest_block_seconds`, `neglected_seconds`, `agent_seconds`, `agent_runs`, `agents_at_once`, `longest_run_seconds`, `unattended_seconds`, `tool_calls`, `subagents` |
+| `ranges.prompts` | `prompts`, `prompt_days`, `streak_days`, `requests`, `answered`, `median_answer_seconds`, `approved`, `denied`, `waited_seconds` |
+| `ranges.tokens` | `output_tokens`, `cache_read_tokens` |
+| `range` | `projects` (how many), `sessions` |
+
+Each period can hold `focus_seconds`, `prompts`, `peak_workspaces` and `agents_at_once`.
 
 **Never uploaded:** names of workspaces, projects, folders, commands or custom tools; prompts; raw events; times of day (unless `--heatmap`); day-by-day history; model names; anything from zsh.
 

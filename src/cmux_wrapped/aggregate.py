@@ -361,9 +361,13 @@ PERSONALITIES = [
 ]
 
 
-def bounds(year: int, month: Optional[int]) -> tuple[float, float]:
-    start = datetime(year, month or 1, 1)
-    end = datetime(year + 1, 1, 1) if month in (None, 12) else datetime(year, month + 1, 1)
+def bounds(year: int, month: Optional[int], day: Optional[int] = None) -> tuple[float, float]:
+    """A year, a month, or the seven days from `day`."""
+    start = datetime(year, month or 1, day or 1)
+    if day:
+        end = start + timedelta(days=7)
+    else:
+        end = datetime(year + 1, 1, 1) if month in (None, 12) else datetime(year, month + 1, 1)
     return start.timestamp(), end.timestamp()
 
 
@@ -379,10 +383,11 @@ def default_year(now: float) -> int:
 
 
 def build(year: Optional[int] = None, month: Optional[int] = None, hide_names: bool = False,
-          now: Optional[float] = None) -> dict:
+          now: Optional[float] = None, day: Optional[int] = None, pairs=None) -> dict:
+    """`pairs` stands in for reading the event logs, so several builds can share one read."""
     now = time.time() if now is None else now
     year = year or default_year(now)
-    start, end = bounds(year, month)
+    start, end = bounds(year, month, day)
     warnings = sources.Warnings()
 
     # One pass over the events. Tool calls are most of the volume, so only their effect is kept.
@@ -399,7 +404,7 @@ def build(year: Optional[int] = None, month: Optional[int] = None, hide_names: b
         s["times"] = [min(s["times"][0], t), max(s["times"][1], t)]
 
     own = sources.own_logs("events")
-    for t, e in sources.read_events(own + sources.cmux_logs(), warnings):
+    for t, e in sources.read_events(own + sources.cmux_logs(), warnings) if pairs is None else pairs:
         log_start = t if log_start is None else min(log_start, t)
         log_end = t if log_end is None else max(log_end, t)
         # A day either side keeps spans that cross the edge whole until they are clipped.

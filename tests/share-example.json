@@ -1,0 +1,98 @@
+{
+  "schema_version": 1,
+  "deck": {
+    "range": {
+      "from": "2026-11-24",
+      "to": "2026-12-28"
+    },
+    "ranges": {
+      "events": {
+        "from": "2026-12-19",
+        "to": "2026-12-28"
+      },
+      "prompts": {
+        "from": "2026-11-24",
+        "to": "2026-12-28"
+      },
+      "tokens": {
+        "from": "2026-12-01",
+        "to": "2026-12-28"
+      }
+    },
+    "personality": "deep-diver",
+    "agents": [
+      "claude",
+      "codex",
+      "other"
+    ],
+    "stats": {
+      "workspaces": 31,
+      "tabs": 140,
+      "panes": 52,
+      "peak_workspaces": 9,
+      "switches": 640,
+      "focus_seconds": 39000,
+      "focus_days": 8,
+      "longest_block_seconds": 5400,
+      "prompts": 412,
+      "prompt_days": 24,
+      "streak_days": 11,
+      "requests": 58,
+      "answered": 41,
+      "median_answer_seconds": 7.4,
+      "approved": 36,
+      "denied": 5,
+      "waited_seconds": 3120,
+      "neglected_seconds": 309600,
+      "agent_seconds": 64800,
+      "agent_runs": 390,
+      "agents_at_once": 3,
+      "longest_run_seconds": 4260,
+      "unattended_seconds": 25200,
+      "tool_calls": 5120,
+      "subagents": 84,
+      "projects": 6,
+      "sessions": 73,
+      "output_tokens": 1850000,
+      "cache_read_tokens": 240000000
+    },
+    "heatmap": [
+      [0, 0, 0, 0, 0, 0, 0, 0, 300, 900, 1200, 900, 300, 600, 900, 1200, 900, 600, 0, 0, 300, 600, 300, 0],
+      [0, 0, 0, 0, 0, 0, 0, 0, 300, 900, 1200, 900, 300, 600, 900, 1200, 900, 600, 0, 0, 300, 600, 300, 0],
+      [0, 0, 0, 0, 0, 0, 0, 0, 300, 900, 1200, 900, 300, 600, 900, 1200, 900, 600, 0, 0, 300, 600, 300, 0],
+      [0, 0, 0, 0, 0, 0, 0, 0, 300, 900, 1200, 900, 300, 600, 900, 1200, 900, 600, 0, 0, 300, 600, 300, 0],
+      [0, 0, 0, 0, 0, 0, 0, 0, 100, 300, 400, 300, 100, 200, 300, 400, 300, 200, 0, 0, 100, 200, 100, 0],
+      [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    ]
+  },
+  "periods": [
+    {
+      "key": "week:2026-W53",
+      "from": "2026-12-28",
+      "to": "2026-12-28",
+      "focus_seconds": 7200,
+      "prompts": 61,
+      "peak_workspaces": 6,
+      "agents_at_once": 3
+    },
+    {
+      "key": "week:2026-W52",
+      "from": "2026-12-21",
+      "to": "2026-12-27",
+      "focus_seconds": 25200,
+      "prompts": 148,
+      "peak_workspaces": 9,
+      "agents_at_once": 3
+    },
+    {
+      "key": "year:2026",
+      "from": "2026-11-24",
+      "to": "2026-12-28",
+      "focus_seconds": 39000,
+      "prompts": 412,
+      "peak_workspaces": 9,
+      "agents_at_once": 3
+    }
+  ]
+}
