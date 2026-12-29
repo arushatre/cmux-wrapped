@@ -353,7 +353,7 @@ There is an index on `(period, metric desc)` for each metric. Replacing a link d
 
 - Row Level Security is on for every table, with no policies.
 - All rights on tables, sequences and functions are also revoked from `anon` and `authenticated`, including default rights for future ones. This is a second layer in case a policy is ever added by mistake.
-- Multi-step changes are Postgres functions, so they happen fully or not at all: `save_share`, `claim_share`, `join_board`, `remove_member` and `hit_rate_limit`. Only the secret key's role may run them.
+- Multi-step changes are Postgres functions, so they happen fully or not at all: `save_share`, `claim_share`, `write_entries` (used by both), `create_board`, `join_board`, `remove_member` and `hit_rate_limit`. Only the secret key's role may run them.
 - `join_board` locks the board row, so two people can't take the last place.
 
 ## 7. API and pages
@@ -486,7 +486,7 @@ In Supabase, GitHub is the only sign-in method. Email sign-up is off.
 
 Two schedules call `/api/health`:
 
-- **Vercel Cron** keeps the database active. The free plan allows one run a day. It also clears old rate-limit rows.
+- **Vercel Cron** keeps the database active. The free plan allows one run a day. Supabase says a few requests a day are typically enough, so each check makes several queries. It also clears old rate-limit rows.
 - **GitHub Actions** checks from outside, and fails if the reply isn't 200. GitHub should then email the owner, which depends on their notification settings (*to prove*, by making it fail once).
 
 GitHub turns off scheduled workflows in public repositories after 60 days without activity. The cron job would keep the database awake after that, but nobody would be alerted. Re-enabling it belongs on the owner's maintenance list.

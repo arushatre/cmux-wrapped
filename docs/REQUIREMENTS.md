@@ -64,23 +64,23 @@ One line per requirement. When two conflict, the newest one wins.
 | C3 | Boards for focus time, peak workspaces, prompts and most agents at once | missing | |
 | C4 | Each board for this week and this year | missing | The upload must carry both periods |
 | C5 | Friend boards: create, invite link, compare only with members | missing | |
-| C6 | The owner can remove members; anyone can leave | missing | |
+| C6 | The owner can remove members; anyone can leave | built | Database half; the website half is missing |
 | C7 | Boards are labelled "self-reported" | missing | |
-| C8 | Impossible values are rejected, such as over 24 focus hours in a day | missing | |
-| C9 | The site owner can hide an entry | missing | |
+| C8 | Impossible values are rejected, such as over 24 focus hours in a day | built | Database half refuses impossible values as a second layer. The API's exact limits are missing |
+| C9 | The site owner can hide an entry | built | Database half: a hidden entry stays hidden after sharing again |
 
 ## D. Backend and security
 
 | ID | Requirement | Status | Proof |
 | --- | --- | --- | --- |
-| D1 | Next.js on Vercel; a new free Supabase project named `cmux-wrapped`; no other project is reused, paused or upgraded | missing | |
-| D2 | Tables: shares, profiles, leaderboard_entries, friend_boards, friend_board_members (plus rate_limits); migrations in the repo | missing | |
-| D3 | Row Level Security on every table, no public policies; all access through the API | missing | |
+| D1 | Next.js on Vercel; a new free Supabase project named `cmux-wrapped`; no other project is reused, paused or upgraded | needs owner | The Supabase project isn't created. The CLI asked for consent, so the owner decides |
+| D2 | Tables: shares, profiles, leaderboard_entries, friend_boards, friend_board_members (plus rate_limits); migrations in the repo | built | Run by the reviewer on a local Postgres with Supabase's roles; not yet on real Supabase |
+| D3 | Row Level Security on every table, no public policies; all access through the API | built | Run by the reviewer on a local Postgres with Supabase's roles; not yet on real Supabase. `access.sql` checks RLS, policies, rights and default rights |
 | D4 | New publishable and secret keys; the secret key only in Vercel; no keys in the Python package | missing | |
-| D5 | The publishable key can't read or write any table, signed out or signed in | missing | |
-| D6 | One user can't change another's data | missing | |
-| D7 | Unguessable link ids; delete and claim tokens stored only as hashes; claim token in the URL fragment | missing | |
-| D8 | Tokens can't be reused | missing | |
+| D5 | The publishable key can't read or write any table, signed out or signed in | built | Run by the reviewer on a local Postgres with Supabase's roles; not yet on real Supabase. 26 attacks on tables and functions, signed out and signed in. Removing either layer of protection is caught |
+| D6 | One user can't change another's data | built | Database half: Run by the reviewer on a local Postgres with Supabase's roles; not yet on real Supabase. The API half is missing |
+| D7 | Unguessable link ids; delete and claim tokens stored only as hashes; claim token in the URL fragment | built | Database half: columns accept only SHA-256 hashes. The API and CLI halves are missing |
+| D8 | Tokens can't be reused | built | Database half: claims reused in sequence and at the same moment have one winner; run by the reviewer on a local Postgres with Supabase's roles; not yet on real Supabase |
 | D9 | Every field validated; upload size capped; oversized, fake and extra fields rejected | missing | |
 | D10 | Rate limit by IP without storing raw IPs | missing | |
 | D11 | Website users can delete their account and all their data | missing | |
