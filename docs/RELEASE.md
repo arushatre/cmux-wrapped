@@ -13,20 +13,20 @@ Nothing below happens until the owner says yes to this list. **Owner** marks a s
 
 ## 1. Supabase
 
-- [ ] **Owner.** Dashboard, project `cmux-wrapped` > Authentication > URL Configuration. Site URL: `https://cmux-wrapped.vercel.app`. Redirect URLs > Add URL: `https://cmux-wrapped.vercel.app/auth/callback`. Save
-- [ ] Apply the new migration (`supabase db push`), then run `supabase/tests/access.sql` and `supabase/tests/security.test.mjs` against the live project, and check the security advisor. Then look for test data that a stopped run left, and delete only that: users `test-%@example.com`, shares with no profile, `rate_limits` keys `test:%`
+- [x] **Owner.** (29 Dec: Supabase accepts the site's return address) Dashboard, project `cmux-wrapped` > Authentication > URL Configuration. Site URL: `https://cmux-wrapped.vercel.app`. Redirect URLs > Add URL: `https://cmux-wrapped.vercel.app/auth/callback`. Save
+- [x] (29 Dec) Apply the new migration (`supabase db push`), then run `supabase/tests/access.sql` and `supabase/tests/security.test.mjs` against the live project, and check the security advisor. Then look for test data that a stopped run left, and delete only that: users `test-%@example.com`, shares with no profile, `rate_limits` keys `test:%`
 - [ ] **Owner**, after that last live test run, because its test users sign in by email. Authentication > Sign In / Providers > Email: off. GitHub stays on
 - [ ] **Owner.** Project Settings > API Keys > Legacy API Keys > Disable. The site uses only the new publishable and secret keys
 
 ## 2. Vercel, before the push
 
-- [ ] Project `cmux-wrapped` > Settings > Build and Deployment: Framework Preset `Next.js`, Root Directory `web`, "Include source files outside of the Root Directory in the Build Step" on
-- [ ] Settings > Environment Variables, **Production only**, so a preview of someone's pull request never holds a key: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY` (sensitive), `IP_HASH_SECRET` (sensitive, newly generated, 32 bytes), `SITE_URL` = `https://cmux-wrapped.vercel.app`, `BOARDS_ENABLED` = `1`. They are piped from the ignored local file, never printed
+- [x] (29 Dec) Project `cmux-wrapped` > Settings > Build and Deployment: Framework Preset `Next.js`, Root Directory `web`, "Include source files outside of the Root Directory in the Build Step" on
+- [x] (29 Dec) Settings > Environment Variables, **Production only**, so a preview of someone's pull request never holds a key: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY` (sensitive), `IP_HASH_SECRET` (sensitive, newly generated, 32 bytes), `SITE_URL` = `https://cmux-wrapped.vercel.app`, `BOARDS_ENABLED` = `1`. They are piped from the ignored local file, never printed
 
 ## 3. Repo and site
 
-- [ ] Push `main` over HTTPS. This starts the CI and the first deployment
-- [ ] **Owner.** GitHub repo > Settings > Advanced Security > Private vulnerability reporting > Enable. [SECURITY.md](../SECURITY.md) relies on it, and so does the privacy page, for people who lost the key to their link
+- [ ] Push `main` over HTTPS. This starts the CI and a deployment. The site has been live since 29 Dec, deployed from a clean export with the Vercel CLI, so until this push its install command gives an older version without `share`
+- [x] **Owner.** (on since 29 Dec) GitHub repo > Settings > Advanced Security > Private vulnerability reporting > Enable. [SECURITY.md](../SECURITY.md) relies on it, and so does the privacy page, for people who lost the key to their link
 - [ ] CI is green, `web` job included. The README's GIF shows on GitHub
 - [ ] Compare the live site with a local build. `/api/health` answers 200. The Vercel cron is listed. Run the `health` workflow by hand once and see it pass
 - [ ] Make the `health` workflow fail once, and confirm that GitHub's email arrives (**Owner** checks the inbox)
