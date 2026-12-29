@@ -18,10 +18,15 @@
   html { color-scheme: dark; scroll-padding-top: 1.25rem; }
   body { background: var(--bg); color: var(--text); font: 16px/1.6 var(--sans); -webkit-font-smoothing: antialiased; }
   ::selection { background: var(--accent); color: var(--on-accent); }
+  [tabindex="-1"]:focus { outline: none; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
   a { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--accent); }
   h1, h2 { text-wrap: balance; }
   p, dd { text-wrap: pretty; }
+  input[type="checkbox"] { flex: none; width: 22px; height: 22px; accent-color: var(--accent); cursor: pointer; }
+  /* Safari gives its own select none of this, so the arrow is ours. */
+  select { appearance: none; min-height: 44px; min-width: 0; padding: 8px 38px 8px 14px; border: 1px solid var(--border); border-radius: 10px; text-overflow: ellipsis;
+    background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%23EDEDED' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 14px center; }
   code { font-family: var(--mono); font-size: .92em; white-space: nowrap; }
 }
 
@@ -41,3 +46,51 @@
 /* Bars that grow from the left the first time they are shown. */
 @utility swell { transform-origin: 0 50%; animation: swell .7s var(--ease) .25s both; @media (prefers-reduced-motion: reduce) { animation: none; } }
 @keyframes swell { from { transform: scaleX(0); } }
+
+/* cmux's vertical tabs, as links. On narrow windows they become two rows. */
+@utility tabs {
+  display: flex; flex-direction: column; gap: 20px; padding-block: 4px;
+  h2 { padding: 0 10px 6px; font: 13px/1.5 var(--mono); color: var(--muted); }
+  ul { display: flex; flex-direction: column; gap: 2px; }
+  a { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 10px; border-radius: 8px; color: var(--muted); font-size: 14px; text-decoration: none; }
+  a::before { content: ""; width: 6px; height: 6px; border: 1px solid currentColor; border-radius: 50%; }
+  a:hover { background: var(--surface); color: var(--text); }
+  a[aria-current] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+  a[aria-current]::before { background: currentColor; }
+  @media (width < 64rem) {
+    gap: 4px;
+    ul { flex-flow: row wrap; }
+    a { min-height: 44px; } a::before { display: none; }
+    h2 { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+  }
+}
+
+/* Rows are grids, because Safari sizes a table's columns before the fonts arrive and never again. The roles in board.tsx keep it a table for screen readers. */
+@utility ranks {
+  --rank: var(--text); --side: clamp(14px, 2.4vw, 32px); --number: clamp(18px, 1.7vw, 24px);
+  display: block;
+  thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  tbody { display: grid; gap: 8px; }
+  tbody tr { position: relative; display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; align-items: center; column-gap: 12px; padding: 14px var(--side) 28px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+  td { font-family: var(--mono); font-size: var(--number); font-variant-numeric: tabular-nums; letter-spacing: -.03em; word-spacing: -.25em; color: var(--rank); }
+  td:last-child { text-align: right; white-space: nowrap; }
+  th { text-align: left; font-weight: 500; }
+  th > div { display: flex; align-items: center; gap: 14px; }
+  img { flex: none; border-radius: 10px; background: var(--bg); }
+  p { min-width: 0; line-height: 1.25; }
+  a { overflow-wrap: anywhere; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  small { display: block; margin-top: 3px; font-size: 14px; font-weight: 400; color: var(--muted); }
+  svg { position: absolute; inset: auto var(--side) 12px; width: calc(100% - 2 * var(--side)); border-radius: 2px; background: #262626; } /* As wide in every row, or the bars couldn't be compared. */
+  .top1 { --rank: var(--on-accent); --number: clamp(26px, 4.4vw, 64px); padding-block: clamp(22px, 3vw, 40px); border: 0; background: linear-gradient(115deg, var(--gradient)); color: var(--on-accent); font-size: clamp(19px, 2.2vw, 32px); }
+  .top1 :is(small, td) { color: inherit; } .top1 td { font-weight: 600; } .top1 a:focus-visible { outline-color: var(--on-accent); }
+  .top2 { --rank: #12C7F5; } .top3 { --rank: #2D8CFF; } :is(.top2, .top3) { --number: clamp(20px, 2.4vw, 34px); font-size: clamp(17px, 1.5vw, 21px); }
+  tr:not([class]) { --rank: #8F83FF; }
+  .none { padding-bottom: 14px; background: none; border-style: dashed; } .none td { font: 14px var(--sans); letter-spacing: 0; word-spacing: 0; color: var(--muted); }
+  @media (width < 40rem) {
+    tbody tr { grid-template-columns: 30px minmax(0, 1fr) min-content; column-gap: 8px; }
+    td:last-child { white-space: normal; line-height: 1.15; } /* Hours above minutes, which leaves the name room. */
+    .none td:last-child { white-space: nowrap; }
+    th > div { gap: 10px; } img { width: 36px; height: 36px; } small { font-size: 13px; }
+  }
+}

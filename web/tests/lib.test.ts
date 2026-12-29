@@ -7,7 +7,6 @@ import { mock, test } from "node:test";
 import { db, DbError, rpc } from "../lib/db.ts";
 import { bearer, checkOrigin, checkOwner, hashToken, json, MAX_BODY, readJson, Refusal, route, shareId, siteUrl } from "../lib/http.ts";
 import { addressKey, limit, network } from "../lib/limit.ts";
-import { html, page } from "../lib/page.ts";
 
 const token = () => randomBytes(32).toString("base64url");
 const request = (init: RequestInit & { duplex?: "half" } = {}) => new Request("https://wrapped.example/api/x", { method: "POST", ...init });
@@ -190,21 +189,4 @@ test("every failure has one shape, and neither replies nor logs give anything aw
   assert.equal(lines.length, 6);
   assert(!lines.flat().map(String).join(" ").includes(secret), "a log line holds the token");
   assert.equal((await route(async () => json({ ok: true }))(request())).status, 200);
-});
-
-test("html escapes every value, in text and attributes, unless html made it", async () => {
-  const nasty = `<script>&"'`, safe = "&lt;script&gt;&amp;&quot;&#39;";
-  assert.equal(html`<p title="${nasty}">${nasty}</p>`.text, `<p title="${safe}">${safe}</p>`);
-  assert.equal(html`<ul>${[nasty, html`<li>${nasty}</li>`, [nasty]]}</ul>`.text, `<ul>${safe}<li>${safe}</li>${safe}</ul>`);
-  // Something that only looks like it came from html, as parsed JSON could.
-  assert.equal(html`${{ text: "<b>", toString: () => "<i>" }}`.text, "&lt;i&gt;");
-  assert.equal(html`${undefined}${null}${false}${0}${""}`.text, "0");
-  const text = await page({ title: nasty, description: nasty, body: html`${nasty}` }).text();
-  assert(!text.includes(nasty) && text.split(safe).length === 4);
-});
-
-test("a page is kept out of search engines and caches unless it is public", async () => {
-  const [hidden, open] = [page({ title: "x", body: html`` }), page({ title: "x", body: html``, index: true })];
-  assert.deepEqual([hidden.headers.get("cache-control"), open.headers.get("cache-control")], ["no-store", null]);
-  assert.deepEqual([(await hidden.text()).includes("noindex"), (await open.text()).includes("noindex")], [true, false]);
 });

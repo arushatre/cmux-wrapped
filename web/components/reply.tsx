@@ -5,11 +5,11 @@ import { report } from "../lib/http.ts";
 import { STYLE } from "../lib/deck.ts";
 import { Frame, Notice, Unavailable } from "./ui.tsx";
 
-type Page = { title: string; status?: number; alone?: boolean; children: ReactNode };
+type Page = { title: string; description?: string; status?: number; index?: boolean; script?: boolean; alone?: boolean; children: ReactNode };
 
-/** A whole page as a reply, with no scripts. Kept out of search engines and caches. `alone` is for under /s/: it loads nothing, and Next.js may store it.
+/** A whole page as a reply. Kept out of search engines and caches, unless `index` says it is public. `script` is for pages with buttons. `alone` is for under /s/: it loads nothing, and Next.js may store it.
  *  Only parts without "use client" can be drawn here. React waits for all of them, so a failure is thrown and never half a page. */
-export async function reply({ title, status = 200, alone, children }: Page): Promise<Response> {
+export async function reply({ title, description, status = 200, index, script, alone, children }: Page): Promise<Response> {
   const { prerender } = await import("react-dom/static"); // Next.js refuses the plain import.
   const { prelude } = await prerender(
     <html lang="en">
@@ -17,12 +17,17 @@ export async function reply({ title, status = 200, alone, children }: Page): Pro
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>{title}</title>
-        <meta name="robots" content="noindex" />
+        {description && <meta name="description" content={description} />}
+        {!index && <meta name="robots" content="noindex" />}
         {alone ? <style dangerouslySetInnerHTML={{ __html: STYLE }} /> : <><link rel="icon" href="/icon.svg" /><link rel="stylesheet" href="/look.css" /></>}
+        {script && <script type="module" src="/page.js" />}
       </head>
-      <body><Frame>{children}</Frame></body>
+      <body><Frame>
+        {script && <noscript><p className="rounded-xl border border-line px-5 py-3">This page needs JavaScript.</p></noscript>}
+        {children}
+      </Frame></body>
     </html>);
-  return new Response(prelude, { status, headers: { "Content-Type": "text/html; charset=utf-8", ...(!alone && { "Cache-Control": "no-store" }) } });
+  return new Response(prelude, { status, headers: { "Content-Type": "text/html; charset=utf-8", ...(!alone && { "Cache-Control": index ? "private, no-cache" : "no-store" }) } });
 }
 
 /** Wraps an uncached page. A cached one must throw instead, because Next.js stores whatever it returns. */

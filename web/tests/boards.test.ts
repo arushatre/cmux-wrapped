@@ -3,12 +3,14 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { globSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { before, test } from "node:test";
 import { db } from "../lib/db.ts";
 import { hashToken, shareId } from "../lib/http.ts";
-import { openPeriods, table } from "../lib/standings.ts";
+import { openPeriods } from "../lib/standings.ts";
 import { address, copy, gate, keeping, newToken, until, web } from "./support/site.ts";
 
 let app: string;
@@ -90,15 +92,29 @@ test("each board ranks by its own number, and its page gives away nothing else",
     for (const [, link] of reply.text.matchAll(/<li><a href="([^"]+)"/g)) assert.equal((await get(link)).status, 200, `${place} links to ${link}`);
   }
   const { text } = await get("/leaderboard/year/focus");
-  assert(text.includes(`<img src="https://avatars.githubusercontent.com/u/${ann.github_id}?s=80&amp;v=4" alt="" width="48" height="48" loading="lazy">`));
+  assert(text.includes(`<img src="https://avatars.githubusercontent.com/u/${ann.github_id}?s=80&amp;v=4" alt="" width="48" height="48" loading="lazy"/>`));
   assert(text.includes(`<a href="https://github.com/${ann.username}">@${ann.username}</a>`));
 });
 
-test("a username can't add anything to the page", () => {
-  const nasty = `"><script>alert(1)</script>'`, row = { rank: 1, github_id: 1, username: nasty, value: 1, from_day: "2026-12-28", to_day: "2026-12-29", updated_at: "2026-12-29T00:00:00Z" };
-  const { text } = table([row], "prompts", "board");
-  assert.equal(text.split("@&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;&#39;</a>").length, 2);
-  assert.doesNotMatch(text, /<script|"">/);
+test("a username or board name can't add anything to a page", async () => {
+  // The real database refuses such names, so this stands in for one that doesn't.
+  const nasty = `"><script>alert(1)</script>'`, row = { id: nasty, rank: 1, github_id: 1, username: nasty, value: 1, from_day: "2026-12-28", to_day: "2026-12-29", updated_at: "2026-12-29T00:00:00Z" };
+  const person = { id: "00000000-0000-4000-8000-000000000000", username: nasty, github_id: 1, public: false }, replies: Record<string, unknown> = { "/auth/v1/user": person, "/rest/v1/profiles": [person],
+    "/rest/v1/rpc/top_entries": [row], "/rest/v1/rpc/friend_board": { name: `@${nasty}’s board`, mine: true, rows: [row] }, "/rest/v1/rpc/my_boards": [{ id: "abcdefghijkl", name: nasty, mine: true, members: 1 }], "/rest/v1/shares": [] };
+  const loose = http.createServer((request, reply) => { reply.end(JSON.stringify(replies[request.url!.split("?")[0]])); });
+  await new Promise<void>((done) => loose.listen(0, "127.0.0.1", done));
+  try {
+    const { url } = await keeping({ url: `http://127.0.0.1:${(loose.address() as AddressInfo).port}` }, {}, app);
+    for (const [place, times] of [["/leaderboard/last-week/agents", 1], ["/boards/abcdefghijkl", 6], ["/account", 2], ["/claim", 2], ["/join", 1]] as const) {
+      const reply = await fetch(url + place, { headers: { cookie: "__Host-session=invented" } }), text = await reply.text();
+      assert.equal(reply.status, 200, place);
+      assert(text.split("&lt;script&gt;alert(1)&lt;/script&gt;&#x27;").length > times, `${place}: ${text.split("&lt;script&gt;").length}`);
+      assert(!text.includes("<script>") && !text.includes(nasty), place);
+    }
+  } finally {
+    loose.close();
+    loose.closeAllConnections();
+  }
 });
 
 test("an unknown board is a 404 that never reaches the database, and last year is unknown outside January", async () => {

@@ -1,12 +1,11 @@
 // The built app: friend boards. Who may do what is also tested on the database itself, in supabase/tests/security.test.mjs.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { before, test } from "node:test";
 import { db } from "../lib/db.ts";
 import { hashToken } from "../lib/http.ts";
 import { openPeriods } from "../lib/standings.ts";
 import { browser, invented, refused, secrets, visit } from "./support/browser.ts";
-import { freePort, newToken, sameHour, type Site, start, web } from "./support/site.ts";
+import { freePort, newToken, sameHour, type Site, start } from "./support/site.ts";
 
 let site: Site, down: Site, closed: Site;
 before(async () => {
@@ -65,7 +64,7 @@ test("the whole path: create, look, join, and see each other", async () => {
     const { status, text } = await who.get(at);
     assert.equal(status, 200);
     assert.deepEqual(rows(text).map(([, name]) => name).sort(), [ann.name, bob.name].sort());
-    assert((await who.get("/account")).text.includes(`<a href="${at}">${name}</a> <span class="small">2 people</span>`));
+    assert((await who.get("/account")).text.includes(`<li><a href="${at}">${name}</a><span`) && />2 people<\/span>/.test((await who.get("/account")).text));
   }
 });
 
@@ -83,7 +82,7 @@ test("several boards of one owner are numbered in the order they were made", asy
   const listed = async (who: Person) => [...(await who.get("/account")).text.matchAll(/<li><a href="(\/boards\/[^"]+)">([^<]+)<\/a>/g)].map(([, at, name]) => [at, name]);
   assert.deepEqual(await listed(ann), made.map(({ at }, i) => [at, `@${ann.name}’s board ${i + 1}`]));
   assert.deepEqual(await listed(bob), [[other.at, `@${bob.name}’s board`], [made[0].at, `@${ann.name}’s board 1`]]);
-  assert((await bob.get(made[0].at)).text.includes(`<span class="name">@${ann.name}’s</span> board 1</h1>`));
+  assert((await bob.get(made[0].at)).text.replace(/<!-- -->| class="[^"]*"/g, "").includes(`<span>@${ann.name}’s</span> board 1</h1>`));
 });
 
 test("someone who isn't on a board can't tell it from one that doesn't exist", async () => {
@@ -126,8 +125,8 @@ test("outsiders and members can't do what the owner can, and nobody acts for som
 test("a member's page has no other member's id and nothing for the owner, and the owner's has both", async () => {
   const [ann, bob, cat] = await people(3), { at } = await board(ann, bob, cat), [owner, member] = [(await ann.get(at)).text, (await bob.get(at)).text];
   assert.deepEqual([ann, bob, cat].map(({ id }) => member.includes(id)), [false, true, false]);
-  assert(member.includes(`data-delete="/api${at}/members/${bob.id}">Leave<`));
-  assert.doesNotMatch(member, /<select|id="renew"|id="delete"|board\.js/);
+  assert(new RegExp(`data-delete="/api${at}/members/${bob.id}"[^>]*>Leave<`).test(member));
+  assert.doesNotMatch(member, /<select|id="renew"|id="delete"/);
   assert.deepEqual([ann, bob, cat].map(({ id }) => owner.includes(id)), [false, true, true]);
   assert.match(owner, /<select.*id="renew"|id="renew".*<select/s);
   assert.match(owner, /This also cancels the invite link/);
@@ -161,7 +160,7 @@ test("the ranking has everyone on the board, and never a hidden number", async (
   for (const [view, list] of Object.entries(expected)) for (const who of [ann, none]) {
     const { text } = await who.get(at + view);
     assert.deepEqual(rows(text), list, view);
-    assert.match(text, /<p class="small">Self-reported: /);
+    assert.match(text, /<p[^>]*>Self-reported: /);
     assert(!text.includes("4,242") && !text.includes("1\u00a0h 10\u00a0min"), "a hidden number");
     assert.equal(/No numbers here yet/.test(text), view === "/last-week/agents");
     for (const [, link] of text.matchAll(/<li><a href="([^"]+)"/g)) assert(link.startsWith(at) && (await who.get(link)).status === 200, link);
@@ -303,14 +302,6 @@ test("the pages have the strict policy, nothing inline, and stay out of caches a
     assert.doesNotMatch(text, /<style|<script(?! type="module" src="\/[a-z]+\.js"><\/script>)|\sstyle=|\son[a-z]+=/i);
     for (const [, file] of text.matchAll(/(?:src|href)="(\/[a-z]+\.(?:js|css))"/g)) assert.equal((await out.get(file)).status, 200, file);
   }
-});
-
-// As for the claim page: this only pins the order, and the rest was checked in Chrome.
-test("the join page's script clears the address bar before it loads or sends anything", () => {
-  const code = readFileSync(`${web}/public/join.js`, "utf8"), cleared = code.indexOf("history.replaceState(");
-  assert(cleared > 0 && !/^import\s/m.test(code));
-  for (const later of ["sessionStorage.", "import(", "post("]) assert(code.indexOf(later) > cleared, later);
-  assert.doesNotMatch(code + readFileSync(`${web}/public/board.js`, "utf8") + readFileSync(`${web}/public/account.js`, "utf8"), /innerHTML|insertAdjacentHTML|document\.write/);
 });
 
 // Last, so that it covers everything the tests above sent.

@@ -24,10 +24,10 @@ export const Pane = ({ id, className = "", children }: { id?: string; className?
   <section id={id} className={`min-w-0 rounded-xl border border-line p-6 sm:p-10 ${className}`}>{children}</section>;
 
 /** A whole page that says one thing, beside a window whose other panes are idle. */
-export const Notice = ({ heading, children }: { heading: string; children: ReactNode }) => (
+export const Notice = ({ heading, children }: { heading: ReactNode; children?: ReactNode }) => (
   <div className="grid flex-1 grid-rows-[1fr_minmax(180px,32vh)] gap-2 lg:grid-cols-[55fr_45fr] lg:grid-rows-1">
     <Pane className="flex flex-col justify-center gap-5 text-lg">
-      <h1 className="lit max-w-[14ch] pb-1 text-[clamp(38px,5.4vw,80px)] leading-[1.02] font-semibold tracking-[-.035em]">{heading}</h1>
+      <h1 tabIndex={-1} className="lit max-w-[14ch] pb-1 text-[clamp(38px,5.4vw,80px)] leading-[1.02] font-semibold tracking-[-.035em] wrap-anywhere">{heading}</h1>
       <div className="flex max-w-[46ch] flex-col gap-3">{children}</div>
     </Pane>
     <div aria-hidden="true" className="grid grid-cols-[3fr_2fr] grid-rows-2 gap-2 *:rounded-xl *:border *:border-line">

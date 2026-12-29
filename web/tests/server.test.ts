@@ -491,7 +491,7 @@ test("browser code that imports the database module doesn't build", async () => 
     });
   };
   try {
-    const files = ["db", "http", "limit", "upload", "cache", "share", "auth", "boards", "page", "standings"];
+    const files = ["db", "http", "limit", "upload", "cache", "share", "auth", "boards", "standings"];
     const [fine, ...refused] = await Promise.all([build("fine", "const db = 1;"),
       ...files.map((file) => build(file, `import * as db from "../lib/${file}.ts";`))]);
     assert.equal(fine.status, 0, fine.output);

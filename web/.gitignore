@@ -4,6 +4,7 @@ node_modules/
 /made/
 /public/*.woff2
 /public/look.css
+/public/page.js
 /public/icon.svg
 /public/OFL.txt
 /public/sample.png

@@ -3,7 +3,7 @@ import { type NextRequest, NextResponse } from "next/server";
 
 // Except for files that browsers load with the pages, because on Vercel each run counts as a function call. By name, so that any other address
 // still gets its 404 with a policy. Next.js reads this without running it, so it can't be a list. tests/server.test.ts compares it with public/.
-export const config = { matcher: "/((?!_next/static/|(?:OFL\\.txt|account\\.js|board\\.js|claim\\.js|display\\.woff2|geist-mono\\.woff2|geist\\.woff2|icon\\.svg|join\\.js|look\\.css|site\\.css|site\\.js|text\\.woff2)$).*)" };
+export const config = { matcher: "/((?!_next/static/|(?:OFL\\.txt|geist-mono\\.woff2|geist\\.woff2|icon\\.svg|look\\.css|page\\.js)$).*)" };
 
 /** The pages that are a page.tsx. Next.js puts inline scripts in those, so each visit gets a nonce, which Next.js reads from the request's own policy. */
 const PAGES = new Set(["/", "/privacy"]);

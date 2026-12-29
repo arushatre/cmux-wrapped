@@ -23,7 +23,7 @@ test("the whole path: share, sign in, look, claim, and be on the boards", async 
   assert.match((await me.get("/claim")).text, /Sign in with GitHub/);
   const who = await me.signIn(undefined, { next: "/claim" });
   assert.equal(who.to, "/claim");
-  assert((await me.get("/claim")).text.includes(`These numbers will be attached to <span class="name">@${who.name}</span></h1>`));
+  assert((await me.get("/claim")).text.replace(/<!-- -->| class="[^"]*"/g, "").includes(`These numbers will be attached to <span>@${who.name}</span></h1>`));
 
   const look = await me.post("/api/claim/preview", { token });
   assert.deepEqual([look.status, look.data], [200, { username: who.name, periods: upload(7).periods, replaces: false }]);
@@ -34,7 +34,7 @@ test("the whole path: share, sign in, look, claim, and be on the boards", async 
   assert.deepEqual([entry.share_id, entry.prompts, more], [id, 7, []]);
   assert.deepEqual([person.username, person.public], [who.name, true]);
   const page = (await me.get("/account")).text;
-  assert(page.includes(`<h1 class="name">@${who.name}</h1>`) && page.includes(`https://avatars.githubusercontent.com/u/${who.id}?s=80&amp;v=4`));
+  assert(new RegExp(`<h1[^>]*>@${who.name}</h1>`).test(page) && page.includes(`https://avatars.githubusercontent.com/u/${who.id}?s=80&amp;v=4`));
 });
 
 test("the cookies have exactly the flags that keep them safe", async () => {
@@ -81,7 +81,7 @@ test("a callback that isn't the end of this browser's own sign-in gives no sessi
 
   assert.match((await me.get("/account?signin=failed")).text, /You weren’t signed in.*security\/advisories\/new/);
   assert.match((await me.get("/account?signin=later")).text, /can’t be reached right now/);
-  assert.doesNotMatch((await me.get("/account?signin=toString")).text, /class="bar" role/);
+  assert.doesNotMatch((await me.get("/account?signin=toString")).text, /<main[^>]*><p role="status"/);
 });
 
 test("sign-in leads only to our own pages, and nothing in the request changes where it returns to", async () => {
@@ -248,7 +248,7 @@ test("every page has the strict policy, nothing inline, and stays out of caches 
     assert.doesNotMatch(text, /<style|<script(?! type="module" src="\/[a-z]+\.js"><\/script>)|\sstyle=|\son[a-z]+=/i);
     for (const [, file] of text.matchAll(/(?:src|href)="(\/[a-z]+\.(?:js|css))"/g)) assert.equal((await out.get(file)).status, 200, file);
   }
-  for (const font of ["/display.woff2", "/text.woff2"]) assert.equal((await out.get(font)).status, 200, font);
+  for (const font of ["/geist.woff2", "/geist-mono.woff2"]) assert.equal((await out.get(font)).status, 200, font);
 });
 
 test("with Supabase down, a claim says to try later", async () => {
@@ -271,11 +271,11 @@ test("with boards off there are no claims, and signing in and out still works", 
 });
 
 // It can't run in the tests without a browser, so this only pins the order. The rest was checked by hand in Chrome.
-test("the claim page's script clears the address bar before it loads or sends anything", () => {
-  const code = readFileSync(`${web}/public/claim.js`, "utf8"), cleared = code.indexOf("history.replaceState(");
-  assert(cleared > 0 && !/^import\s/m.test(code));
-  for (const later of ["sessionStorage.", "import(", "post("]) assert(code.indexOf(later) > cleared, later);
-  assert.doesNotMatch(code + readFileSync(`${web}/public/site.js`, "utf8"), /innerHTML|insertAdjacentHTML|document\.write/);
+test("the claim and join pages' script clears the address bar before it stores, loads or sends anything", () => {
+  const code = readFileSync(`${web}/public/page.js`, "utf8"), cleared = code.indexOf("history.replaceState(");
+  assert(cleared > 0 && !/\bimport\b/.test(code));
+  for (const later of ["sessionStorage", "fetch(", "addEventListener(", "document."]) assert(code.indexOf(later) > cleared, later);
+  assert.doesNotMatch(code, /innerHTML|insertAdjacentHTML|document\.write|\.style\b/);
 });
 
 // Last, so that it covers everything the tests above sent.

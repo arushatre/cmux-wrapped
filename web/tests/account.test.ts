@@ -232,8 +232,8 @@ test("the page shows a person their own link and dates, and never anybody else's
   const { text } = await ann.me.get("/account?id=" + bob.id), out = (await browser().get("/account")).text;
   assert(text.includes(`<a href="/s/${ann.link}">https://wrapped.example/s/${ann.link}</a>`) && text.includes(`@${ann.name}`));
   assert(text.includes("Online since 4\u00a0March\u00a02026. Last updated 6\u00a0May\u00a02026."));
-  assert.doesNotMatch(text, /<style|<script(?! type="module" src="\/account\.js"><\/script>)|\sstyle=|\son[a-z]+=/i);
-  assert.equal((await ann.me.get("/account.js")).status, 200);
+  assert.doesNotMatch(text, /<style|<script(?! type="module" src="\/page\.js"><\/script>)|\sstyle=|\son[a-z]+=/i);
+  assert.equal((await ann.me.get("/page.js")).status, 200);
   for (const value of [bob.link, bob.id, cat.link, cat.name, cat.id, cat.board]) assert(!text.includes(value));
   assert(text.includes(`<a href="/boards/${bob.board}">@${bob.name}’s board</a>`), "a board they are on is missing");
   for (const value of [ann.link, ann.name, bob.link, bob.name]) assert(!out.includes(value));
