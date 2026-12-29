@@ -3,7 +3,7 @@
 import json
 import unittest
 
-from cmux_wrapped import aggregate
+from cmux_wrapped import aggregate, sources
 from cmux_wrapped.sanitize import clean_event
 from tests.helpers import Home, at, utc
 
@@ -430,6 +430,21 @@ class AggregateTest(Home):
             self.assertNotIn("secret", kept)
             self.assertIn('"mode": "deny"', kept)
 
+    def test_a_mode_that_is_not_one_word_is_dropped(self):
+        def modes(mode, **more):
+            decision = {"mode": mode, **more}
+            kept = clean_event(self.event("2026-03-02 09:00:00", "feed.item.resolved", params={"request_id": "q", **decision},
+                                          result={"status": "resolved", "decision": decision}))["payload"]
+            return [kept["params"].get("mode"), kept["result"].get("decision", {}).get("mode")]
+        for mode in ("bypassPermissions", "allow_once", "accept-edits", "x" * 32):
+            self.assertEqual(modes(mode), [mode] * 2)
+        for mode in ("my secret answer", "secret!", "secret\n", "\u00e9t\u00e9", "", "x" * 33):
+            self.assertEqual(modes(mode), [None] * 2)
+        self.assertEqual(modes("my secret answer", feedback="no"), ["deny"] * 2)  # still known to be a no
+        self.write(self.cmux / "workstream.jsonl", [self.item("2026-03-02 09:05:00", "exitPlan", "i", {"requestId": "d"}, {
+            "resolved": {"_0": {"exitPlan": {"_0": "my secret answer"}}, "at": utc(at("2026-03-02 09:06:00"))}})])
+        self.assertIsNone(sources.read_workstream(sources.Warnings())[0]["mode"])
+
     # Neglected workspaces
 
     def visit(self, when, ws, name="workspace.selected", **payload):
@@ -590,6 +605,27 @@ class AggregateTest(Home):
         self.write_events([self.event("2026-03-02 09:00:00", "workspace.prompt.submitted", ws="W1"),
                            self.event("2026-03-05 09:00:00", "workspace.prompt.submitted", ws="W1")])
         self.assertEqual(self.build()["range"], {"from": "2026-03-02", "to": "2026-03-05", "days": 4})
+
+    def test_times_in_the_future_are_ignored(self):
+        # It is 5 March, 12:00. Real: 2 March, and a clock 30 minutes ahead. Everything else is
+        # hours or days ahead, in every log.
+        now, late = at("2026-03-05 12:00:00"), "2026-03-09 09:00:00"
+        self.write_events(self.keyed("2026-03-02 09:00:00", "2026-03-02 09:10:00")
+                          + [self.hook("2026-03-05 12:30:00", "UserPromptSubmit"), self.hook(late, "UserPromptSubmit"),
+                             self.hook("2026-03-05 14:00:00", "UserPromptSubmit"),
+                             self.event(late, "workspace.selected", ws="W9")])
+        self.write(self.cmux / "workstream.jsonl", [self.item(late, "question", "i", {"requestId": "d"}),
+                                                    self.item(late, "userPrompt", "j", {"text": "x"}, session="s8")])
+        self.write(self.home / ".cmux-wrapped" / "workspaces.jsonl", [
+            {"t": utc(at(late)), "state": "present", "open": [{"id": "W8"}]}])
+        self.transcript("s1.jsonl", [("2026-03-02 09:01:00", "m1", 3, 20), (late, "m2", 3, 20)])
+        out = aggregate.build(2026, now=now)
+        self.assertEqual(out["range"], {"from": "2026-03-02", "to": "2026-03-05", "days": 4})
+        s = out["stats"]
+        self.assertEqual((s["prompts"]["count"], s["workspaces"]["count"], s["agents"]["tokens"]["output"]), (1, 1, 20))
+        self.assertNotIn("requests", s)
+        self.write_events([self.event(late, "workspace.selected", ws="W9")])
+        self.assertFalse(aggregate.build(2026, now=now)["sources"]["event_log"])
 
     def test_nothing_in_range(self):
         self.write_events([self.event("2026-03-02 09:00:00", "workspace.prompt.submitted", ws="W1")])

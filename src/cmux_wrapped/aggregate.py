@@ -15,6 +15,7 @@ from .sources import iso, local_day
 
 SCHEMA_VERSION = 1
 QUIET = 15 * 60      # without collector data, this long with no human event ends focus
+AHEAD = 3600         # how far ahead a time can be and still count; the site takes no date past tomorrow, in UTC
 BRIDGE = 2 * 60      # a look at another app shorter than this doesn't end a focus block
 
 # Things only a person does. Agent hooks are missing on purpose: agents work while you're out.
@@ -427,6 +428,8 @@ def build(year: Optional[int] = None, month: Optional[int] = None, hide_names: b
     now = time.time() if now is None else now
     year = year or default_year(now)
     start, end = bounds(year, month, day)
+    # Anything later comes from a clock that was wrong, and would stretch every date in the deck.
+    end = max(start, min(end, now + AHEAD))
     warnings = sources.Warnings()
 
     # One pass over the events. Tool calls are most of the volume, so only their effect is kept.
@@ -443,6 +446,8 @@ def build(year: Optional[int] = None, month: Optional[int] = None, hide_names: b
 
     own = sources.own_logs("events")
     for t, e in sources.read_events(own + sources.cmux_logs(), warnings) if pairs is None else pairs:
+        if t >= now + AHEAD:
+            continue
         log_start = t if log_start is None else min(log_start, t)
         log_end = t if log_end is None else max(log_end, t)
         # A day either side keeps spans that cross the edge whole until they are clipped.

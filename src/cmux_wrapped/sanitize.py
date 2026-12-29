@@ -10,6 +10,8 @@ can fill `title` with the running command line, and no stat needs `custom_title`
 
 from __future__ import annotations
 
+import re
+
 ENVELOPE = ("boot_id", "id", "seq", "name", "category", "source", "occurred_at",
             "workspace_id", "window_id", "surface_id")
 
@@ -46,6 +48,8 @@ def pick_decision(source, keys):
     out = _pick(source, keys)
     if out.get("mode") and source.get("feedback"):
         out["mode"] = "deny"
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,32}", out.get("mode", "")):
+        out.pop("mode", None)  # cmux's modes are single words, so this is something else, maybe typed text
     return out
 
 

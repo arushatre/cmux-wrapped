@@ -97,7 +97,7 @@ class CliTest(Cli):
         self.assertEqual(aggregate.default_year(at("2027-02-01 00:00:00")), 2027)
 
     def test_a_month_without_a_year_is_the_latest_one(self):
-        self.write_events([self.event("%d-%02d-02 09:00:00" % ym, "workspace.selected", ws="W1")
+        self.write_events([self.event("%d-%02d-01 09:00:00" % ym, "workspace.selected", ws="W1")
                            for ym in ((2025, 12), (2026, 1), (2026, 6), (2026, 12))])
         for now, args, expected in (("2027-01-20", ["--month", "12"], (2026, 12)), ("2026-06-01", ["--month", "6"], (2026, 6)),
                                     ("2026-06-01", ["--month", "12"], (2025, 12)), ("2026-06-01", ["--month", "1"], (2026, 1)),
