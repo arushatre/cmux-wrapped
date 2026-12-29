@@ -2,6 +2,7 @@ import contextlib
 import io
 import json
 import os
+import plistlib
 import re
 import ssl
 import subprocess
@@ -160,6 +161,21 @@ class CliTest(Cli):
         self.assertEqual(p["EnvironmentVariables"], {"HOME": str(self.home), "CLAUDE_CONFIG_DIR": "/custom/claude"})
         os.environ["CMUX_SOCKET_PATH"] = "/custom/s"
         self.assertEqual(agents.plist("poller")["EnvironmentVariables"]["CMUX_SOCKET_PATH"], "/custom/s")
+
+    def test_started_jobs_are_kept_alive_and_their_files_are_private(self):
+        folder = self.home / ".cmux-wrapped"
+        folder.mkdir()
+        folder.chmod(0o755)  # it was there already, open to everyone
+        self.addCleanup(os.umask, os.umask(0o022))
+        done = subprocess.CompletedProcess([], 0, "", "")
+        with mock.patch.object(agents, "loaded", return_value=False), \
+                mock.patch.object(agents, "_launchctl", return_value=done) as launchctl:
+            for job in agents.JOBS:
+                self.assertTrue(agents.start(job))
+                loaded = plistlib.loads(Path(launchctl.call_args[0][2]).read_bytes())
+                self.assertEqual((loaded["KeepAlive"], loaded["RunAtLoad"]), (True, True))
+                self.assertEqual(agents.log_path(job).stat().st_mode & 0o777, 0o600)
+        self.assertEqual(folder.stat().st_mode & 0o777, 0o700)
 
     def test_purge_deletes_only_our_folder(self):
         self.write(self.home / ".cmux-wrapped" / "events.jsonl", [])

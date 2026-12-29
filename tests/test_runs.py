@@ -46,6 +46,14 @@ class RunsTest(Home):
                         self.h("09:00:00", "UserPromptSubmit"), self.h("09:02:00", "Stop")])
         self.assertEqual(s["agent_time"]["seconds"], 120)
 
+    def test_the_end_of_a_session_ends_a_run_at_its_last_activity(self):
+        # s1 works 09:00-09:02 and its terminal is closed at 09:08: 2 min, and the tool call after that is a new run of
+        # 1 min. s2 finishes properly, 3 min. Without that, half of these runs would have no logged finish.
+        s = self.stats([self.h("09:00:00", "UserPromptSubmit"), self.h("09:02:00", "PreToolUse", tool_name="Bash"),
+                        self.h("09:08:00", "SessionEnd"), self.h("09:09:00", "PreToolUse", tool_name="Bash"),
+                        self.h("09:10:00", "Stop"), self.h("09:00:00", "UserPromptSubmit", "s2"), self.h("09:03:00", "Stop", "s2")])
+        self.assertEqual((s["agent_time"]["seconds"], s["agent_time"]["runs"]), (6 * 60, 3))
+
     def test_most_at_once_ignores_runs_that_only_touch(self):
         # s1 09:00-09:10, s2 09:05-09:15, s3 09:10-09:20: never more than 2, first at 09:05.
         s = self.stats([self.h("09:00:00", "UserPromptSubmit"), self.h("09:10:00", "Stop"),
