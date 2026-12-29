@@ -7,6 +7,7 @@ import re
 import shutil
 import subprocess
 import unittest
+from html import unescape
 from pathlib import Path
 
 from cmux_wrapped import aggregate, deck, demo
@@ -23,6 +24,27 @@ const [{ readData }, { coverage, forImage, makeCards, offersNames }, { paint }] 
 const data = readData(JSON.parse(require("fs").readFileSync(0, "utf8"))), deck = makeCards(data);
 const text = (at, named, height) => { drawn.length = 0; paint(forImage(deck, at, named), { height, coverage: coverage(data.stats) }); return drawn.join("|").replace(/\|([ ,.])\|/g, "$1").replace(/\u200b/g, ""); }; // Numbers are drawn in pieces.
 process.stdout.write(JSON.stringify(deck.cards.map((card, at) => ({ lead: card.lead, images: [text(at, false), text(at, true)], summary: text(at, false, 1350), box: offersNames(card, data) }))));
+"""
+
+
+CHROME = shutil.which("google-chrome") or "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+# Goes through the real page: opens each card, saves its image with the box as it comes and then ticked, and leaves what was drawn as the page.
+PRESS = r"""
+addEventListener("load", async () => {
+  const find = (selector) => document.querySelector(selector), out = [], pause = () => new Promise((done) => setTimeout(done, 700));
+  let drawn = [];
+  CanvasRenderingContext2D.prototype.fillText = (t) => { drawn.push(t); };
+  HTMLAnchorElement.prototype.click = () => {}; // No file is saved.
+  while (!find(".card")) await pause();
+  const save = async () => { drawn = []; [...document.querySelectorAll("button")].find((b) => b.textContent === "Save image").click(); await pause(); await pause(); await pause(); return drawn.join("").replace(/\u200b/g, ""); };
+  for (const tab of document.querySelectorAll(".deck-tabs button")) {
+    tab.click(); await pause();
+    const card = { lead: find(".card .lead").textContent, box: !!find(".deck-bar input"), unticked: await save() };
+    if (card.box) { find(".deck-bar input").click(); await pause(); card.ticked = await save(); find(".deck-bar input").click(); await pause(); }
+    out.push(card);
+  }
+  document.body.textContent = JSON.stringify(out);
+});
 """
 
 
@@ -111,6 +133,24 @@ class DeckTest(Home):
         self.assertIn("Workspace A", named["spacesecret"])
         self.assertIn("Other agents|2 sessions", named["acmesecret"])
         self.assertIn("one of your other agents", "".join(c["images"][0] for c in cards))
+
+    @unittest.skipUnless(Path(CHROME).exists(), "needs Google Chrome")
+    def test_the_page_puts_names_in_an_image_only_once_its_box_is_ticked(self):
+        self.custom_agents()
+        html = deck.render(aggregate.build(2026, now=at("2026-03-10 00:00:00")))
+        page = self.home / "deck.html"  # Without its policy, which would refuse the script that presses the buttons.
+        page.write_text(re.sub(r'<meta http-equiv="Content-Security-Policy"[^>]*>', "", html).replace("</body>", "<script>%s</script></body>" % PRESS), encoding="utf-8")
+        done = subprocess.run([CHROME, "--headless=new", "--user-data-dir=%s" % (self.home / "chrome"), "--use-mock-keychain", "--no-first-run", "--window-size=1200,900",
+                               "--virtual-time-budget=120000", "--dump-dom", page.as_uri()], capture_output=True, text=True, encoding="utf-8", timeout=120)
+        found = re.search(r"<body>(\[.*\])</body>", done.stdout, re.S)
+        self.assertTrue(found, done.stdout[-500:] + done.stderr[-1000:])
+        cards = json.loads(unescape(found.group(1)))
+        self.assertGreater(len(cards), 5)
+        for card in cards:
+            self.assertNotIn("secret", card["unticked"], card["lead"])
+            self.assertTrue(card["unticked"], card["lead"])
+        self.assertIn("projectsecret", "".join(card.get("ticked", "") for card in cards))
+        self.assertTrue(all("secret" in card["ticked"] for card in cards if card["box"]))
 
 
 if __name__ == "__main__":
