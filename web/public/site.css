@@ -78,8 +78,8 @@ thead small { display: block; font-size: 14px; }
   .two { grid-template-rows: 1fr auto; }
   .confirm { grid-template: "who" auto "numbers" auto "yes" 1fr / minmax(0, 1fr); }
 }
-@media (max-width: 480px) { th, td { padding-left: 8px; font-size: 16px; } tbody td { font-size: 17px; } }
-@media (max-width: 360px) { .numbers { padding-inline: 14px; } .numbers :is(th, td) { padding-left: 5px; font-size: 15px; } }
+@media (max-width: 480px) { th, td { padding-left: 6px; font-size: 15px; } tbody td { font-size: 17px; } }
+@media (max-width: 360px) { .numbers { padding-inline: 14px; } .numbers :is(th, td) { padding-left: 5px; font-size: 14px; } .numbers small { font-size: 12px; } }
 
 footer { color: var(--chalk); padding: 24px calc(clamp(24px, 3.4vw, 52px) + var(--gap)) 28px; font-size: 16px; display: flex; flex-wrap: wrap; gap: 8px 28px; }
 
