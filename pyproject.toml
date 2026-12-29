@@ -29,4 +29,4 @@ Issues = "https://github.com/arushatre/cmux-wrapped/issues"
 cmux-wrapped = "cmux_wrapped.cli:main"
 
 [tool.hatch.build.targets.sdist]
-include = ["src", "docs/stats-schema.md", "README.md", "LICENSE"]
+include = ["/src", "/docs/stats-schema.md", "/README.md", "/LICENSE"]  # The slash keeps out files of the same name in web/node_modules

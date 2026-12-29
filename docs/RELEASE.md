@@ -25,21 +25,21 @@ Nothing below happens until the owner says yes to this list. **Owner** marks a s
 
 ## 3. Repo and site
 
-- [ ] Push `main` over HTTPS. This starts the CI and a deployment. The site has been live since 29 Dec, deployed from a clean export with the Vercel CLI, so until this push its install command gives an older version without `share`
+- [x] (29 Dec) Push `main` over HTTPS. This starts the CI and a deployment
 - [x] **Owner.** (on since 29 Dec) GitHub repo > Settings > Advanced Security > Private vulnerability reporting > Enable. [SECURITY.md](../SECURITY.md) relies on it, and so does the privacy page, for people who lost the key to their link
-- [ ] CI is green, `web` job included. The README's GIF shows on GitHub
-- [ ] Compare the live site with a local build. `/api/health` answers 200. The Vercel cron is listed. Run the `health` workflow by hand once and see it pass
-- [ ] Make the `health` workflow fail once, and confirm that GitHub's email arrives (**Owner** checks the inbox)
+- [ ] CI is green, `web` job included. The README's GIF loads from GitHub (29 Dec)
+- [x] (29 Dec) Compare the live site with a local build. `/api/health` answers 200. The Vercel cron is listed. Run the `health` workflow by hand once and see it pass.
+- [ ] Make the `health` workflow fail once (`gh workflow run health -f path=/nope`), and confirm that GitHub's email arrives (**Owner** checks the inbox)
 
 ## 4. Live tests (F2)
 
 - [ ] Share from a temporary home folder with invented logs, open it signed out, and check the preview image in X, iMessage and Discord (**Owner** pastes the link)
 - [ ] **Owner.** Sign in with GitHub, claim, join the public board. This is the first proof that the GitHub secret is right
 - [ ] **Owner.** With a second GitHub account: join a friend board, then be removed from it
-- [ ] Share again, unshare, and see the page and image both return 404
+- [x] (29 Dec) Share again, unshare, and see the page and image both return 404
 - [ ] **Owner.** Delete the second account, and check that its profile row is gone
-- [ ] Vercel's address header can't be set by a visitor (D10). The signed-in user can't edit the GitHub identity (section 9 of [ARCHITECTURE.md](ARCHITECTURE.md))
-- [ ] An outage: with a wrong `SUPABASE_URL` in one deployment, a visited link still loads, and an unvisited one says to try later. Put the right one back
+- [x] (29 Dec) Vercel's address header can't be set by a visitor (D10). A signed-in user can't edit their identity record (section 9 of [ARCHITECTURE.md](ARCHITECTURE.md))
+- [ ] An outage: `vercel deploy --prod --skip-domain -e SUPABASE_URL=https://database-is-down.invalid` from a clean export, which leaves the public site alone. On that deployment's own address, a link visited on the public site still loads with its image, and an unvisited one says to try later. **Owner** opens them, because the address asks for a Vercel login. Then delete that deployment
 - [ ] Send `OPTIONS` and `POST` to the page and image of a link nobody has opened, and again to one opened more than an hour ago. Each gets a 405, and a `GET` afterwards still gets the deck and the picture
 - [ ] Vercel > Usage: `web/proxy.ts` runs on every visit under `/s/`, so check that function invocations and active CPU after these tests leave plenty of the free quota (1,000,000 and 4 hours a month)
 - [ ] If sign-in or the boards fail here, set `BOARDS_ENABLED` to `0`, redeploy, and continue. Share links don't depend on them
