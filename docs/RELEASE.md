@@ -40,7 +40,7 @@ Nothing below happens until the owner says yes to this list. **Owner** marks a s
 - [ ] **Owner.** Delete the second account, and check that its profile row is gone
 - [x] (29 Dec) Vercel's address header can't be set by a visitor (D10). A signed-in user can't edit their identity record (section 9 of [ARCHITECTURE.md](ARCHITECTURE.md))
 - [ ] An outage: `vercel deploy --prod --skip-domain -e SUPABASE_URL=https://database-is-down.invalid` from a clean export, which leaves the public site alone. On that deployment's own address, a link visited on the public site still loads with its image, and an unvisited one says to try later. **Owner** opens them, because the address asks for a Vercel login. Then delete that deployment
-- [ ] Send `OPTIONS` and `POST` to the page and image of a link nobody has opened, and again to one opened more than an hour ago. Each gets a 405, and a `GET` afterwards still gets the deck and the picture
+- [x] (29 Dec) Send `OPTIONS` and `POST` to the page and image of a link nobody has opened, and again to one opened more than an hour ago. Each gets a 405, and a `GET` afterwards still gets the deck and the picture
 - [ ] Vercel > Usage: `web/proxy.ts` runs on every visit under `/s/`, so check that function invocations and active CPU after these tests leave plenty of the free quota (1,000,000 and 4 hours a month)
 - [ ] If sign-in or the boards fail here, set `BOARDS_ENABLED` to `0`, redeploy, and continue. Share links don't depend on them
 
