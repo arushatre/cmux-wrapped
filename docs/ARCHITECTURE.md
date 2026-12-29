@@ -369,6 +369,8 @@ erDiagram
 
 There is an index on `(period, metric desc)` for each metric. `top_entries` uses only its `period` part so far: it sorts everyone in the period. Replacing a link deletes the old link's entries before adding the new ones. An update never changes `hidden`, so sharing again can't bring back an entry the site owner hid. To stop someone replacing a hidden entry with a new link, hide the profile.
 
+**The limit of hiding.** It lasts until the person deletes their account. That deletes the profile and its entries, `hidden` included, so if they sign in and claim a link again, they can be listed like anybody new. Keeping it would mean keeping the GitHub ids of deleted accounts. If it happens, hide them again.
+
 **`friend_boards`**: `id` (12 random characters), `owner_id` (cascade), `invite_hash`, `created_at`. At most 10 per owner.
 
 **`friend_board_members`**: primary key `(board_id, profile_id)`, both cascade, plus `joined_at`. At most 50 per board. The owner is a member.
@@ -468,6 +470,7 @@ A link nobody has visited can't be shown during an outage. It gets a short "try 
 | Changing or deleting someone else's link | The token must hash to the stored value, compared in constant time. The id must also match the token |
 | Reusing a claim link | One transaction checks, burns and attaches. Expires in an hour |
 | Tricking someone into claiming your numbers | The confirmation screen names the account and shows the numbers |
+| Being tricked into claiming someone else's link anyway | They keep its edit token, so they can change those numbers under your name later. Deleting the link on `/account` ends that, and so does claiming your own. `unshare` doesn't, because it deletes only the link your own Mac made |
 | Pretending to be another GitHub user | `user_metadata` is **never** used, because signed-in users can edit it. The name and id come from the GitHub identity record (*to prove:* a signed-in user can't edit that one). Sign-in is refused unless there is exactly one such record, and it is the one the profile was made with |
 | Another website sending requests as you | `SameSite=Lax` cookies, plus an `Origin` check on every write that uses them |
 | Stealing a session with a script | HttpOnly cookies, a strict Content Security Policy, and no user-written text on any page |
@@ -476,7 +479,7 @@ A link nobody has visited can't be shown during an outage. It gets a short "try 
 | Very large, fake or extra fields | Size limit, strict types, unknown fields refused |
 | Flooding | Limits per address: 30 writes, 20 claim or join attempts and 20 finished sign-ins an hour. An IPv6 address counts by its /64, which is one home or phone, and its /48, which one person can also hold, gets ten times as many. The sign-in limit is counted before Supabase is asked, because Supabase counts sign-ins by our server's address, so one visitor could use up everyone's. Signing out has no limit. Badly formed ids do no database work, and all share one cached 404 page. Visits to made-up but well-formed ids can still use up quota; Vercel's firewall is the answer if that happens |
 | Storing IP addresses | The key is an HMAC of the address (for IPv6, of its /64 and its /48) and the date, using a server secret, so it changes daily and can't be reversed without that secret. The address comes from Vercel's own header, not one a visitor can set (*to prove*) |
-| Offensive content | There is no free text. Usernames and avatars are GitHub's, and the site owner can hide anyone |
+| Offensive content | There is no free text. Usernames and avatars are GitHub's, and the site owner can hide anyone (see [the limit](#6-database)) |
 | A session outliving its account | Every signed-in request asks Supabase whether the user still exists, rather than trusting the cookie alone |
 
 ### Personal data held
