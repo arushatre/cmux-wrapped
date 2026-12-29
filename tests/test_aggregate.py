@@ -122,6 +122,21 @@ class AggregateTest(Home):
                 {"t": utc(at("2026-03-02 10:00:00")), "state": "asleep"}])
             self.assertEqual(self.build()["stats"]["focus"]["seconds"], seconds)
 
+    def test_rows_saved_while_the_clock_ran_ahead_hide_no_focus(self):
+        # An older poller, whose clock was two days ahead for a moment on 2 March, dated "away" to match. There 10:00-10:30
+        # that day and 10:00-11:00 on the next two. The visits at 13:00 on the 3rd came while the poller saw nobody there.
+        rows = [("02 10:00", "present"), ("02 10:30", "asleep"), ("04 10:30", "present"), ("04 10:30", "away", "02 12:00"),
+                ("02 14:00", "asleep", "02 12:00"), ("03 10:00", "present"), ("03 11:00", "away", "03 11:00"),
+                ("04 10:00", "present"), ("04 11:00", "away", "04 11:00")]
+        when = lambda text: utc(at("2026-03-%s:00" % text))
+        self.write(self.home / ".cmux-wrapped" / "workspaces.jsonl", [
+            {"t": when(t), "state": state, **({"touched": when(touched[0])} if touched else {})} for t, state, *touched in rows])
+        self.write(self.home / ".cmux-wrapped" / "poller-state.json", [{"last_tick": when("04 14:00")}])
+        self.write_events([e for d in (2, 3, 4) for e in self.keyed("2026-03-0%d 10:00:00" % d, "2026-03-0%d 14:00:00" % d)]
+                          + [self.visit("2026-03-03 13:0%d:00" % i, "W1") for i in (0, 5)])
+        self.assertEqual(self.build()["stats"]["focus"]["by_day"],
+                         {"2026-03-02": 1800, "2026-03-03": 3600, "2026-03-04": 3600})
+
     def test_too_little_focus_for_a_busiest_day(self):
         self.write_events(self.keyed("2026-03-02 09:00:00", "2026-03-02 09:00:15")
                           + self.keyed("2026-03-03 09:00:00", "2026-03-03 09:00:15"))

@@ -407,6 +407,26 @@ class CollectTest(Home):
         self.assertEqual(self.focus_after([(18000, 0, 1)]), 300)
         self.assertEqual(self.rows()[1]["touched"], utc(at("2026-03-02 10:05:00")))
 
+    def test_an_hour_on_a_wrong_clock_is_unknown_and_costs_nothing_else(self):
+        # There 10:00-12:00 and 14:00-15:00. From 10:30 to 11:30 the clock is 60 days off, with the user there or gone.
+        # The last good check before that is at 10:29:15. Focus: 1755 s + 30 min + 1 h.
+        for off in (60 * 86400, -60 * 86400):
+            for gone in (False, True):
+                shutil.rmtree(self.data, True)
+                checks = [(k + off, k - 1800.0 if gone else 0.0, 1) if 1800 <= k < 5400 else
+                          (k, max(0, k - 7200) if k < 14400 else 0, 1) for k in range(0, 18001, 45)]
+                self.assertEqual(self.focus_after(checks), 1755 + 1800 + 3600, (off, gone))
+                late = aggregate.build(2026, now=at("2026-12-01 00:00:00"))["stats"]["focus"]
+                self.assertEqual(late["by_day"], {"2026-03-02": 1755 + 1800 + 3600})
+                self.assertNotIn("slept", json.dumps(self.rows()))  # nothing says that the Mac slept
+
+    def test_away_is_never_dated_ahead_of_now(self):
+        # The last row has a date to come, and the file that says when the last check was is gone.
+        t = at("2026-03-02 09:00:00")
+        self.write(self.data / "workspaces.jsonl", [{"t": utc(t + 86400), "state": "present", "open": [], "active": None}])
+        self.poller(idle=1000.0).tick(t)
+        self.assertEqual([(r["t"], r["state"]) for r in self.rows()][1:], [(utc(t), "away")])
+
     def test_reading_for_under_15_minutes_still_counts(self):
         # Idle for 14 minutes from 10:05, then back until 10:30, where the checks stop.
         checks = [(k, max(0, k - 300) if k < 1140 else 0, 1) for k in range(0, 1801, 45)]

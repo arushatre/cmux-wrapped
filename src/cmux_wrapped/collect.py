@@ -392,8 +392,11 @@ class Poller:
         idle, slept = self.idle(), self.slept()
         if idle is None:
             return  # can't tell, so claim nothing; the stretch will read as asleep
-        if self.last_tick and now - self.last_tick > 3 * TICK and self.last and self.last["state"] != "asleep":
-            real = self.last_slept is not None and (slept - self.last_slept) * 2 > now - self.last_tick
+        last_t = parse_ts(self.last["t"]) if self.last else None
+        # A clock that was set back also ends the stretch: times from before and after it can't be compared.
+        if (self.last_tick and self.last and self.last["state"] != "asleep"
+                and (now - self.last_tick > 3 * TICK or now < max(self.last_tick, last_t))):
+            real = self.last_slept is not None and (slept - self.last_slept) * 2 > max(now - self.last_tick, 3 * TICK)
             touched = {"touched": iso(self.last_touch)} if self.last_touch is not None else {}
             self._write(self.last_tick, {"state": "asleep", **touched, **({"slept": True} if real else {})}, now)
         open_now, active = snapshot()
@@ -402,7 +405,7 @@ class Poller:
         if not self.last or self.last["state"] != record["state"] or open_now is not None and (open_now, active) != self.known:
             changed = self.last is not None and self.last["state"] not in ("asleep", record["state"])
             # Away starts at the last touch, not 15 minutes later when we notice.
-            t = max(now - idle, parse_ts(self.last["t"])) if changed else now
+            t = min(now, max(now - idle, last_t)) if changed else now
             # A workspace that opened meanwhile can hold t back, so the last touch is saved too.
             self._write(t, {**record, "touched": iso(now - idle)} if idle > AWAY else record, now)
         self.last_tick, self.last_slept, self.last_touch = now, slept, now - idle

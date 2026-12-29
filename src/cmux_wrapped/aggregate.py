@@ -88,8 +88,18 @@ def _key_spans(events):
     return _merge(spans)
 
 
+def _clocks(snapshots):
+    """The poller's rows, cut wherever one is dated before the row above it: there the clock was set back."""
+    out: list = []
+    for row in snapshots:
+        if not out or row[0] < out[-1][-1][0]:
+            out.append([])
+        out[-1].append(row)
+    return out
+
+
 def _presence(snapshots, last_tick):
-    """(covered, present) from the poller: when it was watching, and when the user was there."""
+    """(covered, present) from the poller: when it was watching, and when the user was there. Rows of one clock only."""
     covered, present, idle = [], [], []
     ends = [t for t, _ in snapshots[1:]] + [last_tick or 0]
     for (t, record), end in zip(snapshots, ends):
@@ -107,19 +117,25 @@ def _presence(snapshots, last_tick):
 def _focus_spans(events, snapshots, last_tick):
     human = sorted(t for t, e in events if e["name"] in HUMAN)
     lively = _merge([(a, b) for a, b in zip(human, human[1:]) if b - a <= QUIET])
-    asleep, unsure = [], []
+    asleep, slept, unsure = [], [], []
     for i, (t, record) in enumerate(snapshots):
         if record.get("state") == "asleep" and i + 1 < len(snapshots):
             asleep.append((t, snapshots[i + 1][0]))
-            if not record.get("slept"):
-                unsure.append(asleep[-1])
-    covered, present = _presence(snapshots, last_tick)
+            (slept if record.get("slept") else unsure).append(asleep[-1])
+    covered, present = [], []
+    clocks = _clocks(snapshots)
+    for rows in clocks:
+        watched, active = _presence(rows, last_tick if rows is clocks[-1] else None)
+        covered += watched
+        present += active
     # "Asleep" without "slept" can mean the poller was off. Events from inside such a stretch prove someone was there.
     awake = []
     for a, b in unsure:
         inside = human[bisect.bisect_right(human, a):bisect.bisect_left(human, b)]
         awake += [(x, y) for x, y in zip(inside, inside[1:]) if y - x <= QUIET]
-    there = _merge(present + awake + _subtract(_subtract(lively, covered), _merge(asleep)))
+    # A clock that jumped ahead leaves a stretch like that over days when the poller did know.
+    lively = _merge(awake + _subtract(lively, _merge(asleep)))
+    there = _merge(present + _subtract(_subtract(lively, _merge(covered)), _merge(slept)))
     return _intersect(_key_spans(events), there)
 
 
@@ -497,9 +513,9 @@ def build(year: Optional[int] = None, month: Optional[int] = None, hide_names: b
     events.sort(key=lambda pair: (pair[0], pair[1].get("seq") or 0))
 
     workstream = sources.read_workstream(warnings)
-    snapshots = sorted(((t, r) for path in sources.own_logs("workspaces")
-                        for r in sources.read_jsonl(path, warnings)
-                        for t in [sources.parse_ts(r.get("t"))] if t is not None), key=lambda x: x[0])
+    # In the order they were saved: a time that goes back shows that the clock was changed.
+    snapshots = [(t, r) for path in sources.own_logs("workspaces") for r in sources.read_jsonl(path, warnings)
+                 for t in [sources.parse_ts(r.get("t"))] if t is not None]
     last_tick = sources.parse_ts(paths.read_json(paths.data_dir() / "poller-state.json").get("last_tick"))
     inside = lambda t: t is not None and start <= t < end
     stats: dict = {}
