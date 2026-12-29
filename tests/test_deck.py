@@ -68,15 +68,28 @@ class DeckTest(Home):
         self.assertEqual(s["personality"], shown["stats"]["personality"])  # three agents, however they are shown
         self.assertEqual(s["personality"]["key"], "talent-agent")
 
-    @unittest.skipUnless(shutil.which("node"), "needs Node to run the page's script")
-    def test_saved_images_have_real_names_only_when_asked(self):
-        self.custom_agents()
+    def cards(self):
         stats = aggregate.build(2026, now=at("2026-03-10 00:00:00"))
         script = re.findall(r"<script>(.*?)</script>", deck.render(stats), re.S)[0]
         done = subprocess.run(["node", "-e", BROWSER + script + SAVE], input=json.dumps(stats), capture_output=True,
                               text=True, encoding="utf-8")
         self.assertEqual(done.returncode, 0, done.stderr[-2000:])
-        cards = json.loads(done.stdout)
+        return json.loads(done.stdout)
+
+    @unittest.skipUnless(shutil.which("node"), "needs Node to run the page's script")
+    def test_an_agent_named_like_a_part_of_javascript_is_a_custom_agent(self):
+        self.write_events([self.hook("2026-03-02 09:0%d:00" % i, hook, "s", "constructor")
+                           for i, hook in ((0, "UserPromptSubmit"), (6, "Stop"))])
+        safe, real = ("".join(card["images"][i] for card in self.cards()) for i in (0, 1))
+        self.assertNotIn("native code", safe + real)
+        self.assertNotIn("constructor", safe)
+        self.assertIn("|constructor|1 session", real)
+        self.assertIn("|Other agents|1 session", safe)
+
+    @unittest.skipUnless(shutil.which("node"), "needs Node to run the page's script")
+    def test_saved_images_have_real_names_only_when_asked(self):
+        self.custom_agents()
+        cards = self.cards()
         named = {}
         for card in cards:
             safe, real = card["images"]

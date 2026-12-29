@@ -190,9 +190,10 @@ const COVERAGE = (() => {
 })();
 const modelName = (m) => { const x = /^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?$/.exec(m); return x ? x[1][0].toUpperCase() + x[1].slice(1) + " " + x[2] + (x[3] ? "." + x[3] : "") : m; };
 const AGENTS = { claude: "Claude Code", codex: "Codex", pi: "Pi", amp: "Amp", cursor: "Cursor", opencode: "OpenCode", gemini: "Gemini", grok: "Grok", "hermes-agent": "Hermes Agent", copilot: "Copilot", codebuddy: "CodeBuddy", factory: "Factory", qoder: "Qoder", other: "Other agents", unknown: "Unnamed agent" };
-const agentName = (a) => AGENTS[a] || a;
+const known = (a) => Object.hasOwn(AGENTS, a);
+const agentName = (a) => known(a) ? AGENTS[a] : a;
 /* Any other agent's name can be the user's own words. */
-const custom = (list) => list.some((a) => !AGENTS[a]);
+const custom = (list) => list.some((a) => !known(a));
 const pick = (n, steps) => steps.find(([limit]) => n < limit)[1];
 const ALL = Infinity;
 const topDay = (byDay, fmt) => { const [d, v] = Object.entries(byDay).reduce((a, b) => b[1] > a[1] ? b : a); return date(d) + ", with " + fmt(v); };
@@ -466,8 +467,8 @@ const safeCards = (() => {
   if (n && n.name) S.neglected = { ...n, name: "Workspace A" };
   if (r && custom([r.agent])) S.longest_run = { ...r, agent: "other" };
   if (a) {
-    const other = a.list.filter((l) => !AGENTS[l.agent]), sessions = other.reduce((sum, l) => sum + l.sessions, 0);
-    if (other.length) S.agents = { ...a, list: a.list.filter((l) => AGENTS[l.agent]).concat({ agent: "other", sessions }).sort((x, y) => y.sessions - x.sessions) };
+    const other = a.list.filter((l) => !known(l.agent)), sessions = other.reduce((sum, l) => sum + l.sessions, 0);
+    if (other.length) S.agents = { ...a, list: a.list.filter((l) => known(l.agent)).concat({ agent: "other", sessions }).sort((x, y) => y.sessions - x.sessions) };
   }
   const out = make(); S.projects = p; S.neglected = n; S.longest_run = r; S.agents = a; return out;
 })();
