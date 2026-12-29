@@ -6,10 +6,10 @@ Nothing below happens until the owner says yes to this list. **Owner** marks a s
 
 ## 0. Before asking
 
-- [ ] Every line in [REQUIREMENTS.md](REQUIREMENTS.md) is `verified`, or waits on a step below
-- [ ] A clean clone passes: both Pythons, `scripts/new_user_test.sh`, `npm ci && npm test && npm run build && npm audit` in `web/`
-- [ ] The repo and its whole history hold no names, home paths, email addresses or keys (D15)
-- [ ] A reviewer who built none of it has read the code against REQUIREMENTS.md (F6)
+- [x] Every line in [REQUIREMENTS.md](REQUIREMENTS.md) is `verified`, or waits on a step below or on the owner (A10, A13 and A28 are three small things to do on their own Mac)
+- [x] A clean clone passes (29 Dec; repeat on the commit that is pushed): both Pythons, `scripts/new_user_test.sh`, `npm ci && npm test && npm run build && npm audit` in `web/`
+- [x] (29 Dec; repeat before the push) The repo and its whole history hold no names, home paths, email addresses or keys (D15)
+- [x] A reviewer who built none of it has read the code against REQUIREMENTS.md (F6)
 
 ## 1. Supabase
 

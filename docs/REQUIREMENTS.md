@@ -2,7 +2,7 @@
 
 One line per requirement. When two conflict, the newest one wins.
 
-**Status:** `missing`, `building`, `built` (code exists, not fully proven), `verified` (the reviewer saw it work), `needs owner` (blocked on a step only the owner can take).
+**Status:** `missing`, `building`, `built` (code exists; what is left to prove is named, and most of it needs the live site), `verified` (the reviewer saw it work), `needs owner` (blocked on a step only the owner can take).
 **Proof** says what was seen. "Mutation" means the code was broken on purpose and a test failed. Numbers from real logs are never written here.
 
 ## A. Local app
@@ -10,22 +10,22 @@ One line per requirement. When two conflict, the newest one wins.
 | ID | Requirement | Status | Proof |
 | --- | --- | --- | --- |
 | A1 | One command builds a deck from the logs cmux already has, with no setup | verified | `scripts/new_user_test.sh`: built wheel, clean environment, home folder with a space |
-| A2 | Python 3.9+, standard library only | verified | 180 tests pass on 3.9.6 and 3.15.3; nothing outside the standard library is imported |
+| A2 | Python 3.9+, standard library only | verified | 192 tests pass on 3.9 and 3.15; nothing outside the standard library is imported |
 | A3 | `install` explains, asks, then starts two independent launchd jobs | verified | New-user test with real launchd and separate labels; asking first is covered by `test_install_asks_first` |
 | A4 | `install` from a temporary uvx copy is refused, with instructions | verified | New-user test |
-| A5 | Event stream loses and repeats nothing when killed, restarted or gapped | verified | Real launchd: killed 24 times with a live socket, plus a cmux restart. Nothing repeated; the only events missing had left cmux's own log, and each such gap was recorded |
+| A5 | Event stream loses and repeats nothing when killed, restarted or gapped | verified | Real launchd: killed 24 times with a live socket, plus a cmux restart. Nothing repeated; the only events missing had left cmux's own log, and each such gap was recorded. An event from a wrong clock no longer hides a later gap (tests) |
 | A6 | If the socket refuses access, follow cmux's log on disk | verified | Real launchd, socket refused: 540 of 540 events through 3 kills, a rotation and a half-written line |
 | A7 | 45 s workspace poller; writes only changes; a missed stretch reads as asleep | verified | Real launchd: no write on unchanged checks, one on a new workspace, a 200 s stop logged as asleep from the last check. A check that cmux doesn't answer is no change either, and a write that fails is tried again (tests) |
 | A8 | Daily backup of hook sessions and transcript token counts before they are pruned | verified | Sources deleted afterwards, and the token total was still right |
 | A9 | Logs archive per local year | verified | Events of 2025, one of them late, went to their own file; both years build |
-| A10 | Sleep and away time are never focus; agents working alone are never the user | built | An overnight run matched a hand calculation. Focus ends at the last input before the user left or the Mac slept, not at the check that noticed. Messages nobody typed don't count as the user (tests; removing either fails them). Naps are told apart from the poller being off. A real sleep is still to try: the Mac stays awake while Claude Code works, so the owner has to close the lid |
+| A10 | Sleep and away time are never focus; agents working alone are never the user | built | An overnight run matched a hand calculation. Focus ends at the last input before the user left or the Mac slept, not at the check that noticed. Messages nobody typed don't count as the user (tests; removing either fails them). Naps are told apart from the poller being off. A real sleep is still to try: the Mac stays awake while Claude Code works, so the owner has to close the lid. A clock that was wrong for a while costs only that while, also in rows saved before the fix (tests, which fail without it) |
 | A11 | Cards: workspaces, peak open, focus, longest block, heatmap, busiest day, switches, prompts, agents, most agents at once, tokens, top projects, personality | verified | Every card viewed at 1440x900 and 390x844 in the sample deck; the real deck rendered at both sizes with no overflow or errors. Prompts leave out automatic messages: agent reports, background notices and messages from other sessions |
 | A12 | Extra cards from the council: agent hours, longest run, elsewhere, tools and subagents, streak, Claude models | verified | Same |
 | A13 | Card: approvals and denials, with median response time | built | Counts and median match a hand calculation on invented events. No real decision seen in any log yet |
-| A14 | Card: time agents waited on the user | verified | Card viewed; hand-worked tests; runs on real logs. Waits cut off by an agent restarting count as unknown |
-| A15 | Card: most neglected workspace | verified | Card viewed; hand-worked tests; runs on real logs. Never claims a workspace that wasn't seen again |
-| A16 | Cards without enough data are skipped; the real date range is shown; numbers are never invented | verified | A log with one prompt shows no focus, switch, token or request card, and the right range. Dates from a wrong clock in the future are ignored (tests) |
-| A17 | Three headline stats match a separate count from the raw logs | verified | Prompts, workspaces and tool calls matched an independent script exactly on 29 Dec, without the automatic messages |
+| A14 | Card: time agents waited on the user | verified | Card viewed; hand-worked tests; runs on real logs. Waits cut off by an agent restarting count as unknown. A wait that touches the inside of a hole in the log is unknown too (tests) |
+| A15 | Card: most neglected workspace | verified | Card viewed; hand-worked tests; runs on real logs. Never claims a workspace that wasn't seen again. Nor does it count a hole in the log, recorded or not (tests) |
+| A16 | Cards without enough data are skipped; the real date range is shown; numbers are never invented | verified | A log with one prompt shows no focus, switch, token or request card, and the right range. Dates from a wrong clock in the future are ignored (tests). A hole shows in every period it reaches into, including the one left by a collector that was turned off (tests) |
+| A17 | Three headline stats match a separate count from the raw logs | verified | Prompts, workspaces and tool calls matched an independent script exactly on 29 Dec, without the automatic messages. After that day's last fixes the deck counts two prompts fewer, both automatic messages that an older collector had saved without saying so |
 | A18 | `--year`, `--month`, `--demo`, `--with-zsh`, `--hide-names` | verified | Each option checked against a hand calculation, including the edge of a year. A month that hasn't started yet means last year's |
 | A19 | `status`, `doctor` (no personal data), `uninstall`, `uninstall --purge` | verified | New-user test |
 | A20 | Every card saves as a 1080x1920 PNG, names hidden by default | verified | All 22 cards exported in Chrome and WebKit; both cards with names hide them by default and show them only when ticked. Custom agent names are hidden the same way, checked in Chrome at both sizes |
@@ -35,7 +35,7 @@ One line per requirement. When two conflict, the newest one wins.
 | A24 | No prompt text, command arguments or file contents are saved | verified | Allowlist in `sanitize.py`; new-user test searches for a planted prompt; mutation caught |
 | A25 | Data folder 700, files 600 | verified | New-user test; tests, also for a folder that was there before |
 | A26 | Clear errors with a next step, no stack traces: no cmux, no logs, one day, huge history | verified | No cmux, empty, damaged, unreadable and wrongly typed logs all handled (tests). One million events (400 MB) took 40 s and 1.4 GB on a busy Mac. A lone surrogate in a log no longer stops the deck (tests, which fail without the fix). So does a line nested thousands deep |
-| A27 | Tests for duplicates, half-written lines, restarts, gaps, sleep, time zones, no Claude Code, empty logs | verified | Independent check found 4 gaps in the tests; all closed. 20 of 20 further deliberate breaks caught. A second review's gaps are closed too, each with a test that fails without its code |
+| A27 | Tests for duplicates, half-written lines, restarts, gaps, sleep, time zones, no Claude Code, empty logs | verified | Independent check found 4 gaps in the tests; all closed. 20 of 20 further deliberate breaks caught. A second review's gaps are closed too, each with a test that fails without its code. So are the latest review's: 10 new tests fail on the code from before its fixes |
 | A28 | Works for any agent cmux reports | built | Six agents counted correctly in invented logs, one of them unknown. Only one agent seen in real logs |
 | A29 | Keyboard, click and swipe navigation; reduced motion | verified | Arrow keys, taps, swipes both ways and reduced motion driven in Chrome. Swiping was broken on touch screens; fixed |
 
@@ -74,7 +74,7 @@ One line per requirement. When two conflict, the newest one wins.
 | ID | Requirement | Status | Proof |
 | --- | --- | --- | --- |
 | D1 | Next.js on Vercel; a new free Supabase project named `cmux-wrapped`; no other project is reused, paused or upgraded | building | Supabase project created on the free plan with no card on file; the other project wasn't touched. The Next.js app builds and isn't deployed |
-| D2 | Tables: shares, profiles, leaderboard_entries, friend_boards, friend_board_members (plus rate_limits); migrations in the repo | built | First migration applied to the new project with the CLI. The second, for sign-in and boards, passes on a local Postgres and isn't live yet |
+| D2 | Tables: shares, profiles, leaderboard_entries, friend_boards, friend_board_members (plus rate_limits); migrations in the repo | built | First migration applied to the new project with the CLI. The second, for sign-in and boards, passes on a local Postgres, was read by a fresh reviewer, and is the only one a dry run would apply. Applying it live waits for the owner's yes |
 | D3 | Row Level Security on every table, no public policies; all access through the API | built | `access.sql` passed on the live project for the first migration, and the security advisor had no warnings. Repeat after the second |
 | D4 | New publishable and secret keys; the secret key only in Vercel; no keys in the Python package | built | Server-only module; a build check searches browser files for key names and values; the Python package has none. Still to do: turn off the legacy anon and service_role keys, and put the secret in Vercel |
 | D5 | The publishable key can't read or write any table, signed out or signed in | built | 26 attacks on every table and function, signed out and signed in, all refused on real Supabase for the first migration; 15 deliberate breaks caught locally. Repeat after the second |
@@ -87,7 +87,7 @@ One line per requirement. When two conflict, the newest one wins.
 | D12 | Plain-language privacy page | built | Page read in full against the code, friend boards included; viewed at 1440x900 and 390x844. A test fails if the API takes an upload field that the page does not name. The live site is still to prove |
 | D13 | Daily health check queries the database and alerts the owner on failure | built | `/api/health` runs several real queries and returns 200 or 503 (tests). Both schedules are written (`web/vercel.json`, `health.yml`), and the alert's command fails on a 503 and passes on a 200. The schedules running, and the email, are to prove live |
 | D14 | With the database unreachable, the local app works and visited links load | built | Local app: no internet used. Visited links: see B11 |
-| D15 | No prompts, commands, project names or secrets in uploads, logs, the repo or git history | built | 29 Dec: searched every commit on every branch for home paths, emails and keys. Only invented ones, and GitHub's no-reply address. Repeat before release |
+| D15 | No prompts, commands, project names or secrets in uploads, logs, the repo or git history | built | 29 Dec: searched every commit on every branch for home paths, emails and keys. Only invented ones, and GitHub's no-reply address. Repeat before release. Done again later that day, also for the live keys' own values and the commit messages: nothing |
 
 ## E. Launch
 
@@ -103,10 +103,10 @@ One line per requirement. When two conflict, the newest one wins.
 | E8 | PyPI release from a version tag with Trusted Publishing; name is free | built | Workflow written, never run. The name returned 404 on PyPI on 2026-12-28 |
 | E9 | Landing page: sample deck, command, leaderboard, GitHub link | built | Now part of the website: sample deck, command, leaderboards, privacy and GitHub link. Viewed at both sizes with no overflow or console errors; only the sample deck can be framed, and only by this site (tests). The live site is still the old page |
 | E10 | `docs/LAUNCH.md`: 20-second shot list, 3 X posts, LinkedIn, Show HN; casual, no invented numbers | verified | Read in full: shot list, 3 X posts, LinkedIn, Show HN; no invented numbers. Lines that depend on sharing or the boards are tagged, to cut if those are not live |
-| E11 | Homebrew tap as another way to install | missing | After PyPI, because it installs that release |
+| E11 | Homebrew tap as another way to install | needs owner | After PyPI, because it installs that release |
 | E12 | `SECURITY.md` with a working private report route | built | GitHub private vulnerability reporting is reported off, so the route may not work yet |
 | E13 | Unofficial community project; no cmux or Spotify logos | built | Said in the README, the CLI and the footer of the website pages. Recheck on the live site |
-| E14 | Stay on free plans | built | No backend exists yet. Check each service when it is created |
+| E14 | Stay on free plans | built | Supabase: free plan, no card on file. Vercel: check the plan and the usage at release |
 | E15 | One release checklist, then the owner's yes, before anything more goes public | building | `docs/RELEASE.md` is drafted. Pushing `main` deploys the site, so Vercel's settings come first. `main` is ahead of GitHub and not pushed |
 | E16 | Order after the yes: repo, site, PyPI, then test the published version | needs owner | Written as steps in `docs/RELEASE.md`. Waits for the yes |
 
@@ -115,12 +115,12 @@ One line per requirement. When two conflict, the newest one wins.
 | ID | Requirement | Status | Proof |
 | --- | --- | --- | --- |
 | F1 | Built package works from try to uninstall in a clean environment | verified | `scripts/new_user_test.sh`, including launchd, `share` and `unshare` against a fake local site. Repeated 29 Dec after the fixes |
-| F2 | Live: share, open signed out, preview image, claim, join a board, join a friend board from a second account, update, unshare, delete the account | missing | Needs a second GitHub account from the owner |
-| F3 | Security tests for D5, D6, D8 and D9 | missing | |
+| F2 | Live: share, open signed out, preview image, claim, join a board, join a friend board from a second account, update, unshare, delete the account | needs owner | Runs after the release yes, and needs a second GitHub account. Steps in `docs/RELEASE.md`, section 4 |
+| F3 | Security tests for D5, D6, D8 and D9 | built | All pass on a local Postgres and through the built site: D5, D6, D8 and D9. On the live project they passed for the first migration, and repeat after the second |
 | F4 | Every page and card viewed at laptop and phone sizes, no overflow or console errors | building | Deck done. Website: 50 states of the pages viewed at 1440 and 390 in Chrome and WebKit, and measured at 1024, 861 and 320: no overflow, contrast 5.36 or better, no console errors but the 404s' own. The live site is still to look at |
 | F5 | `uvx cmux-wrapped` works from PyPI on a clean setup | needs owner | The PyPI account's email must be verified, then the publisher added |
-| F6 | A fresh reviewer who built none of it checks the code against this file | missing | |
-| F7 | All tests pass from a clean install | building | 29 Dec, on the merged code: 180 Python tests on 3.9 and 3.15, 62 database and 127 website tests. From a clean clone: 28 Dec, to repeat at release |
+| F6 | A fresh reviewer who built none of it checks the code against this file | verified | 29 Dec: fresh reviewers read the local app, the website and the migrations. What they found is fixed, except two rare cases left on purpose: an automatic message ends a wait early, and a few addresses still give Next.js's own 404. The last fixes were checked by somebody who didn't write them |
+| F7 | All tests pass from a clean install | verified | 29 Dec, from a clean clone: 192 Python tests on 3.9 and 3.15, 63 database and 127 website tests, the build, `new_user_test.sh` with launchd, and `npm audit` with nothing found. Repeat on the commit that is released |
 
 ## Later (ideas, not being built)
 
