@@ -107,8 +107,8 @@ One line per requirement. When two conflict, the newest one wins.
 | E12 | `SECURITY.md` with a working private report route | built | GitHub private vulnerability reporting is reported off, so the route may not work yet |
 | E13 | Unofficial community project; no cmux or Spotify logos | built | Said in the README and CLI. Recheck on the website |
 | E14 | Stay on free plans | built | No backend exists yet. Check each service when it is created |
-| E15 | One release checklist, then the owner's yes, before anything more goes public | building | `main` is ahead of GitHub and not pushed |
-| E16 | Order after the yes: repo, site, PyPI, then test the published version | missing | |
+| E15 | One release checklist, then the owner's yes, before anything more goes public | building | `docs/RELEASE.md` is drafted. Pushing `main` deploys the site, so Vercel's settings come first. `main` is ahead of GitHub and not pushed |
+| E16 | Order after the yes: repo, site, PyPI, then test the published version | needs owner | Written as steps in `docs/RELEASE.md`. Waits for the yes |
 
 ## F. End-to-end checks
 
