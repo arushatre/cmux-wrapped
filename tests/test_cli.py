@@ -78,6 +78,12 @@ class CliTest(Cli):
         self.assertEqual(self.stats("deck.html")["stats"]["projects"]["list"][0]["name"], "<!--<script>")
         self.assertNotIn("<!--<script>", (self.home / ".cmux-wrapped" / "deck.html").read_text())
 
+    def test_a_lone_surrogate_in_a_folder_name_still_makes_a_deck(self):
+        self.write_events([self.hook("2026-03-02 09:00:00", "UserPromptSubmit", request="a", cwd="/w/x\ud800y")])
+        code, out = self.run_cli("--year", "2026")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.stats("deck.html")["stats"]["projects"]["list"][0]["name"], "x?y")
+
     def test_empty_year_says_when_logs_start(self):
         self.write_events([self.event("2026-03-02 09:00:00", "workspace.selected", ws="W1")])
         code, out = self.run_cli("--year", "2025")
@@ -218,6 +224,14 @@ class ShareTest(Cli):
         self.assertIn("Your link: %s/s/%s\n" % (self.site.url, id_for(self.token())), out)
         for words in (self.site.url + "/claim#" + "c" * 43, "Optional", "leaderboard", "works once", "an hour", "Don't pass it on"):
             self.assertIn(words, out)
+
+    def test_a_lone_surrogate_in_a_log_still_previews(self):
+        self.write_events([*self.keyed(time.time() - 600, time.time() - 60), self.hook(
+            time.time() - 300, "UserPromptSubmit", "s\ud800", "bot\ud800", cwd="/w/x\ud800y")])
+        code, out, _ = self.answer("n", "share")
+        self.assertEqual(code, 0, out)
+        out.encode("utf-8")  # a real terminal has to be able to print it
+        self.assertIn("Nothing was sent.", out)
 
     def test_heatmap_only_when_asked_and_with_a_warning(self):
         out = self.share()

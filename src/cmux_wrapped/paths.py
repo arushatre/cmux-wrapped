@@ -56,7 +56,8 @@ def write_atomic(path: Path, text: str) -> None:
     """Replace path in one step, readable only by its owner (mkstemp makes 0600 files)."""
     fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix=path.name + ".")
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
+        # A log can hold a lone surrogate ("\ud800"), which UTF-8 can't write. It becomes "?".
+        with os.fdopen(fd, "w", encoding="utf-8", errors="replace") as f:
             f.write(text)
         os.replace(tmp, path)
     except BaseException:

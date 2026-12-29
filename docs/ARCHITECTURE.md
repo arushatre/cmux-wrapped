@@ -2,7 +2,7 @@
 
 cmux Wrapped is a local command-line tool with an optional website. The tool builds a recap deck from logs cmux already keeps, and works fully offline. The website exists only for people who run `cmux-wrapped share` and say yes.
 
-**Status.** Part 1 (local app) is built, except where marked *planned*. Part 2 (online) is a design: none of it is built yet. Statements about Vercel, Supabase and GitHub limits come from the pages in [Sources](#sources), looked up on 28 December 2026. Items marked *to prove* must be shown by a test before release.
+**Status.** Part 1 (local app) is built, except where marked *planned*. Part 2 (online) is partly built: the share API, share pages, preview images, caching, rate limits and health check in `web/` are built and tested locally. Sign-in, claims, boards, and account pages are not built yet, and nothing in `web/` is deployed. Statements about Vercel, Supabase and GitHub limits come from the pages in [Sources](#sources), looked up on 28 December 2026. Items marked *to prove* must be shown by a test before release.
 
 ## Contents
 
@@ -122,17 +122,13 @@ The folder is readable only by its owner.
 | `stats.json`, `deck*.html` | The latest output |
 | `share.json` | The edit token for the user's link |
 
-### Local work still to do
-
-- `template.html` assumes daily detail exists (`by_day`, `at`, `start`, `end`). None of that is uploaded, so those cards need a plainer version for the web.
-
 ## 3. Online: overview
 
 One Next.js app in `web/`, on Vercel's free plan, with one Supabase project on its free plan.
 
 - The browser never talks to Supabase's database, and never receives a Supabase key.
 - The Python package contains no keys. It knows only the website's address.
-- The share page reuses `src/cmux_wrapped/template.html`, so there is one deck to maintain. A build step copies it into `web/`, and a test fails if the two differ.
+- The share page reuses `src/cmux_wrapped/template.html`, so there is one deck to maintain. A build step copies it and its fonts into `web/`, and a test fails if the copies differ. The copy reads from outside `web/`, so on Vercel the setting "Include source files outside of the Root Directory in the Build Step" must be on. `web/fonts/*.ttf` are committed copies of the fonts, used for the preview image.
 - The boards sit behind a `BOARDS_ENABLED` setting, so a problem there can be switched off without touching share links.
 
 ### Three kinds of secret link
@@ -415,14 +411,14 @@ Two layers, cleared together:
 | Share again | The page and image are cleared at once |
 | Unshare, or delete account | The row is deleted, then the page and image are cleared |
 | Any page after 1 hour | Rechecked when next visited. This catches a clear that failed |
-| The database is down during a recheck | The code **throws**, so Vercel keeps the last good page and tries again later |
-| The row is confirmed gone | 404. This is the only case that may produce one |
+| The database is down during a recheck | The code **throws**, so Vercel keeps the last good page and tries again up to an hour later |
+| The row is confirmed gone | 404, cached as a page like any other (the missing upload itself isn't stored). This is the only case that may produce one |
 
 The difference between "the database didn't answer" and "there is no such row" matters most here. Mixing them up would replace good pages with cached 404s.
 
 A recheck happens in the background, so the first visitor after the hour may still see the old copy once.
 
-**The limit of this promise.** Once a link has been visited, it loads while the database is down, including after a deploy. It stops holding if the link has just been changed, or if Vercel dropped the entry because nobody had opened it for a long time or the cache was full. Check `/api/health` before deploying anyway.
+**The limit of this promise.** Once a link has been visited, it loads while the database is down, including after a deploy. It stops holding if the link has just been changed, or if Vercel dropped the entry because nobody had opened it for a long time or the cache was full. It also has one gap: if a row is deleted by hand in the database, an outage during a later recheck can bring the old deck back. Check `/api/health` before deploying anyway.
 
 *To prove:* that both the page and the image behave this way on Vercel, including clearing, and after a deploy made while the database is unreachable.
 
@@ -447,7 +443,7 @@ A recheck happens in the background, so the first visitor after the hour may sti
 | Redirecting sign-in to a bad site | After sign-in, only a fixed list of our own paths is allowed |
 | Tokens leaking through logs or referrers | Claim and invite tokens are in the fragment; `Referrer-Policy: no-referrer`; our code never logs request bodies or `Authorization` headers |
 | Very large, fake or extra fields | Size limit, strict types, unknown fields refused |
-| Flooding | Limits per address: 30 writes and 20 claim or join attempts an hour. Badly formed ids are refused before any database or cache work. Visits to made-up but well-formed ids can still use up quota; Vercel's firewall is the answer if that happens |
+| Flooding | Limits per address: 30 writes and 20 claim or join attempts an hour. Badly formed ids do no database work, and all share one cached 404 page. Visits to made-up but well-formed ids can still use up quota; Vercel's firewall is the answer if that happens |
 | Storing IP addresses | The key is an HMAC of the address and the date, using a server secret, so it changes daily and can't be reversed without that secret. The address comes from Vercel's own header, not one a visitor can set (*to prove*) |
 | Offensive content | There is no free text. Usernames and avatars are GitHub's, and the site owner can hide anyone |
 | A session outliving its account | Every signed-in request asks Supabase whether the user still exists, rather than trusting the cookie alone |
@@ -469,7 +465,7 @@ The privacy page must mention the email address, although nothing displays it. I
 | --- | --- |
 | No internet, or the site is down | Decks work as usual. `share` says it couldn't connect, and that running it again is safe |
 | The reply to `share` is lost | Running it again updates the same link |
-| The database is down or paused | Visited links load (see the [limit](#8-caching)). New links, boards and sign-in say to try later. `/api/health` returns 503 and the owner is alerted |
+| The database is down or paused | Visited links load (see the [limit](#8-caching)). A link nobody has visited yet says to try later, and that reply is never stored. New links, boards and sign-in say to try later. `/api/health` returns 503 and the owner is alerted |
 | `unshare` deletes the row but can't clear the cache | An error, not "Deleted". Retrying clears it; otherwise the hourly recheck does |
 | A page is being built while its link is deleted | The old page could be cached just after the clear. The hourly recheck removes it |
 | `unshare` gets a 404 | It counts as a failure and the key is kept. Our API says yes for a link that is already gone, so a 404 means the API itself isn't there |
@@ -507,7 +503,7 @@ GitHub turns off scheduled workflows in public repositories after 60 days withou
 
 ### Hiding an entry
 
-There is no admin page. In Supabase's table editor, set `hidden` on the entry, or on the profile to hide everything they post. It takes about 5 minutes to show. To take down a link, delete its row in `shares`; its page goes at the next hourly recheck.
+There is no admin page. In Supabase's table editor, set `hidden` on the entry, or on the profile to hide everything they post. It takes about 5 minutes to show. To take down a link, delete its row in `shares`; its page goes on the first visit after the hourly recheck.
 
 ### Release order
 

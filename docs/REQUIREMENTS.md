@@ -10,7 +10,7 @@ One line per requirement. When two conflict, the newest one wins.
 | ID | Requirement | Status | Proof |
 | --- | --- | --- | --- |
 | A1 | One command builds a deck from the logs cmux already has, with no setup | verified | `scripts/new_user_test.sh`: built wheel, clean environment, home folder with a space |
-| A2 | Python 3.9+, standard library only | verified | 147 tests pass on 3.9.6 and 3.15.3; nothing outside the standard library is imported |
+| A2 | Python 3.9+, standard library only | verified | 150 tests pass on 3.9.6 and 3.15.3; nothing outside the standard library is imported |
 | A3 | `install` explains, asks, then starts two independent launchd jobs | verified | New-user test with real launchd and separate labels; asking first is covered by `test_install_asks_first` |
 | A4 | `install` from a temporary uvx copy is refused, with instructions | verified | New-user test |
 | A5 | Event stream loses and repeats nothing when killed, restarted or gapped | verified | Real launchd: killed 24 times with a live socket, plus a cmux restart. Nothing repeated; the only events missing had left cmux's own log, and each such gap was recorded |
@@ -34,7 +34,7 @@ One line per requirement. When two conflict, the newest one wins.
 | A23 | Never writes to `~/.cmuxterm` or a Claude folder, or changes the socket mode | verified | Checksums of cmux's folder, the Claude folder and cmux's settings were unchanged after 47 commands |
 | A24 | No prompt text, command arguments or file contents are saved | verified | Allowlist in `sanitize.py`; new-user test searches for a planted prompt; mutation caught |
 | A25 | Data folder 700, files 600 | verified | New-user test; tests |
-| A26 | Clear errors with a next step, no stack traces: no cmux, no logs, one day, huge history | built | No cmux, empty, damaged, unreadable and wrongly typed logs all handled (tests). One million events (400 MB) took 40 s and 1.4 GB on a busy Mac. Left: a lone surrogate in a log still stops the deck |
+| A26 | Clear errors with a next step, no stack traces: no cmux, no logs, one day, huge history | verified | No cmux, empty, damaged, unreadable and wrongly typed logs all handled (tests). One million events (400 MB) took 40 s and 1.4 GB on a busy Mac. A lone surrogate in a log no longer stops the deck (tests, which fail without the fix) |
 | A27 | Tests for duplicates, half-written lines, restarts, gaps, sleep, time zones, no Claude Code, empty logs | verified | Independent check found 4 gaps in the tests; all closed. 20 of 20 further deliberate breaks caught |
 | A28 | Works for any agent cmux reports | built | Six agents counted correctly in invented logs, one of them unknown. Only one agent seen in real logs |
 | A29 | Keyboard, click and swipe navigation; reduced motion | verified | Arrow keys, taps, swipes both ways and reduced motion driven in Chrome. Swiping was broken on touch screens; fixed |
@@ -85,7 +85,7 @@ One line per requirement. When two conflict, the newest one wins.
 | D10 | Rate limit by IP without storing raw IPs | built | Stores a keyed daily hash of the address; tests. The share API uses it: 30 writes an hour. Vercel's address header still to prove |
 | D11 | Website users can delete their account and all their data | missing | |
 | D12 | Plain-language privacy page | missing | |
-| D13 | Daily health check queries the database and alerts the owner on failure | built | `/api/health` runs several real queries and returns 200 or 503 (tests). The two schedules and the alert are missing |
+| D13 | Daily health check queries the database and alerts the owner on failure | built | `/api/health` runs several real queries and returns 200 or 503 (tests). Both schedules are written (`web/vercel.json`, `health.yml`), and the alert's command fails on a 503 and passes on a 200. The schedules running, and the email, are to prove live |
 | D14 | With the database unreachable, the local app works and visited links load | built | Local app: no internet used. Visited links: see B11 |
 | D15 | No prompts, commands, project names or secrets in uploads, logs, the repo or git history | built | Searched every commit on `main` for home paths, email and key patterns: none. Repeat before release |
 

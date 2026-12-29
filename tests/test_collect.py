@@ -280,6 +280,19 @@ class CollectTest(Home):
         self.assertEqual(self.rows(), [{"t": utc(t), "state": "present", "active": "W1", "open": [
             {"id": "W1", "name": "alpha", "folder": "/work/alpha"}, {"id": "W2", "name": "Beta", "folder": "/work/beta"}]}])
 
+    def test_a_lone_surrogate_is_saved_and_still_makes_a_deck(self):
+        self.write_events([self.hook("2026-03-02 09:00:00", "UserPromptSubmit", cwd="/work/x\ud800y")])
+        store = collect.EventStore()
+        collect.DiskTail().sync(store)
+        store.close()
+        self.server().windows = [("N1", True, "W1", [{"id": "W1", "custom_title": "a\ud800b"}])]
+        self.poller().tick(at("2026-03-02 09:00:00"))
+        self.assertEqual(self.rows()[0]["open"][0]["name"], "a?b")
+        self.assertIn("/work/x?y", (self.data / "events.jsonl").read_text())
+        deck = subprocess.run([sys.executable, "-m", "cmux_wrapped", "--year", "2026", "--no-open"], capture_output=True,
+                              env=dict(os.environ, PYTHONPATH=str(Path(__file__).parent.parent / "src")))
+        self.assertEqual(deck.returncode, 0, deck.stderr)
+
     def test_poller_dates_away_from_the_last_touch(self):
         p = self.poller()
         t = at("2026-03-02 09:00:00")
