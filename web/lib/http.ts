@@ -73,10 +73,11 @@ export function bearer(request: Request): string {
 /** A link's id comes from its edit token. online.py has the same rule. */
 export const shareId = (token: string) =>
   createHash("sha256").update(`cmux-wrapped-id:${token}`).digest("base64url").slice(0, 12);
+export const isId = (value: string) => /^[A-Za-z0-9_-]{12}$/.test(value);
 
 /** Refuses a token that doesn't belong to this link, before any database work. */
 export function checkOwner(id: string, token: string): void {
-  if (!/^[A-Za-z0-9_-]{12}$/.test(id)) throw new Refusal(404, "There is no link with that address.");
+  if (!isId(id)) throw new Refusal(404, "There is no link with that address.");
   if (!timingSafeEqual(Buffer.from(shareId(token)), Buffer.from(id))) throw new Refusal(403, "That edit token is for a different link.");
 }
 

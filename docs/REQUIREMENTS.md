@@ -53,13 +53,13 @@ One line per requirement. When two conflict, the newest one wins.
 | B8 | Share page is a web version of the deck, with a "Get yours" command | built | Served from the real API: 20 cards at 1440x900 and 390x844 with no overflow, console errors or blocked content. The page source holds only what the deck shows. Not on Vercel yet |
 | B9 | Each share has its own preview image for X, iMessage and Discord | built | 1200x630 PNG with personality, up to four numbers and dates; six variants viewed, with the longest name and huge values. Not tried in X, iMessage or Discord yet |
 | B10 | Share pages are noindex | verified | Header and tag on every share page (tests) |
-| B11 | Visited share pages load when the database is down; delete clears the cache | built | Visited page and image load with the database down, also after the recheck time and a rebuild; both are gone after a delete (tests). Vercel's own cache is still to prove |
+| B11 | Visited share pages load when the database is down; delete clears the cache | built | Visited page and image load with the database down, also after the recheck time and a rebuild; both are gone after a delete (tests). A link nobody had visited says to try later, with a 503 that is never stored (tests). Vercel's own cache and error page are still to prove |
 
 ## C. Leaderboard
 
 | ID | Requirement | Status | Proof |
 | --- | --- | --- | --- |
-| C1 | Opt-in, through a one-time claim link and GitHub sign-in | missing | Needs a GitHub OAuth app from the owner |
+| C1 | Opt-in, through a one-time claim link and GitHub sign-in | missing | The GitHub app is set up in Supabase: its sign-in address carries a real client id. The secret is unproven until a real sign-in |
 | C2 | Shows only the GitHub username and avatar | missing | |
 | C3 | Boards for focus time, peak workspaces, prompts and most agents at once | missing | |
 | C4 | Each board for this week and this year | built | Upload half: this week, last week and one year, tested across New Year. The boards are missing |

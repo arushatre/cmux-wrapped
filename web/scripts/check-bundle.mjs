@@ -7,7 +7,7 @@ const wanted = ["sb_secret_", "sb_publishable_", ...names, ...names.map((name) =
 if (!existsSync(`${out}/static`)) throw new Error(`No build found in ${out}.`);
 
 // Scripts and styles, plus the pages Next.js rendered ahead of time.
-const files = [`${out}/static/**/*`, `${out}/server/app/**/*.{html,rsc,body,meta}`]
+const files = [`${out}/static/**/*`, `${out}/server/{app,pages}/**/*.{html,rsc,body,meta}`]
   .flatMap((pattern) => globSync(pattern, { withFileTypes: true })).filter((f) => f.isFile()).map((f) => `${f.parentPath}/${f.name}`);
 const leaks = files.filter((file) => { const text = readFileSync(file, "latin1"); return wanted.some((w) => text.includes(w)); });
 if (!files.length || leaks.length) {

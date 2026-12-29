@@ -15,6 +15,12 @@ export const DECK = template.replace(/<meta http-equiv="Content-Security-Policy"
 export const COMMAND = /const COMMAND = "(.+)";/.exec(template)![1];
 export const PERSONALITIES = new Map([...template.matchAll(/^ +"([a-z-]+)": \["(The [^"]+)", "/gm)].map(([, key, name]) => [key, name]));
 
+/** Shared with pages/_document.tsx, so one hash allows both. */
+export const STYLE = `
+body { margin: 0; min-height: 100vh; display: grid; place-content: center; padding: 24px; box-sizing: border-box; background: #1A1026; color: #F1EDFA; font: 18px/1.5 system-ui, sans-serif; }
+code { display: block; font-size: 16px; overflow-wrap: anywhere; }
+`;
+
 export const MISSING = `<!doctype html>
 <html lang="en">
 <head>
@@ -22,10 +28,7 @@ export const MISSING = `<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>No cmux Wrapped here</title>
-<style>
-body { margin: 0; min-height: 100vh; display: grid; place-content: center; padding: 24px; box-sizing: border-box; background: #1A1026; color: #F1EDFA; font: 18px/1.5 system-ui, sans-serif; }
-code { display: block; font-size: 16px; overflow-wrap: anywhere; }
-</style>
+<style>${STYLE}</style>
 </head>
 <body>
 <main>

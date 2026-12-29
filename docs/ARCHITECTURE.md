@@ -420,7 +420,9 @@ A recheck happens in the background, so the first visitor after the hour may sti
 
 **The limit of this promise.** Once a link has been visited, it loads while the database is down, including after a deploy. It stops holding if the link has just been changed, or if Vercel dropped the entry because nobody had opened it for a long time or the cache was full. It also has one gap: if a row is deleted by hand in the database, an outage during a later recheck can bring the old deck back. Check `/api/health` before deploying anyway.
 
-*To prove:* that both the page and the image behave this way on Vercel, including clearing, and after a deploy made while the database is unreachable.
+A link nobody has visited can't be shown during an outage. It gets a short "try again in a few minutes" page with a 503, from `web/pages/`, the only place Next.js looks when a route handler throws. The route must throw and never return that page, because Next.js stores whatever a route returns.
+
+*To prove:* that both the page and the image behave this way on Vercel, that Vercel shows that 503 page instead of its own, including clearing, and after a deploy made while the database is unreachable.
 
 ## 9. Threat model
 

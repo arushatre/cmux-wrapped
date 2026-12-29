@@ -352,15 +352,46 @@ test("visited links load with the database down: after the recheck, and after a 
   const deployed = await keeping(database);
   assert.deepEqual(await statuses(id, deployed), [200, 200]);
 
-  // A link nobody had visited is an error, not a 404, and works as soon as the database does.
+  // Even with the upload gone from the cache, a page that can't be rechecked stays.
+  for (const file of globSync(".next/cache/fetch-cache/*", { cwd: web })) if (readFileSync(path.join(web, file), "utf8").includes(id)) rmSync(path.join(web, file));
+  const emptied = await keeping(database), asked = database.asked.length;
+  emptied.wind(3601);
+  assert.deepEqual(await statuses(id, emptied), [200, 200]);
+  await until("both rechecks", () => database.asked.length >= asked + 2);
+  await new Promise((done) => setTimeout(done, 500));
+  assert.deepEqual(await statuses(id, emptied), [200, 200]);
+
+  // A link nobody had visited says to try later, stores nothing, and works as soon as the database does.
   await rpc("save_share", { p_id: unseen, p_edit_hash: hashToken(newToken()), p_payload: upload(), p_claim_hash: hashToken(newToken()) });
-  assert.deepEqual(await statuses(unseen, on), [500, 500]);
+  for (const place of [...both(unseen), ...both(unseen)]) {
+    const reply = await visit(place, on), page = reply.body.toString();
+    assert.deepEqual([reply.status, ...reply.header("content-type")], [503, "text/html; charset=utf-8"], place);
+    assert.match(reply.header("cache-control").join(), /no-store/);
+    assert.match(page, /can’t be loaded right now.*Try again in a few minutes/s);
+    assert(!page.includes("<script"));
+    if (place === `/s/${unseen}`) assert(reply.header("content-security-policy").join().includes(sha(inline(page, "style"))));
+  }
+  assert.deepEqual(globSync(`.next/server/route-cache/**/${unseen}*`, { cwd: web }), []);
   database.open = true;
-  assert.deepEqual(await statuses(unseen, on), [200, 200]);
+  assert.equal(payload((await visit(`/s/${unseen}`, on)).body.toString()).deck.stats.prompts, 5);
+  isImage(await visit(`/s/${unseen}/opengraph-image`, on));
+
+  // Whoever has an id can open its link, so neither a failed recheck nor a failed first visit may log one.
+  for (const { log } of [on, deployed, emptied]) for (const value of [id, unseen]) assert(!log().includes(value), "a link id was logged");
+  assert.match(on.log(), /revalidating cache with key/, "no failed recheck was logged, so this proves nothing");
+});
+
+test("a mistake of ours gives the same page as a 500, which isn't stored either", async () => {
+  const id = shareId(newToken());
+  await rpc("save_share", { p_id: id, p_edit_hash: hashToken(newToken()), p_payload: { deck: null, periods: [] }, p_claim_hash: hashToken(newToken()) });
+  const reply = await visit(`/s/${id}`, await keeping(await gate()));
+  assert.equal(reply.status, 500);
+  assert.match(reply.body.toString(), /can’t be loaded right now/);
+  assert.match(reply.header("cache-control").join(), /no-store/);
 });
 
 test("a stored upload has the same name in every build, so that a new deployment finds it", async () => {
-  const id = "fixed-id-000", file = path.join(web, ".next/cache/fetch-cache/5e78f136015605480446adb7dda14848d9682020ea4598e7249e6e3f659d2915");
+  const id = "fixed-id-000", file = path.join(web, ".next/cache/fetch-cache/37901b3e5bed0a3dc422d8d72192739af2887876c4d98eb3f247d70548747e95");
   rmSync(file, { force: true }); // Next.js keeps this folder between builds.
   await rpc("save_share", { p_id: id, p_edit_hash: hashToken(newToken()), p_payload: upload(), p_claim_hash: hashToken(newToken()) });
   assert.deepEqual(await statuses(id, await keeping(await gate())), [200, 200]);
