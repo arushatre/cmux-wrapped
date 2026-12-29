@@ -15,7 +15,7 @@ const name = pg.escapeIdentifier;
 export async function standIn(database, keys) {
   const pool = new pg.Pool({ ...database, max: 20 });
   pool.on("error", () => {}); // On Ctrl+C, Postgres can be gone before this is.
-  const sessions = new Map(), codes = new Map(), github = new Map(); // access token -> user id, code -> sign-in, user id -> GitHub identity
+  const sessions = new Map(), codes = new Map(), github = new Map(); // access token -> user id, code -> sign-in, user id -> GitHub identities
 
   async function as(role, text, values) {
     const client = await pool.connect();
@@ -39,15 +39,18 @@ export async function standIn(database, keys) {
     return [200, { access_token: jwt, expires_in: 3600 }];
   };
 
-  /** Supabase and GitHub in one, for somebody who says yes at once. The tests add `as` ("number:name") or `identity=none` to choose who. */
+  /** Supabase and GitHub in one, for somebody who says yes at once. The tests add `as` ("number:name") or `identity=none` to choose who,
+   *  `identity=two` for a user with a second GitHub account, and `identity=other` for one whose GitHub account is no longer the same. */
   async function authorize(query) {
     const [id, user_name] = (query.get("as") ?? "583231:octo-tester").split(":");
-    let [user] = [...github].find(([, identity]) => identity.id === id) ?? [];
+    let [user] = [...github].find(([, [identity]]) => identity.id === id) ?? [];
     if (!user || !(await pool.query("select from auth.users where id = $1", [user])).rowCount) {
       github.delete(user); // A deleted account's identity goes with it, so signing in again makes a new one.
       user = (await pool.query("insert into auth.users (email) values ('invented@example.com') returning id")).rows[0].id;
     }
-    github.set(user, { id, provider: query.get("identity") === "none" ? "email" : "github", identity_data: { user_name } });
+    const kind = query.get("identity"), one = { id, provider: kind === "none" ? "email" : "github", identity_data: { user_name } };
+    const other = { ...one, id: String(Number(id) + 1) };
+    github.set(user, kind === "two" ? [one, other] : kind === "other" ? [other] : [one]);
     const code = randomUUID(), back = new URL(query.get("redirect_to"));
     codes.set(code, { user, challenge: query.get("code_challenge") });
     back.searchParams.set("code", code);
@@ -70,7 +73,7 @@ export async function standIn(database, keys) {
       const id = sessions.get(jwt), found = id && (await pool.query("select from auth.users where id = $1", [id])).rowCount;
       if (!found) return [403, { code: 403, error_code: id ? "user_not_found" : "bad_jwt" }];
       // Signed-in users can edit user_metadata, so here it always lies.
-      return [200, { id, identities: [github.get(id)].filter(Boolean), user_metadata: { user_name: "somebody-else", provider_id: "1", sub: "1" } }];
+      return [200, { id, identities: github.get(id) ?? [], user_metadata: { user_name: "somebody-else", provider_id: "1", sub: "1" } }];
     }
     if (path[0] === "logout") return [sessions.delete(jwt) ? 204 : 403, undefined];
     if (role !== "service_role") return [403, {}];

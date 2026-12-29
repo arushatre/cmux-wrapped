@@ -122,6 +122,15 @@ test("the name and number come from the GitHub identity, and without one there i
   assert.equal(await profile(stranger), undefined);
 });
 
+test("a user with two GitHub accounts, or with another one than their profile's, isn't signed in", async () => {
+  const ann = browser(), who = await ann.signIn(), before = await profile(who), stranger = invented();
+  for (const [person, identity] of [[who, "two"], [stranger, "two"], [who, "other"]] as const) {
+    const me = browser(), reply = await me.get(await me.approve({ ...person, name: "renamed" }, { extra: `&identity=${identity}` }));
+    assert.deepEqual([reply.to, me.jar.size], ["/account?signin=failed", 0], identity);
+  }
+  assert.deepEqual([await profile(who), await profile(stranger)], [before, undefined]);
+});
+
 test("a session shows only its own person, and a deleted user's session is over", async () => {
   const [ann, bob, thief] = [browser(), browser(), browser()], [a, b] = [await ann.signIn(), await bob.signIn()], { token } = await share();
   thief.jar.set("__Host-session", bob.jar.get("__Host-session")!);

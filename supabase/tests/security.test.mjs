@@ -133,14 +133,14 @@ test("signing in creates a profile once, then only refreshes its username", asyn
   const cat = await person(), [made] = await rows(`profiles?id=eq.${cat.id}`);
   const save = (over) => ({ p_id: cat.id, p_github_id: made.github_id, p_username: "renamed", ...over });
   await ok("DELETE", `/rest/v1/profiles?id=eq.${cat.id}`);
-  await rpc("save_profile", save({ p_username: made.username }));
+  assert.equal(await rpc("save_profile", save({ p_username: made.username })), true);
   const [fresh] = await rows(`profiles?id=eq.${cat.id}`);
   assert.deepEqual([fresh.github_id, fresh.username, fresh.public, fresh.hidden], [made.github_id, made.username, false, false]);
 
   await ok("PATCH", `/rest/v1/profiles?id=eq.${cat.id}`, { public: true, hidden: true });
-  await rpc("save_profile", save());
+  assert.equal(await rpc("save_profile", save()), true);
   assert.deepEqual(await rows(`profiles?id=eq.${cat.id}`), [{ ...fresh, username: "renamed", public: true, hidden: true }]);
-  await rpc("save_profile", save({ p_github_id: made.github_id + 1, p_username: "someone-else" }));
+  assert.equal(await rpc("save_profile", save({ p_github_id: made.github_id + 1, p_username: "someone-else" })), false);
   assert.equal((await rows(`profiles?id=eq.${cat.id}`))[0].username, "renamed", "a name was put on another GitHub account's id");
   await refused("POST", "/rest/v1/rpc/save_profile", save({ p_username: "<b>" }));
   assert.equal((await call("POST", "/rest/v1/rpc/save_profile", { body: save({ p_id: ann.id }) })).status < 300, true);

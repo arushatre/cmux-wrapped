@@ -468,7 +468,7 @@ A link nobody has visited can't be shown during an outage. It gets a short "try 
 | Changing or deleting someone else's link | The token must hash to the stored value, compared in constant time. The id must also match the token |
 | Reusing a claim link | One transaction checks, burns and attaches. Expires in an hour |
 | Tricking someone into claiming your numbers | The confirmation screen names the account and shows the numbers |
-| Pretending to be another GitHub user | `user_metadata` is **never** used, because signed-in users can edit it. The name and id come from the GitHub identity record (*to prove:* a signed-in user can't edit that one) |
+| Pretending to be another GitHub user | `user_metadata` is **never** used, because signed-in users can edit it. The name and id come from the GitHub identity record (*to prove:* a signed-in user can't edit that one). Sign-in is refused unless there is exactly one such record, and it is the one the profile was made with |
 | Another website sending requests as you | `SameSite=Lax` cookies, plus an `Origin` check on every write that uses them |
 | Stealing a session with a script | HttpOnly cookies, a strict Content Security Policy, and no user-written text on any page |
 | Redirecting sign-in to a bad site | After sign-in, only a fixed list of our own paths is allowed |

@@ -1,12 +1,16 @@
 -- Sign-in, claims and boards: what the website's pages need on top of the first migration.
 
 -- Creates a profile at the first sign-in, and refreshes the username at later ones. Never touches `public` or `hidden`.
-create function public.save_profile(p_id uuid, p_github_id bigint, p_username text) returns void
+-- Returns false, and changes nothing, if the profile belongs to another GitHub account.
+create function public.save_profile(p_id uuid, p_github_id bigint, p_username text) returns boolean
 language sql set search_path = '' as $$
-  insert into public.profiles as p (id, github_id, username) values (p_id, p_github_id, p_username)
-  on conflict (id) do update set username = excluded.username
-    -- A name never goes with another account's id, and so with another person's picture.
-    where p.github_id = excluded.github_id;
+  with saved as (
+    insert into public.profiles as p (id, github_id, username) values (p_id, p_github_id, p_username)
+    on conflict (id) do update set username = excluded.username
+      -- A name never goes with another account's id, and so with another person's picture.
+      where p.github_id = excluded.github_id
+    returning p.id)
+  select exists (select from saved);
 $$;
 
 -- What a claim would attach, and whether the profile already has a link. Null if the token is no good. Changes nothing.

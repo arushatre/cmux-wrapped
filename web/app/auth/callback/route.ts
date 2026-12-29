@@ -8,9 +8,12 @@ async function session(code: string, verifier: string): Promise<string> {
   const { access_token: token, expires_in: seconds } = await auth("POST", "token?grant_type=pkce", { auth_code: code, code_verifier: verifier });
   const user = await auth("GET", "user", undefined, token);
   // Never user_metadata: signed-in users can edit it, and could name themselves after someone else.
-  const github = user.identities?.find((identity: { provider: string }) => identity.provider === "github");
-  if (!github || !Number.isInteger(seconds)) throw new Error("no GitHub identity");
-  await rpc("save_profile", { p_id: user.id, p_github_id: Number(github.id), p_username: github.identity_data.user_name });
+  const [github, another] = user.identities?.filter((identity: { provider: string }) => identity.provider === "github") ?? [];
+  // With two, nothing says which one just signed in.
+  if (!github || another || !Number.isInteger(seconds)) throw new Error("not exactly one GitHub identity");
+  const saved = await rpc("save_profile", { p_id: user.id, p_github_id: Number(github.id), p_username: github.identity_data.user_name });
+  // Supabase may put a new GitHub account on an old user with the same email address. The profile isn't theirs.
+  if (saved !== true) throw new Error("the profile belongs to another GitHub account");
   return cookie("session", token, seconds);
 }
 
