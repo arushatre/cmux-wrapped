@@ -3,6 +3,7 @@ node_modules/
 .probe/
 /old/demo.html
 /public/*.woff2
+/public/look.css
 /public/OFL.txt
 /public/sample.png
 next-env.d.ts
