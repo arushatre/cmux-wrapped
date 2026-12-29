@@ -7,3 +7,6 @@ dist/
 PRODUCT.md
 DESIGN.md
 .vercel/
+.env*
+HANDOFF.md
+BRIEF.md

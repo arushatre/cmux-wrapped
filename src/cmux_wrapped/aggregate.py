@@ -21,6 +21,13 @@ BRIDGE = 2 * 60      # a look at another app shorter than this doesn't end a foc
 HUMAN = {"window.keyed", "window.unkeyed", "window.focused", "workspace.selected", "workspace.reordered",
          "workspace.prompt.submitted", "surface.selected", "surface.focused", "pane.focused",
          "feed.item.resolved"}
+RUN_QUIET = 10 * 60  # an agent silent for longer than this has stopped, or is waiting for someone
+# Tool names that ship with an agent. Any other name can describe private work, so it is only counted.
+TOOLS = {"Bash", "BashOutput", "Read", "Write", "Edit", "MultiEdit", "NotebookEdit", "Glob", "Grep", "LS", "Agent", "Task",
+         "Skill", "WebSearch", "WebFetch", "TodoWrite", "TaskCreate", "TaskUpdate", "TaskList", "TaskGet", "TaskOutput",
+         "TaskStop", "KillShell", "ToolSearch", "SendMessage", "AskUserQuestion", "EnterPlanMode", "ExitPlanMode",
+         "Monitor", "Workflow", "shell", "apply_patch", "update_plan", "view_image", "web_search", "bash", "read",
+         "write", "edit", "glob", "grep", "list", "patch", "webfetch", "todowrite", "todoread", "task"}
 ASKS = {"PermissionRequest": "permission", "ExitPlanMode": "plan", "AskUserQuestion": "question"}
 
 
@@ -115,6 +122,63 @@ def _split_hours(spans):
             edge = a + 3600 - (here.minute * 60 + here.second + here.microsecond / 1e6)
             yield a, min(edge, b)
             a = min(edge, b)
+
+
+# Agent runs
+
+def _runs(hooks):
+    """[(start, end, agent)]: stretches in which one session was working.
+
+    A prompt or tool call starts a run and the agent's Stop ends it. Prompts sent mid-run join it, and
+    a tool call after a Stop starts a new one, because background tasks wake agents without a prompt.
+    """
+    sessions, runs = defaultdict(list), []
+    for t, agent, session, hook in hooks:
+        sessions[(agent, session)].append((t, hook))
+    for (agent, _), rows in sessions.items():
+        begun = last = None
+        for t, hook in sorted(rows, key=lambda row: row[0]):
+            if begun is not None and t - last > RUN_QUIET:
+                runs.append((begun, last, agent, False))
+                begun = None
+            if hook in ("UserPromptSubmit", "PreToolUse"):
+                begun, last = t if begun is None else begun, t
+            elif begun is not None and hook == "SubagentStop":
+                last = t
+            elif begun is not None and hook in ("Stop", "SessionEnd"):
+                runs.append((begun, t if hook == "Stop" else last, agent, hook == "Stop"))
+                begun = None
+        if begun is not None:
+            runs.append((begun, last, agent, False))
+    # An agent whose finishes mostly go unlogged can't be timed, so it is left out.
+    total, finished = Counter(r[2] for r in runs), Counter(r[2] for r in runs if r[3])
+    return sorted((a, b, agent) for a, b, agent, _ in runs if b > a and finished[agent] * 2 >= total[agent])
+
+
+def _most_at_once(spans):
+    best = now = 0
+    when = None
+    # At equal times -1 sorts first, so a run that starts as another ends doesn't overlap it.
+    for t, step in sorted([(a, 1) for a, _ in spans] + [(b, -1) for _, b in spans]):
+        now += step
+        if now > best:
+            best, when = now, t
+    return best, when
+
+
+def _streak(days):
+    """(length, first day, last day) of the longest run of consecutive days; the earliest wins a tie."""
+    best, first, previous, length = (0, None, None), None, None, 0
+    for text in sorted(days):
+        day = datetime.fromisoformat(text)
+        if previous and day - previous == timedelta(days=1):
+            length += 1
+        else:
+            first, length = text, 1
+        previous = day
+        if length > best[0]:
+            best = (length, first, text)
+    return best
 
 
 # Counting
@@ -236,10 +300,14 @@ def _alias(i: int) -> str:
 PERSONALITIES = [
     ("night-shift", "The Night Shift", "30% or more of your prompts came between 10 pm and 5 am",
      lambda f: f["prompts"] >= 20 and f["night"] >= 0.30),
+    ("orchestrator", "The Orchestrator", "4 or more agents working at the same moment",
+     lambda f: f["at_once"] >= 4),
     ("air-traffic", "The Air Traffic Controller", "10 or more workspaces open at once",
      lambda f: f["peak"] >= 10),
     ("talent-agent", "The Talent Agent", "3 or more different agents on the payroll",
      lambda f: f["agents"] >= 3),
+    ("delegator", "The Delegator", "half or more of your agents' hours came while cmux wasn't in front",
+     lambda f: f["agent_time"] >= 3 * 3600 and f["unattended"] * 2 >= f["agent_time"]),
     ("deep-diver", "The Deep Diver", "a focus block of 90 minutes or more",
      lambda f: f["block"] >= 5400),
     ("channel-surfer", "The Channel Surfer", "20 or more workspace switches per hour of focus",
@@ -279,6 +347,7 @@ def build(year: Optional[int] = None, month: Optional[int] = None, share: bool =
     # One pass over the events. Tool calls are most of the volume, so only their effect is kept.
     events, workspaces, sessions = [], {}, {}
     log_start = log_end = None
+    hooks, tools, made = [], Counter(), Counter()
     seen_from = seen_to = None
 
     def saw_session(agent, session, t, days=()):
@@ -303,6 +372,16 @@ def build(year: Optional[int] = None, month: Optional[int] = None, share: bool =
                 workspaces.setdefault(e["workspace_id"], t)
             if p.get("session_id"):
                 saw_session(*sources.decode_session(p["session_id"], p.get("_source") or ""), t)
+            made[e["name"]] += e["name"] in ("surface.created", "pane.created")
+        # Hooks are logged when received and again when completed. Only the first counts.
+        if e["name"].startswith("agent.hook.") and p.get("phase", "received") == "received" and p.get("session_id"):
+            hook = p.get("hook_event_name")
+            hooks.append((t, *sources.decode_session(p["session_id"], p.get("_source") or ""), hook))
+            if start <= t < end:
+                made[hook] += hook == "SubagentStop"
+                if hook == "PreToolUse" and p.get("tool_name"):
+                    name = p["tool_name"]
+                    tools[name if name in TOOLS else "Custom tools"] += 1
         if (e["name"] in HUMAN or e["name"].startswith(("window.", "workspace."))
                 or p.get("hook_event_name") in ASKS or p.get("hook_event_name") == "UserPromptSubmit"
                 or not events or events[-1][1].get("boot_id") != e.get("boot_id")):
@@ -340,7 +419,8 @@ def build(year: Optional[int] = None, month: Optional[int] = None, share: bool =
         first, last = min(times), max(times)
         if workspaces:
             created = sum(e["name"] == "workspace.created" for _, e in in_range)
-            dated("workspaces", first, last, count=len(workspaces), created=created)
+            dated("workspaces", first, last, count=len(workspaces), created=created,
+                  tabs=made["surface.created"], panes=made["pane.created"])
         peak, when = _peak(in_range, shots)
         if peak:
             dated("peak_open", first, last, count=peak, at=iso(when))
@@ -372,6 +452,28 @@ def build(year: Optional[int] = None, month: Optional[int] = None, share: bool =
         longest, a, b = max(sized, key=lambda s: s[0])
         dated("longest_block", first, last, seconds=round(longest), start=iso(a), end=iso(b), blocks=len(blocks))
 
+    # Agent runs
+    runs = [(max(a, start), min(b, end), agent) for a, b, agent in _runs(hooks) if b > start and a < end]
+    agent_total = sum(b - a for a, b, _ in runs)
+    at_once = elsewhere = 0
+    if agent_total >= 60:
+        agent_days: Counter = Counter()
+        for a, b in _split_hours([(a, b) for a, b, _ in runs]):
+            agent_days[local_day(a)] += b - a
+        dated("agent_time", first, last, seconds=round(agent_total), runs=len(runs),
+              by_day={d: round(n) for d, n in sorted(agent_days.items())})
+        at_once, when = _most_at_once([(a, b) for a, b, _ in runs])
+        dated("agents_at_once", first, last, count=at_once, at=iso(when))
+        a, b, agent = max(runs, key=lambda r: r[1] - r[0])
+        dated("longest_run", first, last, seconds=round(b - a), start=iso(a), end=iso(b), agent=agent or "unknown")
+        front = _merge(_key_spans(events))
+        if front:  # without any window events there is no telling
+            elsewhere = sum(y - x for a, b, _ in runs for x, y in _subtract([(a, b)], front))
+            dated("unattended", first, last, seconds=round(elsewhere), of=round(agent_total))
+    if tools or made["SubagentStop"]:
+        dated("tools", first, last, count=sum(tools.values()), subagents=made["SubagentStop"],
+              list=[{"name": n, "count": c} for n, c in sorted(tools.items(), key=lambda kv: (-kv[1], kv[0]))[:5]])
+
     # Prompts and requests
     prompts = [p for p in _prompts(events, workstream, log_start) if inside(p["t"])]
     prompt_days = Counter(local_day(p["t"]) for p in prompts)
@@ -382,6 +484,8 @@ def build(year: Optional[int] = None, month: Optional[int] = None, share: bool =
         dated("prompts", min(known), max(known), count=len(prompts), active_days=len(prompt_days),
               by_day=dict(sorted(prompt_days.items())),
               **({"longest_characters": max(lengths)} if lengths else {}))
+        length, a, b = _streak(prompt_days)
+        dated("streak", min(known), max(known), days=length, start=a, end=b)
     asks = [a for a in _requests(events, workstream) if inside(a["t"])]
     if asks:
         waits = [max(0.0, a["answered"] - a["t"]) for a in asks if a["answered"] is not None]
@@ -472,7 +576,8 @@ def build(year: Optional[int] = None, month: Optional[int] = None, share: bool =
         night = sum(datetime.fromtimestamp(p["t"]).hour in (22, 23, 0, 1, 2, 3, 4) for p in prompts)
         facts = {"prompts": len(prompts), "night": night / len(prompts) if prompts else 0, "peak": peak,
                  "agents": len(stats.get("agents", {}).get("list", [])), "block": longest, "focus": focus_total,
-                 "switches": stats.get("switches", {}).get("count", 0), "prompt_days": len(prompt_days)}
+                 "switches": stats.get("switches", {}).get("count", 0), "prompt_days": len(prompt_days),
+                 "at_once": at_once, "agent_time": agent_total, "unattended": elsewhere}
         key, name, rule, _ = next(p for p in PERSONALITIES if p[3](facts))
         stats["personality"] = {"key": key, "name": name, "rule": rule}
 

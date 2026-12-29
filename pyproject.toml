@@ -20,6 +20,11 @@ classifiers = [
 ]
 dependencies = []
 
+[project.urls]
+Homepage = "https://cmux-wrapped.vercel.app"
+Source = "https://github.com/arushatre/cmux-wrapped"
+Issues = "https://github.com/arushatre/cmux-wrapped/issues"
+
 [project.scripts]
 cmux-wrapped = "cmux_wrapped.cli:main"
 

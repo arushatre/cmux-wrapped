@@ -25,7 +25,7 @@ This is an unofficial community project. It is not affiliated with or endorsed b
 | `cmux-wrapped status` | Show what is being collected |
 | `cmux-wrapped doctor` | Check the setup. The report has no personal data, so it's safe to paste into an issue. |
 
-In the deck, use the arrow keys, click, or swipe. **Save image** exports a 1080x1920 PNG. Images show "Project A" instead of real names unless you tick **Names in image**.
+In the deck, use the arrow keys, click, or swipe. **Save image** exports a 1080x1920 PNG, and on the last card **Save summary** exports a 1080x1350 image with the main numbers. Images show "Project A" instead of real names unless you tick **Names in image**.
 
 ## Install, for a fuller deck
 
@@ -67,7 +67,7 @@ Every card shows the dates its own data covers. A card without enough data is le
 
 | Card | Calculation |
 | --- | --- |
-| Workspaces | Distinct workspace ids with any activity |
+| Workspaces | Distinct workspace ids with any activity. Also the tabs and split panes opened. |
 | Peak open | The most workspaces open at once, added up across windows |
 | Focus time | Time with a cmux window as the key window, while you were there. With the collector, "there" comes from macOS idle time. Without it, a stretch ends at your last action if the next one is over 15 minutes later. Agent activity never counts as you. |
 | Longest focus block | Focus joined across breaks of up to 2 minutes. The breaks don't count towards it. |
@@ -75,7 +75,14 @@ Every card shows the dates its own data covers. A card without enough data is le
 | Busiest day | The day with the most prompts, or the most focus if there are none |
 | Switches | Selections of a different workspace |
 | Prompts | Prompts sent to any agent cmux reports. The same prompt in two logs counts once. |
+| Streak | The most days in a row with at least one prompt. The card needs 3. |
 | Requests | Permissions, plans and questions from agents. The response time is the median wait for those answered in cmux's feed. |
+| Claude models | Share of Claude Code output tokens per model, top 3, in sessions cmux saw. The card needs at least 2 models. |
+| Agent hours | All agent runs added up. A run starts at a prompt or tool call and ends when the agent finishes. More than 10 quiet minutes ends it at the last activity. Parallel agents each count. Agents whose finishes mostly aren't logged are left out. |
+| Most agents at once | The most runs going at the same moment. Subagents aren't counted. |
+| Longest run | The longest single run |
+| While you were elsewhere | Agent run time while no cmux window was the key window |
+| Agent tools and subagents | Tool calls, with the top 5 names, and subagents that finished. Tool names outside a built-in list are counted as "Custom tools". |
 | Projects | Prompts per Git repository, or per folder outside one |
 | Agents and tokens | Sessions per agent. Tokens are Claude Code output tokens, including subagents, in sessions cmux saw. Each message counts once. |
 | Personality | The first rule below that fits |
@@ -83,8 +90,10 @@ Every card shows the dates its own data covers. A card without enough data is le
 | Personality | Rule |
 | --- | --- |
 | The Night Shift | 30% or more of your prompts between 10 pm and 5 am (at least 20 prompts) |
+| The Orchestrator | 4 or more agents working at the same moment |
 | The Air Traffic Controller | 10 or more workspaces open at once |
 | The Talent Agent | 3 or more different agents |
+| The Delegator | At least 3 agent hours, half or more of them while cmux wasn't in front |
 | The Deep Diver | A focus block of 90 minutes or more |
 | The Channel Surfer | 20 or more switches per hour of focus (at least an hour) |
 | The Conversationalist | 25 or more prompts a day, on 3 or more days with prompts |

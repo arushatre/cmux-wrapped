@@ -27,13 +27,14 @@ def stats() -> dict:
     raw[2][15] = 15
     scale = total / sum(map(sum, raw))
     count = sum(prompts.values())
-    key, name, rule, _ = PERSONALITIES[1]
+    key, name, rule, _ = next(p for p in PERSONALITIES if p[0] == "air-traffic")
+    agents = {day: round(seconds * 1.6) for day, seconds in focus.items()}
     return {
         "schema_version": SCHEMA_VERSION, "tool_version": __version__, "generated_at": "2026-11-29T18:00:00.000Z",
         "sample": True, "names_hidden": False, "requested": {"year": 2026, "month": None},
         "range": {**span, "days": (end - start).days + 1}, "gaps": [],
         "stats": {
-            "workspaces": {"count": 64, "created": 58, **span},
+            "workspaces": {"count": 64, "created": 58, "tabs": 406, "panes": 133, **span},
             "peak_open": {"count": 12, "at": "2026-10-14T15:20:00", **span},
             "switches": {"count": 1840, **span},
             "focus": {"seconds": total, "days": len(focus), "by_day": focus, **span},
@@ -43,6 +44,15 @@ def stats() -> dict:
             "prompts": {"count": count, "active_days": len(prompts), "by_day": prompts,
                         "longest_characters": 4180, **span},
             "busiest_day": {"day": "2026-10-14", "prompts": 94, "focus_seconds": 21240, **span},
+            "streak": {"days": 12, "start": "2026-09-14", "end": "2026-09-25", **span},
+            "agent_time": {"seconds": sum(agents.values()), "runs": 1622, "by_day": agents, **span},
+            "agents_at_once": {"count": 3, "at": "2026-10-14T15:20:00", **span},
+            "longest_run": {"seconds": 8040, "start": "2026-10-14T10:12:00", "end": "2026-10-14T12:26:00",
+                            "agent": "codex", **span},
+            "unattended": {"seconds": round(sum(agents.values()) * .41), "of": sum(agents.values()), **span},
+            "tools": {"count": 24310, "subagents": 512, **span, "list": [
+                {"name": n, "count": c} for n, c in
+                (("Bash", 11480), ("Read", 6920), ("Edit", 3105), ("Custom tools", 1290), ("WebSearch", 745))]},
             "requests": {"count": 236, "answered": 181, "median_seconds": 7.4,
                          "kinds": {"permission": 171, "question": 44, "plan": 21}, **span},
             "projects": {"unit": "prompts", "total": 9, **span, "list": [
@@ -52,7 +62,9 @@ def stats() -> dict:
                 {"agent": "claude", "sessions": 201, "prompts": 0}, {"agent": "codex", "sessions": 74, "prompts": 0},
                 {"agent": "opencode", "sessions": 43, "prompts": 0}],
                 "tokens": {"output": 9400000, "input": 212000, "cache_read": 1310000000, "cache_write": 61000000,
-                           "models": [{"model": "claude-sample", "output": 9400000}], **span}},
+                           "models": [
+                               {"model": "Sample Large", "output": 6100000}, {"model": "Sample Medium", "output": 2700000},
+                               {"model": "Sample Small", "output": 600000}], **span}},
             "personality": {"key": key, "name": name, "rule": rule},
         },
         "sources": {"collector": True, "event_log": True, "workstream": True},

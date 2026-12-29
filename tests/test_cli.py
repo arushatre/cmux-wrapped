@@ -38,6 +38,8 @@ class CliTest(Home):
         self.write_events(self.keyed("2026-03-02 09:00:00", "2026-03-02 09:10:00", count=3) + [
             self.event("2026-03-02 09:01:00", "workspace.selected", ws="W2", previous_workspace_id="W1"),
             self.hook("2026-03-02 09:01:00", "UserPromptSubmit", request="a", prompt_length=4),
+            self.hook("2026-03-02 09:01:30", "PreToolUse", tool_name="Bash"),
+            self.hook("2026-03-02 09:08:00", "Stop"),
             self.hook("2026-03-02 09:02:00", "PermissionRequest", request="b"),
             self.hook("2026-03-02 09:02:09", "PermissionRequest", request="b", phase="completed", result={"status": "resolved"})])
         self.write(self.home / ".claude" / "projects" / "x" / "s1.jsonl", [

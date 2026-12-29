@@ -25,13 +25,19 @@ A key is missing when there wasn't enough data. Every entry except `personality`
 
 | Key | Fields |
 | --- | --- |
-| `workspaces` | `count`, `created` |
+| `workspaces` | `count`, `created`, `tabs`, `panes` (tabs and split panes opened) |
 | `peak_open` | `count`, `at` |
 | `switches` | `count` |
 | `focus` | `seconds`, `days` (days with any focus), `by_day` `{day: seconds}` |
 | `longest_block` | `seconds` (focus only), `start`, `end`, `blocks` (how many there were) |
 | `heatmap` | `unit` (`focus_seconds` or `prompts`), `cells[weekday][hour]`, Monday first |
 | `busiest_day` | `day`, `prompts`, `focus_seconds` |
+| `streak` | `days` (most days in a row with a prompt), `start`, `end` |
+| `agent_time` | `seconds` (all agent runs added up), `runs`, `by_day` `{day: seconds}` |
+| `agents_at_once` | `count`, `at` |
+| `longest_run` | `seconds`, `start`, `end`, `agent` (`unknown` if not named) |
+| `unattended` | `seconds` (agent time with no cmux window as the key window), `of` (all agent time); only if there are window events |
+| `tools` | `count` (tool calls), `subagents` (finished), `list` of up to 5 `{name, count}`; names outside a built-in list are `Custom tools` |
 | `prompts` | `count`, `active_days`, `by_day` `{day: count}`, `longest_characters` (if known) |
 | `requests` | `count`, `answered` (in cmux's feed), `kinds` `{permission, plan, question}`, `median_seconds` (if any were answered) |
 | `projects` | `unit` (`prompts` or `visits`), `total`, `list` of up to 5 `{name, count}` |
