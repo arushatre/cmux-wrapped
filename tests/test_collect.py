@@ -91,6 +91,15 @@ class CollectTest(Home):
         store.close()
         self.assertEqual(self.ids(), [e["id"] for e in events])
 
+    def test_a_half_written_line_of_any_length_is_repaired(self):
+        path = collect.paths.ensure_data_dir() / "sessions.jsonl"
+        whole = b'{"t":"2026-03-02T10:00:00Z","session":"a"}\n'
+        for text, left in ((whole + b'{"x":"' + b"y" * (3 << 20), whole), (b'{"x":"' + b"y" * (3 << 20), b""),
+                           (whole + b"y" * (1 << 20), whole), (whole * 2, whole * 2), (b"", b"")):
+            path.write_bytes(text)
+            collect.Log("sessions")
+            self.assertEqual(path.read_bytes() == left, True, (len(text), path.stat().st_size))
+
     def test_cursor_is_saved_after_the_line(self):
         self.write_events([self.prompt()])
         store = collect.EventStore()

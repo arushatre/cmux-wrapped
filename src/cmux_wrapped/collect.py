@@ -65,14 +65,17 @@ class Log:
         """Drop a half-written last line, left by a kill in the middle of a write."""
         try:
             with open(path, "rb+") as f:
-                size = f.seek(0, os.SEEK_END)
-                if not size:
-                    return
-                back = min(size, 1 << 20)
-                f.seek(size - back)
-                tail = f.read()
-                if not tail.endswith(b"\n"):
-                    f.truncate(size - back + tail.rfind(b"\n") + 1)
+                size = end = f.seek(0, os.SEEK_END)
+                while end:  # a line can be megabytes long, so look back until one ends
+                    start = max(0, end - (1 << 20))
+                    f.seek(start)
+                    found = f.read(end - start).rfind(b"\n")
+                    if found >= 0:
+                        end = start + found + 1
+                        break
+                    end = start
+                if end < size:
+                    f.truncate(end)
         except FileNotFoundError:
             pass
 
