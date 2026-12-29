@@ -1,13 +1,15 @@
 import json
 import os
+import shutil
 import signal
 import subprocess
 import sys
 import threading
 import time
 from pathlib import Path
+from unittest import mock
 
-from cmux_wrapped import collect, socketclient, sources
+from cmux_wrapped import aggregate, collect, socketclient, sources
 from tests.fake_cmux import FakeCmux
 from tests.helpers import Home, at, utc
 
@@ -315,6 +317,66 @@ class CollectTest(Home):
         p.tick(t + 1001)
         self.assertEqual([(r["t"], r["state"]) for r in self.rows()],
                          [(utc(t), "present"), (utc(t + 100), "away")])
+
+    def focus_after(self, checks, failing=None):
+        """Focus seconds on a day with cmux in front from 10:00 to 18:00, given (seconds after 10:00, idle seconds,
+        open workspaces) for each check. The check numbered `failing` meets a full disk."""
+        start = at("2026-03-02 10:00:00")
+        self.write_events(self.keyed(start, start + 8 * 3600))
+        p = self.poller()
+        for i, (after, idle, count) in enumerate(checks):
+            p.idle = lambda: idle
+            broken = mock.patch.object(collect.Log, "_append", side_effect=OSError(28, "No space left on device"))
+            with mock.patch.object(collect, "snapshot", lambda: ([{"id": "W%d" % n} for n in range(count)], None)):
+                if i == failing:
+                    with broken:
+                        self.assertRaises(OSError, p.tick, start + after)
+                else:
+                    p.tick(start + after)
+        return aggregate.build(2026, now=at("2026-03-04 00:00:00"))["stats"].get("focus", {}).get("seconds")
+
+    def test_away_is_saved_at_the_next_check_if_the_disk_was_full(self):
+        # Last touch at 10:07:30, gone for good. Check 31 is the first past 15 idle minutes, and can't be saved.
+        checks = [(k, max(0, k - 450), 1) for k in range(0, 7200, 45)]
+        self.assertEqual(checks[31][1], 945)
+        self.assertEqual(self.focus_after(checks, failing=31), 450)
+        self.assertEqual([r["state"] for r in self.rows()], ["present", "away"])
+
+    def test_sleep_is_saved_at_the_next_check_if_the_disk_was_full(self):
+        # There 10:00-10:09, then five hours of sleep, then back for 405 s. The first check back can't be
+        # saved, so being back counts from the second one: 540 + 360 s.
+        checks = [(k, 0, 1) for k in range(0, 541, 45)] + [(18000 + k, 0, 1) for k in range(0, 406, 45)]
+        self.assertEqual(self.focus_after(checks, failing=13), 540 + 360)
+        self.assertEqual([r["state"] for r in self.rows()], ["present", "asleep", "present"])
+
+    def test_a_workspace_opened_while_away_is_not_the_user(self):
+        # Last touch at 10:05. An agent opens a workspace at 10:18, before 15 idle minutes are up. Focus: 5 min.
+        checks = [(k, max(0, k - 300), 1 if k < 1080 else 2) for k in range(0, 3600, 45)]
+        self.assertEqual(self.focus_after(checks), 300)
+        self.assertEqual([r["state"] for r in self.rows()], ["present", "present", "away"])
+
+    def test_sleep_starts_at_the_last_touch_even_after_a_restart(self):
+        # Last touch at 10:05. The Mac sleeps after the check at 10:18, 13 idle minutes in. Focus: 5 min, whether the
+        # same poller or a new one meets the user five hours later.
+        checks = [(k, max(0, k - 300), 1) for k in range(0, 1081, 45)]
+        self.assertEqual(self.focus_after(checks + [(18000, 0, 1)]), 300)
+        shutil.rmtree(self.data)
+        self.focus_after(checks)
+        self.assertEqual(self.focus_after([(18000, 0, 1)]), 300)
+        self.assertEqual(self.rows()[1]["touched"], utc(at("2026-03-02 10:05:00")))
+
+    def test_reading_for_under_15_minutes_still_counts(self):
+        # Idle for 14 minutes from 10:05, then back until 10:30, where the checks stop.
+        checks = [(k, max(0, k - 300) if k < 1140 else 0, 1) for k in range(0, 1801, 45)]
+        self.assertEqual(self.focus_after(checks), 1800)
+
+    def test_nothing_is_claimed_while_idle_time_cannot_be_read(self):
+        p = self.poller(idle=None)
+        p.tick(at("2026-03-02 09:00:00"))
+        self.assertEqual((self.data / "workspaces.jsonl").exists() or (self.data / "poller-state.json").exists(), False)
+        # Readable 10:00-10:05, then not for an hour, then readable again: the hour isn't focus.
+        checks = [(k, None if 300 < k < 3900 else 0, 1) for k in range(0, 4201, 60)]
+        self.assertEqual(self.focus_after(checks), 300 + 300)
 
     def test_poller_marks_a_missed_stretch_asleep(self):
         t = at("2026-03-02 23:00:00")

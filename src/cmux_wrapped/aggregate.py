@@ -89,15 +89,18 @@ def _key_spans(events):
 
 def _presence(snapshots, last_tick):
     """(covered, present) from the poller: when it was watching, and when the user was there."""
-    covered, present = [], []
+    covered, present, idle = [], [], []
     ends = [t for t, _ in snapshots[1:]] + [last_tick or 0]
     for (t, record), end in zip(snapshots, ends):
+        touched = sources.parse_ts(record.get("touched"))  # logs from before this was saved don't have it
+        if touched is not None:
+            idle.append((touched, t))
         if record.get("state") == "asleep" or end <= t:
             continue
         covered.append((t, end))
         if record.get("state") == "present":
             present.append((t, end))
-    return _merge(covered), _merge(present)
+    return _merge(covered), _subtract(_merge(present), _merge(idle))
 
 
 def _focus_spans(events, snapshots, last_tick):

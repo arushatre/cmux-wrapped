@@ -372,13 +372,15 @@ class Poller:
         self.state_path = paths.data_dir() / "poller-state.json"
         state = paths.read_json(self.state_path)
         self.last_tick = parse_ts(state.get("last_tick"))
+        self.last_touch = parse_ts(state.get("last_touch"))
         self.sessions_day = state.get("sessions_day")
         self.idle, self.slept = idle_seconds, slept_seconds
         self.last_slept: Optional[float] = None  # not saved: only a poller that ran throughout can vouch for sleep
 
     def _write(self, t: float, record: dict, now: float) -> None:
-        self.last = {"t": iso(t), **record}
-        self.log.write([(t, self.last)], now)
+        record = {"t": iso(t), **record}
+        self.log.write([(t, record)], now)
+        self.last = record  # only now, so that a failed write is tried again
 
     def tick(self, now: float) -> None:
         idle, slept = self.idle(), self.slept()
@@ -386,15 +388,17 @@ class Poller:
             return  # can't tell, so claim nothing; the stretch will read as asleep
         if self.last_tick and now - self.last_tick > 3 * TICK and self.last and self.last["state"] != "asleep":
             real = self.last_slept is not None and (slept - self.last_slept) * 2 > now - self.last_tick
-            self._write(self.last_tick, {"state": "asleep", **({"slept": True} if real else {})}, now)
+            touched = {"touched": iso(self.last_touch)} if self.last_touch is not None else {}
+            self._write(self.last_tick, {"state": "asleep", **touched, **({"slept": True} if real else {})}, now)
         open_now, active = snapshot()
         record = {"state": "away" if idle > AWAY else "present", "open": open_now, "active": active}
         if not self.last or {k: self.last.get(k) for k in record} != record:
             changed = self.last is not None and self.last["state"] not in ("asleep", record["state"])
             # Away starts at the last touch, not 15 minutes later when we notice.
             t = max(now - idle, parse_ts(self.last["t"])) if changed else now
-            self._write(t, record, now)
-        self.last_tick, self.last_slept = now, slept
+            # A workspace that opened meanwhile can hold t back, so the last touch is saved too.
+            self._write(t, {**record, "touched": iso(now - idle)} if idle > AWAY else record, now)
+        self.last_tick, self.last_slept, self.last_touch = now, slept, now - idle
         if self.sessions_day != local_day(now):
             started = time.monotonic()
             save_sessions(self.sessions, now)
@@ -402,7 +406,8 @@ class Poller:
             # A long scan isn't sleep. This clock stops while the Mac sleeps, so real sleep still shows.
             now += time.monotonic() - started
             self.last_tick = now
-        paths.write_atomic(self.state_path, json.dumps({"last_tick": iso(now), "sessions_day": self.sessions_day}))
+        paths.write_atomic(self.state_path, json.dumps({
+            "last_tick": iso(now), "last_touch": iso(self.last_touch), "sessions_day": self.sessions_day}))
 
 
 def save_sessions(log: Log, now: float) -> None:

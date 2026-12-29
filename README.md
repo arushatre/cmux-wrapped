@@ -98,7 +98,7 @@ Every card shows the dates its own data covers. A card without enough data is le
 | --- | --- |
 | Workspaces | Distinct workspace ids with any activity. Also the tabs and split panes opened. |
 | Peak open | The most workspaces open at once, added up across windows |
-| Focus time | Time with a cmux window as the key window, while you were there. With the collector, "there" comes from macOS idle time. Without it, a stretch ends at your last action if the next one is over 15 minutes later. Agent activity never counts as you. |
+| Focus time | Time with a cmux window as the key window, while you were there. With the collector, "there" comes from macOS idle time: after 15 minutes without input, or when the Mac sleeps, it ends at your last input. Without it, a stretch ends at your last action if the next one is over 15 minutes later. Agent activity never counts as you. |
 | Longest focus block | Focus joined across breaks of up to 2 minutes. The breaks don't count towards it. |
 | Heatmap | Focus time per hour and weekday, or prompts if there is under an hour of focus |
 | Busiest day | The day with the most prompts, or the most focus if there are none |
