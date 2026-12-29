@@ -43,13 +43,13 @@ One line per requirement. When two conflict, the newest one wins.
 
 | ID | Requirement | Status | Proof |
 | --- | --- | --- | --- |
-| B1 | `share` prints the exact JSON, asks, uploads, returns a short link; no account | built | Command-line half passes against a fake local site, from the built package too. Not yet run against the real API. The bytes sent equal the JSON printed (test) |
-| B2 | Nothing uploads without `share` and a yes | built | Any answer but yes sends nothing; every other command is run in a Python that stops at any internet use (tests) |
-| B3 | Upload is built from an allowlist: numbers, date range, agent types, personality, schema version | built | `online.payload()` is built from one list of allowed numbers. Tests; a real upload held no text outside the allowed words. Not sent anywhere yet |
-| B4 | Never sends workspace, project or folder names, prompts, commands or raw events | built | A test plants a secret in every free-text place in the logs and finds none in the upload. Recheck on the wire |
+| B1 | `share` prints the exact JSON, asks, uploads, returns a short link; no account | built | 28 Dec, independent review: the real CLI against the built website on a throwaway Postgres. Printed JSON, request and stored row were identical. The live site is still to prove |
+| B2 | Nothing uploads without `share` and a yes | verified | Any answer but yes sends nothing; every other command is run in a Python that stops at any internet use (tests) |
+| B3 | Upload is built from an allowlist: numbers, date range, agent types, personality, schema version | verified | Built from one list of allowed numbers. 781 invented histories through the real code were all accepted unchanged, and the site refuses any other field |
+| B4 | Never sends workspace, project or folder names, prompts, commands or raw events | verified | A marker planted 142 times in names, folders, prompts, commands and transcripts appeared in none of 11 real requests or replies, nor in the server log |
 | B5 | Heatmap is off by default, because it reveals a daily schedule | built | Only with `share --heatmap`, which warns that it reveals a daily schedule (tests) |
-| B6 | Sharing again updates the same link | built | Command-line half passes against a fake local site, from the built package too. Not yet run against the real API. The key is saved before sending, so a lost reply can't orphan a link |
-| B7 | `unshare` deletes it, and the link stops working | built | Command-line half passes against a fake local site, from the built package too. Not yet run against the real API. Any failure, including a 404, keeps the key |
+| B6 | Sharing again updates the same link | verified | 28 Dec, independent review: the real CLI against the built website on a throwaway Postgres. Same link, one row, numbers updated, also after a lost reply |
+| B7 | `unshare` deletes it, and the link stops working | built | 28 Dec, independent review: the real CLI against the built website on a throwaway Postgres. Row and key gone; with the database down or the cache failing, it says so and the key is kept. The page itself, and the live site, are still to prove |
 | B8 | Share page is a web version of the deck, with a "Get yours" command | building | The template draws a deck from an upload: 20 cards from the shared example, seen at 1440x900 and 390x844; the local sample deck is identical before and after. The web page that serves it is missing |
 | B9 | Each share has its own preview image for X, iMessage and Discord | missing | |
 | B10 | Share pages are noindex | missing | |
@@ -66,7 +66,7 @@ One line per requirement. When two conflict, the newest one wins.
 | C5 | Friend boards: create, invite link, compare only with members | missing | |
 | C6 | The owner can remove members; anyone can leave | built | Database half verified live; the website half is missing |
 | C7 | Boards are labelled "self-reported" | missing | |
-| C8 | Impossible values are rejected, such as over 24 focus hours in a day | built | Database half verified live. The API refuses impossible values, tested on both sides of every limit |
+| C8 | Impossible values are rejected, such as over 24 focus hours in a day | verified | The database half verified live. The API refuses impossible values, tested on both sides of every limit, and breaking each limit fails a test |
 | C9 | The site owner can hide an entry | built | Database half verified live: a hidden entry stays hidden after sharing again |
 
 ## D. Backend and security
@@ -79,9 +79,9 @@ One line per requirement. When two conflict, the newest one wins.
 | D4 | New publishable and secret keys; the secret key only in Vercel; no keys in the Python package | built | Server-only module; a build check searches browser files for key names and values; the Python package has none. Still to do: turn off the legacy anon and service_role keys, and put the secret in Vercel |
 | D5 | The publishable key can't read or write any table, signed out or signed in | verified | 26 attacks on every table and function, signed out and signed in, all refused; the live suite passed on real Supabase, 42 of 42; 15 deliberate breaks caught locally |
 | D6 | One user can't change another's data | built | Database half verified: the live suite passed on real Supabase, 42 of 42; 15 deliberate breaks caught locally. The API half is missing |
-| D7 | Unguessable link ids; delete and claim tokens stored only as hashes; claim token in the URL fragment | built | Database half: columns accept only SHA-256 hashes. The API and CLI halves are missing |
+| D7 | Unguessable link ids; delete and claim tokens stored only as hashes; claim token in the URL fragment | built | Database verified live: only SHA-256 hashes. The CLI and share API verified: no token in the database, replies or logs. The claim page is missing |
 | D8 | Tokens can't be reused | built | Database half verified: claims reused in sequence and at the same moment have one winner; the live suite passed on real Supabase, 42 of 42; 15 deliberate breaks caught locally. The API half is missing |
-| D9 | Every field validated; upload size capped; oversized, fake and extra fields rejected | built | 16 KB cap counted while reading; every field checked, tested by retyping, renaming, removing and overfilling each one. Independent review under way |
+| D9 | Every field validated; upload size capped; oversized, fake and extra fields rejected | verified | 16 KB cap counted while reading; every field checked. Independent review: 94 deliberate breaks, 91 caught, 2 changed nothing, 1 test gap now closed |
 | D10 | Rate limit by IP without storing raw IPs | built | Stores a keyed daily hash of the address; tests. The share API uses it: 30 writes an hour. Vercel's address header still to prove |
 | D11 | Website users can delete their account and all their data | missing | |
 | D12 | Plain-language privacy page | missing | |

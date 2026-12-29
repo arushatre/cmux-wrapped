@@ -117,6 +117,10 @@ test("each limit holds, on both sides of its edge", () => {
     // Approved and denied share one limit, so whichever is read second names the problem.
     refuse(changed((u) => { u.deck.stats[name] = most + 1; }), /deck\.stats\.\w+ is higher than is possible/, NOW, name);
   }
+  // With enough agent time, the longest run is held by the time that has passed instead.
+  const run = (longest: number) => changed((u) => { u.deck.stats.agent_seconds = 1735200; u.deck.stats.longest_run_seconds = longest; });
+  accept(run(867600));
+  refuse(run(867601), /longest_run_seconds is higher than is possible/);
   accept(changed((u) => { u.deck.stats.median_answer_seconds = 0.1; }));
   refuse(changed((u) => { u.deck.stats.median_answer_seconds = 7.45; }), /at most one decimal/);
 });
