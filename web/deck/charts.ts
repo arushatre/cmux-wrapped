@@ -27,8 +27,10 @@ export const mix = (a: string, b: string, t: number) => "#" + [1, 3, 5].map((i) 
 export const shade = (t: number) => t < .5 ? mix(GRADIENT[0], GRADIENT[1], t * 2) : mix(GRADIENT[1], GRADIENT[2], Math.min(1, t * 2 - 1));
 const light = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).reduce((sum, c, i) => sum + [.2126, .7152, .0722][i] * (c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4), 0);
 export const contrast = (a: string, b: string) => { const [x, y] = [light(a), light(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
-/** Black or light text, whichever is easier to read on `fill`. Black reads on every part of the gradient. */
-const on = (fill: string) => fill === GLOW || contrast(BLACK, fill) >= contrast(TEXT, fill) ? BLACK : TEXT;
+/** Black or white text, whichever is easier to read on `fill`: one of them is always over 4.5:1. Black reads on every part of the gradient. */
+const on = (fill: string) => fill === GLOW || contrast(BLACK, fill) >= contrast("#FFFFFF", fill) ? BLACK : "#FFFFFF";
+/** The size of the words along a chart's edges: quiet on the page, and bigger in an image, which people see shrunk. */
+const axis = (w: number) => Math.max(12, Math.min(28, w * .045 - 12));
 
 /* Panes of nearly equal area, made by splitting the longer side again and again. */
 function split(n: number, w: number, h: number, gap: number) {
@@ -53,11 +55,11 @@ export function busyPanes(n: number, w: number, h: number, ring?: 1) {
       rect(p.x + pad, p.y + pad + k * line * 2.4, (p.w - pad * 2) * (k ? .3 + (i * 37 + k * 53) % 60 / 100 : .24), line, k ? "#3A3A40" : shade(i / n), { r: line / 2, side: 1 }))];
   });
 }
-/** Each new pane takes half of the last one, the way real splits go. */
+/** Each new pane takes half of the last one, the way real splits go, and is brighter than it. */
 export function dwindle(n: number, w: number, h: number) {
   const out: (Mark | Label)[] = []; let x = 0, y = 0, across = w > h;
   for (let i = 0; i < n; i++) {
-    const last = i === n - 1, pw = across && !last ? w / 2 : w, ph = !across && !last ? h / 2 : h, fill = shade(n > 1 ? i / (n - 1) : 0);
+    const last = i === n - 1, pw = across && !last ? w / 2 : w, ph = !across && !last ? h / 2 : h, fill = mix(QUIET, GRADIENT[0], n > 1 ? i / (n - 1) : 1);
     const g = Math.min(8, Math.min(pw, ph) * .18);
     out.push(rect(x + g / 2, y + g / 2, pw - g, ph - g, fill, { r: Math.min(12, pw / 6, ph / 6), tip: "Workspace " + (i + 1), mid: 1 }));
     if (Math.min(pw, ph) > 40) out.push(label(x + g / 2 + 14, y + g / 2 + Math.min(34, ph * .5 + 8), Math.min(22, ph * .4), i + 1, on(fill), { mono: 1 }));
@@ -103,7 +105,7 @@ export function dayBars(byDay: Record<string, number>, r: Dates, w: number, h: n
   const a = dayNo(r.from), b = dayNo(r.to), step = b - a > 62 ? 7 : 1, n = Math.floor((b - a) / step) + 1;
   const sums: number[] = Array(n).fill(0);
   for (const [d, v] of Object.entries(byDay)) { const i = Math.floor((dayNo(d) - a) / step); if (i >= 0 && i < n) sums[i] += v; }
-  const fs = Math.max(13, Math.min(30, w * .03)), max = Math.max(...sums), best = sums.indexOf(max), top = fs * 2.2, foot = fs * 2.2, H = h - top - foot, c = w / n, g = Math.min(12, c * .24);
+  const fs = axis(w), max = Math.max(...sums), best = sums.indexOf(max), top = fs * 2.2, foot = fs * 2.2, H = h - top - foot, c = w / n, g = Math.min(12, c * .24);
   const out: (Mark | Label)[] = [rect(0, h - foot, w, 1, BORDER, { flat: 1 })];
   sums.forEach((v, i) => {
     const bh = v / max * H, tip = (step === 7 ? "Week of " : "") + date(fromNo(a + i * step)) + ": " + fmt(v);
@@ -118,7 +120,7 @@ export function dayBars(byDay: Record<string, number>, r: Dates, w: number, h: n
 /** The 24 hours of a day, with one stretch lit. */
 export function dayStrip(startIso: string, endIso: string, w: number, h: number) {
   const s = new Date(startIso), e = new Date(endIso), from = s.getHours() + s.getMinutes() / 60 + s.getSeconds() / 3600, to = from + (e.getTime() - s.getTime()) / 36e5;
-  const fs = Math.max(12, Math.min(28, h * .026)), left = fs * 4.8, c = h / 24, g = Math.min(6, c * .2), out: (Mark | Label)[] = [];
+  const fs = axis(w), left = fs * 4.8, c = h / 24, g = Math.min(6, c * .2), out: (Mark | Label)[] = [];
   for (let i = 0; i < 24; i++) {
     const y = i * c;
     out.push(rect(left, y + g / 2, w - left, c - g, EMPTY, { flat: 1, r: 4 }));
@@ -131,7 +133,7 @@ export function dayStrip(startIso: string, endIso: string, w: number, h: number)
   return out;
 }
 export function heatmap(H: { cells: number[][]; unit: string }, w: number, h: number) {
-  const max = Math.max(...H.cells.flat()), fs = Math.max(12, Math.min(28, h * .026)), left = fs * 4.8, top = fs * 2.2;
+  const max = Math.max(...H.cells.flat()), fs = axis(w), left = fs * 4.8, top = fs * 2.2;
   const cw = (w - left) / 7, ch = (h - top) / 24, g = Math.min(6, ch * .2), out: (Mark | Label)[] = [];
   for (let d = 0; d < 7; d++) {
     out.push(label(left + (d + .5) * cw, fs, fs, DAYS[d].slice(0, 3), MUTED, { anchor: "middle", mono: 1 }));
@@ -146,7 +148,7 @@ export function heatmap(H: { cells: number[][]; unit: string }, w: number, h: nu
 }
 /** A calendar with one block per day, which fills the space it is given. Bigger block, bigger day. The days in `best` glow. */
 export function calendar(values: Record<string, number>, r: Dates, w: number, h: number, best: string[], fmt: (n: number) => string) {
-  const a = dayNo(r.from) - weekday(r.from), weeks = Math.ceil((dayNo(r.to) - a + 1) / 7), fs = Math.max(12, Math.min(28, w * .03));
+  const a = dayNo(r.from) - weekday(r.from), weeks = Math.ceil((dayNo(r.to) - a + 1) / 7), fs = axis(w);
   // The weeks go across or down, whichever makes the blocks more nearly square.
   const [across, down] = [{ cols: weeks, rows: 7, side: fs * 3.2, head: 0 }, { cols: 7, rows: weeks, side: 0, head: fs * 2 }].map((g) => ({ ...g, cw: Math.min((w - g.side) / g.cols, 150), ch: Math.min((h - g.head) / g.rows, 150) }));
   const long = (g: { cw: number; ch: number }) => Math.max(g.cw / g.ch, g.ch / g.cw), wide = long(across) < long(down), { cols, rows, side: side0, head, cw, ch } = wide ? across : down;
@@ -194,7 +196,7 @@ export function tiles(facts: [value: string, what: string][], w: number, h: numb
   const cols = facts.length > 3 ? 2 : 1, n = Math.ceil(facts.length / cols), gap = 10, cw = (w - gap * (cols - 1)) / cols, ph = (h - gap * (n - 1)) / n;
   return facts.flatMap(([value, what], i) => {
     const pw = i === facts.length - 1 && facts.length % cols ? w : cw, x = i % cols * (cw + gap), y = Math.floor(i / cols) * (ph + gap), pad = Math.min(pw * .08, 40);
-    const fs = Math.min(ph * .32, (cw - pad * 2) / (value.length * .61), 84), ls = Math.max(12, Math.min(ph * .13, cw * .075, 30)), base = y + (ph + fs * .72 - ls * 1.6) / 2;
+    const fs = Math.min(ph * .4, (cw - pad * 2) / (value.length * .58), 84), ls = Math.max(12, Math.min(ph * .2, cw * .075, 32)), base = y + (ph + fs * .72 - ls * 1.7) / 2;
     return [rect(x, y, pw, ph, BG, { r: 12, mid: 1 }), label(x + pad, base, fs, value, GLOW, { mono: 1, bold: 1 }), label(x + pad, base + ls * 1.7, ls, what, MUTED)];
   });
 }

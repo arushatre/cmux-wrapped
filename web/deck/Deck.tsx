@@ -39,7 +39,8 @@ function Graph({ card }: { card: Card }) {
         {items.map((it, i) => it.text === undefined
           ? <rect key={i} x={it.x} y={it.y} width={it.w} height={it.h} rx={it.r} fill={paintOf(it, "mark")} data-tip={it.tip} style={{ "--i": (i / items.length).toFixed(3) } as object}
               className={[it.up && "up", it.side && "side", it.mid && "mid", it.flat && "flat", (it.fill === GLOW || it.lit) && "lit", it.ring && "ringed"].filter(Boolean).join(" ")} />
-          : <text key={i} x={it.x} y={it.y} fontSize={it.size} fill={paintOf(it, "text")} textAnchor={it.anchor} className={[it.mono && "mono", it.bold && "bold"].filter(Boolean).join(" ")}>{it.text}</text>)}
+          : <text key={i} x={it.x} y={it.y} fontSize={it.size} fill={paintOf(it, "text")} textAnchor={it.anchor} className={[it.mono && "mono", it.bold && "bold"].filter(Boolean).join(" ")}>
+              {it.mono ? pieces(it.text, true).map(({ text, pull }, k, all) => <tspan key={k} dx={-it.size * (pull + (all[k - 1]?.pull ?? 0)) / 2}>{text}</tspan>) : it.text}</text>)}
       </svg>
     </div>
   );
@@ -139,8 +140,8 @@ export function Deck({ given }: { given: unknown }) {
       </main>
       <div className="deck-bar">
         <button type="button" className="step" aria-label="Previous card" disabled={at <= 0} onClick={() => go(at - 1)}><Arrow d="M14 5l-7 7 7 7" /></button>
-        <button type="button" className="step" aria-label="Next card" disabled={at === last} onClick={() => go(at + 1)}><Arrow d="M10 5l7 7-7 7" /></button>
-        <button type="button" className="go" disabled={!card} onClick={() => save("image")}>{saved === "image" ? "Saved" : "Save image"}</button>
+        <button type="button" className={at < last ? "step go" : "step"} aria-label="Next card" disabled={at === last} onClick={() => go(at + 1)}><Arrow d="M10 5l7 7-7 7" /></button>
+        <button type="button" className={at === last ? "go" : undefined} disabled={!card} onClick={() => save("image")}>{saved === "image" ? "Saved" : "Save image"}</button>
         {card?.finale && !data.shared && <button type="button" onClick={() => save("summary")}>{saved === "summary" ? "Saved" : "Save summary"}</button>}
         {data.shared && <a href="/">Get yours</a>}
         {card && offersNames(card, data) && <label><input type="checkbox" checked={named} onChange={(e) => setNamed(e.target.checked)} /> Names in image</label>}

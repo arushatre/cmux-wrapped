@@ -21,7 +21,7 @@ globalThis.document = { createElement: () => ({ getContext: () => new Proxy({ fo
   createLinearGradient: () => ({ addColorStop() {} }) }, { get: (o, k) => k in o ? o[k] : () => {} }) }) };
 const [{ readData }, { coverage, forImage, makeCards, offersNames }, { paint }] = await Promise.all(["data", "cards", "image"].map((name) => import(`${process.argv[1]}/${name}.ts`)));
 const data = readData(JSON.parse(require("fs").readFileSync(0, "utf8"))), deck = makeCards(data);
-const text = (at, named, height) => { drawn.length = 0; paint(forImage(deck, at, named), { height, coverage: coverage(data.stats) }); return drawn.join("|").replace(/\u200b/g, ""); };
+const text = (at, named, height) => { drawn.length = 0; paint(forImage(deck, at, named), { height, coverage: coverage(data.stats) }); return drawn.join("|").replace(/\|([ ,.])\|/g, "$1").replace(/\u200b/g, ""); }; // Numbers are drawn in pieces.
 process.stdout.write(JSON.stringify(deck.cards.map((card, at) => ({ lead: card.lead, images: [text(at, false), text(at, true)], summary: text(at, false, 1350), box: offersNames(card, data) }))));
 """
 
