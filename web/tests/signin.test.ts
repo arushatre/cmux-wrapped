@@ -79,7 +79,7 @@ test("a callback that isn't the end of this browser's own sign-in gives no sessi
   await me.post("/auth/github", { next: "/claim" }, { on: down });
   await failed("Supabase is down", me, "/auth/callback?code=anything", down, "/account?signin=later");
 
-  assert.match((await me.get("/account?signin=failed")).text, /You weren’t signed in/);
+  assert.match((await me.get("/account?signin=failed")).text, /You weren’t signed in.*security\/advisories\/new/);
   assert.match((await me.get("/account?signin=later")).text, /can’t be reached right now/);
   assert.doesNotMatch((await me.get("/account?signin=toString")).text, /class="bar" role/);
 });

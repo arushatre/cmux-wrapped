@@ -14,7 +14,7 @@ Nothing below happens until the owner says yes to this list. **Owner** marks a s
 ## 1. Supabase
 
 - [ ] **Owner.** Dashboard, project `cmux-wrapped` > Authentication > URL Configuration. Site URL: `https://cmux-wrapped.vercel.app`. Redirect URLs > Add URL: `https://cmux-wrapped.vercel.app/auth/callback`. Save
-- [ ] Apply the new migration (`supabase db push`), then run `supabase/tests/access.sql` and `supabase/tests/security.test.mjs` against the live project, and check the security advisor
+- [ ] Apply the new migration (`supabase db push`), then run `supabase/tests/access.sql` and `supabase/tests/security.test.mjs` against the live project, and check the security advisor. Then look for test data that a stopped run left, and delete only that: users `test-%@example.com`, shares with no profile, `rate_limits` keys `test:%`
 - [ ] **Owner**, after that last live test run, because its test users sign in by email. Authentication > Sign In / Providers > Email: off. GitHub stays on
 - [ ] **Owner.** Project Settings > API Keys > Legacy API Keys > Disable. The site uses only the new publishable and secret keys
 

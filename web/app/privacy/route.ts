@@ -1,8 +1,8 @@
 import { html, page } from "../../lib/page.ts";
+import { REPO, reportForm } from "../../lib/parts.ts";
 
 export const dynamic = "force-static";
 
-const REPO = "https://github.com/arushatre/cmux-wrapped";
 /** Everything in an upload. tests/landing.test.ts fails if the API takes a field that isn't here. */
 const UPLOAD = {
   "Dates": "the first and last day covered by the whole deck, and by the events, prompts and tokens in it",
@@ -79,7 +79,7 @@ ${Object.entries(UPLOAD).map(([name, what]) => html`<div><dt>${name}</dt><dd>${w
 <div class="pane ult">
 <h2>Lost the key, or have a question?</h2>
 <p>The key to your link is in <code>~/.cmux-wrapped/share.json</code>. If that file is gone and the link is attached to your account, delete it from <a href="/account">your account page</a>.</p>
-<p>If it isn’t attached, nothing proves that it’s yours, but you can ask the site’s owner to remove it. Send its address through GitHub’s <a href="${REPO}/security/advisories/new">private report form</a>, not a public issue, where everyone could open it.</p>
+<p>If it isn’t attached, nothing proves that it’s yours, but you can ask the site’s owner to remove it. Send its address through GitHub’s ${reportForm}, not a public issue, where everyone could open it.</p>
 <p>General questions are welcome as <a href="${REPO}/issues">issues</a>.</p>
 </div>
 </section>` });

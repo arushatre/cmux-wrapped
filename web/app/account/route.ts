@@ -3,12 +3,12 @@ import { boardsOpen } from "../../lib/boards.ts";
 import { db, rpc } from "../../lib/db.ts";
 import { siteUrl } from "../../lib/http.ts";
 import { html, page, pageRoute, type Html } from "../../lib/page.ts";
-import { ask, done, inviteLink, signInShares } from "../../lib/parts.ts";
+import { ask, done, inviteLink, reportForm, signInShares } from "../../lib/parts.ts";
 
-const NOTICES: Record<string, string> = {
-  failed: "You weren’t signed in. Try again.",
-  later: "Sign-in can’t be reached right now. Try again in a few minutes.",
-  over: "You’re not signed in any more. Sign in again to carry on.",
+const NOTICES: Record<string, Html> = {
+  failed: html`You weren’t signed in. Try again. If it keeps happening, write to the site’s owner through GitHub’s ${reportForm}.`,
+  later: html`Sign-in can’t be reached right now. Try again in a few minutes.`,
+  over: html`You’re not signed in any more. Sign in again to carry on.`,
 };
 
 const date = (time: string) => new Date(time).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).replaceAll(" ", "\u00a0");

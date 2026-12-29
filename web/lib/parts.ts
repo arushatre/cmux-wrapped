@@ -2,6 +2,10 @@
 import "server-only";
 import { html, type Html } from "./page.ts";
 
+export const REPO = "https://github.com/arushatre/cmux-wrapped";
+/** Where people write about something that isn't for a public issue. */
+export const reportForm = html`<a href="${REPO}/security/advisories/new">private report form</a>`;
+
 /** One thing a page for a secret link can show. Its script picks which. Headings take focus when they appear, so screen readers say them. */
 export const state = (name: string, colour: string, heading: string | Html, rest: Html, hidden = true) =>
   html`<section class="row one" data-state="${name}" ${hidden && html`hidden`}><div class="pane ${colour}">

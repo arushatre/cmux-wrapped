@@ -421,7 +421,7 @@ The public boards are `/leaderboard`, which is this week's focus time, and `/lea
 
 A friend board is `/boards/{id}`, and `/boards/{id}/{period}/{metric}` with the same names. Changing a board that is missing or somebody else's always gets the same 404 from the API too.
 
-Any other address on the site gets `app/[...missing]`, a 404 in the site's own look that does no database work. Next.js's own 404 page needs inline scripts and styles, which the policy forbids.
+Any other address on the site gets `app/[...missing]`, a 404 in the site's own look that does no database work. Next.js's own 404 page needs inline scripts and styles, which the policy forbids. It still answers at a few addresses Next.js keeps for itself (`/404`, `/_error`, `/_not-found` and unknown ones under `/_next/data`), without its styles.
 
 Share pages use a `noindex` tag and header. They are not blocked in `robots.txt`, because that could also stop the crawlers that fetch link previews.
 
@@ -471,7 +471,7 @@ A link nobody has visited can't be shown during an outage. It gets a short "try 
 | Reusing a claim link | One transaction checks, burns and attaches. Expires in an hour |
 | Tricking someone into claiming your numbers | The confirmation screen names the account and shows the numbers |
 | Being tricked into claiming someone else's link anyway | They keep its edit token, so they can change those numbers under your name later. Deleting the link on `/account` ends that, and so does claiming your own. `unshare` doesn't, because it deletes only the link your own Mac made |
-| Pretending to be another GitHub user | `user_metadata` is **never** used, because signed-in users can edit it. The name and id come from the GitHub identity record (*to prove:* a signed-in user can't edit that one). Sign-in is refused unless there is exactly one such record, and it is the one the profile was made with |
+| Pretending to be another GitHub user | `user_metadata` is **never** used, because signed-in users can edit it. The name and id come from the GitHub identity record (*to prove:* a signed-in user can't edit that one). Sign-in is refused unless there is exactly one such record, and it is the one the profile was made with. Somebody with two such records can never sign in, not even to delete their account, so the page for a failed sign-in links to the private report form |
 | Another website sending requests as you | `SameSite=Lax` cookies, plus an `Origin` check on every write that uses them |
 | Stealing a session with a script | HttpOnly cookies, a strict Content Security Policy, and no user-written text on any page |
 | Redirecting sign-in to a bad site | After sign-in, only a fixed list of our own paths is allowed |
