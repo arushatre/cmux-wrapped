@@ -1,4 +1,4 @@
-![Four cards from a sample deck, made from invented data](docs/sample.png)
+![Six cards from a sample deck of invented data, one after another: the opening card, workspaces used, a focus heatmap, time agents waited, agent time while you were elsewhere, and a personality with the main numbers](https://raw.githubusercontent.com/arushatre/cmux-wrapped/main/docs/demo.gif)
 
 # cmux Wrapped
 
@@ -145,4 +145,4 @@ The numbers are also saved to `~/.cmux-wrapped/stats.json`. Its format is versio
 
 ## Licence
 
-[MIT](LICENSE). The deck uses the [Anybody](https://github.com/Etcetera-Type-Co/Anybody) typeface under the [SIL Open Font License](src/cmux_wrapped/assets/OFL.txt). See [CONTRIBUTING](CONTRIBUTING.md) to help out.
+[MIT](LICENSE). The deck uses the [Anybody](https://github.com/Etcetera-Type-Co/Anybody) typeface under the [SIL Open Font License](src/cmux_wrapped/assets/OFL.txt). See [CONTRIBUTING](CONTRIBUTING.md) to help out, and the [changelog](CHANGELOG.md) for what's in each version.

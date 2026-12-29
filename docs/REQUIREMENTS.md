@@ -95,14 +95,14 @@ One line per requirement. When two conflict, the newest one wins.
 | --- | --- | --- | --- |
 | E1 | `docs/ARCHITECTURE.md`: diagrams, data flows, schema, threat model, failure cases, decisions; council on the online part only | verified | Read in full; all 6 diagrams rendered; cache and purge rules corrected in review. Items marked *to prove* are tracked in B, C and D |
 | E2 | Public GitHub repo, MIT license | verified | Public since the first commit, at the owner's request. Newer commits wait for the release checklist |
-| E3 | README opens with a demo GIF and the one-line command; has a privacy section | built | It opens with a still image. The GIF is missing |
+| E3 | README opens with a demo GIF and the one-line command; has a privacy section | built | GIF of the sample deck (325 KB), every card in it viewed. It shows on GitHub and PyPI only after the push, so check it then |
 | E4 | README and landing wording say "unless you choose to share" once `share` exists | verified | README, landing page, CONTRIBUTING, CLI help and package description read in full. Publish them only with the API live, because they describe `share` |
 | E5 | CONTRIBUTING and an issue template | verified | Both present; the network and upload rules were updated for `share` |
-| E6 | Changelog | missing | |
+| E6 | Changelog | verified | `CHANGELOG.md` read in full against the CLI. Add the date at release |
 | E7 | CI on macOS with the oldest and newest supported Python | verified | Green on 3.9 and 3.15 for the first commit |
 | E8 | PyPI release from a version tag with Trusted Publishing; name is free | built | Workflow written, never run. The name returned 404 on PyPI on 2026-12-28 |
 | E9 | Landing page: sample deck, command, leaderboard, GitHub link | built | Live without the leaderboard |
-| E10 | `docs/LAUNCH.md`: 20-second shot list, 3 X posts, LinkedIn, Show HN; casual, no invented numbers | missing | |
+| E10 | `docs/LAUNCH.md`: 20-second shot list, 3 X posts, LinkedIn, Show HN; casual, no invented numbers | verified | Read in full: shot list, 3 X posts, LinkedIn, Show HN; no invented numbers. Lines that depend on sharing or the boards are tagged, to cut if those are not live |
 | E11 | Homebrew tap as another way to install | missing | After PyPI, because it installs that release |
 | E12 | `SECURITY.md` with a working private report route | built | GitHub private vulnerability reporting is reported off, so the route may not work yet |
 | E13 | Unofficial community project; no cmux or Spotify logos | built | Said in the README and CLI. Recheck on the website |
