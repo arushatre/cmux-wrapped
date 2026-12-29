@@ -5,7 +5,8 @@ Bug reports and pull requests are welcome. For a bug, please include the output 
 ```
 PYTHONPATH=src python3 -m unittest discover -s tests -t .    # the tests
 PYTHONPATH=src python3 -m cmux_wrapped --demo                # the sample deck
-python3 scripts/build_docs.py                                # after changing the template or sample
+(cd web && npm ci && npm run deck)                           # after changing web/deck: rebuilds the file that the package ships
+python3 scripts/build_docs.py                                # after that, or after changing the sample
 scripts/new_user_test.sh                                     # the built package, in a throwaway home
 ```
 

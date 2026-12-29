@@ -146,4 +146,4 @@ The numbers are also saved to `~/.cmux-wrapped/stats.json`. Its format is versio
 
 ## Licence
 
-[MIT](LICENSE). The deck uses the [Anybody](https://github.com/Etcetera-Type-Co/Anybody) typeface under the [SIL Open Font License](src/cmux_wrapped/assets/OFL.txt). See [CONTRIBUTING](CONTRIBUTING.md) to help out, and the [changelog](CHANGELOG.md) for what's in each version.
+[MIT](LICENSE). The deck uses the [Geist](https://github.com/vercel/geist-font) typefaces under the [SIL Open Font License](src/cmux_wrapped/assets/OFL.txt), and [React](https://react.dev) under the [MIT licence](src/cmux_wrapped/assets/React-LICENSE.txt). See [CONTRIBUTING](CONTRIBUTING.md) to help out, and the [changelog](CHANGELOG.md) for what's in each version.
