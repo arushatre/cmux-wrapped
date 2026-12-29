@@ -1,0 +1,9 @@
+/* The look shared by the deck and the website. charts.ts has the same colours as numbers. */
+:root {
+  --bg: #0A0A0A; --surface: #141416; --border: #262626; --text: #EDEDED; --muted: #A3A3A3; --accent: #0091FF;
+  --gradient: #12C7F5, #2D8CFF, #6C5CFF;
+  --gradient-text: #12C7F5, #2D8CFF, #8F83FF; /* A lighter violet, for 4.5:1 on the dark surfaces and inside the halo. */
+  --on-accent: #000; /* White is 3.2:1 on the accent. Black is 4.6:1 or better on it and everywhere on the gradient. */
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --sans: "Geist", system-ui, sans-serif; --mono: "Geist Mono", ui-monospace, monospace;
+}
