@@ -7,7 +7,7 @@ import threading
 import time
 from pathlib import Path
 
-from cmux_wrapped import collect
+from cmux_wrapped import collect, socketclient, sources
 from tests.fake_cmux import FakeCmux
 from tests.helpers import Home, at, utc
 
@@ -307,11 +307,23 @@ class CollectTest(Home):
         self.write(main, [message(1)])
         p = self.poller()
         p.tick(t)
+        p.tick(t + 86400)  # nothing new, so no row
         self.write(main, [message(2)])  # m1's lines are gone, m2 is new
-        p.tick(t + 86400)
+        p.tick(t + 2 * 86400)
         rows = [json.loads(line) for line in (self.data / "sessions.jsonl").read_text().splitlines()]
         self.assertEqual([[m[0] for m in r["messages"]] for r in rows], [["m1"], ["m2"]])
         self.assertNotIn("secret", json.dumps(rows))
+
+    def test_a_message_logged_in_parts_keeps_its_final_count(self):
+        t = at("2026-03-02 09:00:00")
+        self.write(self.home / ".claude" / "projects" / "p" / "s1.jsonl", [
+            {"type": "assistant", "timestamp": utc(t), "message": {"id": "m", "model": "x", "usage": {"output_tokens": n}}}
+            for n in (3, 40, 40)])
+        self.assertEqual(sources.read_tokens({"s1"})["m"][3][1], 40)
+
+    def test_an_error_reply_counts_as_refused(self):
+        with self.assertRaises(socketclient.Refused):
+            socketclient.parse(b'{"id": "x", "ok": false, "error": {"code": "denied"}}\n')
 
     def test_a_slow_daily_scan_is_not_sleep(self):
         t = at("2026-03-02 09:00:00")

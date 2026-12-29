@@ -56,9 +56,10 @@ class CliTest(Home):
         self.assertEqual((self.home / ".cmux-wrapped" / "deck.html").stat().st_mode & 0o777, 0o600)
 
     def test_folder_name_cannot_break_out_of_the_page(self):
-        self.write_events([self.hook("2026-03-02 09:00:00", "UserPromptSubmit", request="a", cwd="/w/</script><b>")])
+        self.write_events([self.hook("2026-03-02 09:00:00", "UserPromptSubmit", request="a", cwd="/w/<!--<script>")])
         self.run_cli("--year", "2026")
-        self.assertEqual(self.stats("deck.html")["stats"]["projects"]["list"][0]["name"], "script><b>")
+        self.assertEqual(self.stats("deck.html")["stats"]["projects"]["list"][0]["name"], "<!--<script>")
+        self.assertNotIn("<!--<script>", (self.home / ".cmux-wrapped" / "deck.html").read_text())
 
     def test_empty_year_says_when_logs_start(self):
         self.write_events([self.event("2026-03-02 09:00:00", "workspace.selected", ws="W1")])
@@ -120,6 +121,7 @@ class CliTest(Home):
         os.environ["CMUX_SOCKET_PATH"] = str(self.home / ".local/state/cmux/cmux.sock")  # the default: not pinned
         p = agents.plist("stream")
         self.assertTrue(Path(p["ProgramArguments"][0]).is_absolute())
+        self.assertEqual(p["Umask"], 0o077)
         self.assertEqual(p["EnvironmentVariables"], {"HOME": str(self.home), "CLAUDE_CONFIG_DIR": "/custom/claude"})
         os.environ["CMUX_SOCKET_PATH"] = "/custom/s"
         self.assertEqual(agents.plist("poller")["EnvironmentVariables"]["CMUX_SOCKET_PATH"], "/custom/s")

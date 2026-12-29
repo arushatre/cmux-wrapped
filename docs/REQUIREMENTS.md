@@ -1,0 +1,129 @@
+# Requirements
+
+One line per requirement. When two conflict, the newest one wins.
+
+**Status:** `missing`, `building`, `built` (code exists, not fully proven), `verified` (the reviewer saw it work), `needs owner` (blocked on a step only the owner can take).
+**Proof** says what was seen. "Mutation" means the code was broken on purpose and a test failed. Numbers from real logs are never written here.
+
+## A. Local app
+
+| ID | Requirement | Status | Proof |
+| --- | --- | --- | --- |
+| A1 | One command builds a deck from the logs cmux already has, with no setup | verified | `scripts/new_user_test.sh`: built wheel, clean environment, home folder with a space |
+| A2 | Python 3.9+, standard library only | built | `dependencies = []`; CI passed on 3.9 and 3.15 for the first commit. Later commits not run in CI yet |
+| A3 | `install` explains, asks, then starts two independent launchd jobs | verified | New-user test with real launchd and separate labels; asking first is covered by `test_install_asks_first` |
+| A4 | `install` from a temporary uvx copy is refused, with instructions | verified | New-user test |
+| A5 | Event stream loses and repeats nothing when killed, restarted or gapped | built | Tests kill the real process repeatedly; mutations caught. Not yet killed under launchd on a real Mac |
+| A6 | If the socket refuses access, follow cmux's log on disk | built | `test_refused_socket_follows_the_disk_log` |
+| A7 | 45 s workspace poller; writes only changes; a missed stretch reads as asleep | built | Tests and mutations |
+| A8 | Daily backup of hook sessions and transcript token counts before they are pruned | built | `save_sessions`; tests and mutations. Needs the poller to be installed |
+| A9 | Logs archive per local year | built | `test_new_year_archives_and_late_events_go_to_their_own_year` |
+| A10 | Sleep and away time are never focus; agents working alone are never the user | built | Tests; mutations on both rules caught |
+| A11 | Cards: workspaces, peak open, focus, longest block, heatmap, busiest day, switches, prompts, agents, most agents at once, tokens, top projects, personality | verified | Every card viewed at 1440x900 and 390x844 in the sample deck; the real deck rendered at both sizes with no overflow or errors |
+| A12 | Extra cards from the council: agent hours, longest run, elsewhere, tools and subagents, streak, Claude models | verified | Same |
+| A13 | Card: approvals and denials, with median response time | building | Median exists. No decision was recorded in the logs available, so this can only be proven on fixtures |
+| A14 | Card: time agents waited on the user | building | |
+| A15 | Card: most neglected workspace | building | |
+| A16 | Cards without enough data are skipped; the real date range is shown; numbers are never invented | built | Tests; the real deck states its range |
+| A17 | Three headline stats match a separate count from the raw logs | verified | Workspaces, switches and tool calls matched an independent script exactly |
+| A18 | `--year`, `--month`, `--demo`, `--with-zsh`, `--share` | built | Tests; `--demo` run by hand |
+| A19 | `status`, `doctor` (no personal data), `uninstall`, `uninstall --purge` | verified | New-user test |
+| A20 | Every card saves as a 1080x1920 PNG, names hidden by default | verified | All images exported in Chrome and WebKit; text drawn on the canvas checked for names |
+| A21 | One 1080x1350 summary image | verified | Exported in both engines |
+| A22 | Works offline; the deck makes no network request; no telemetry | verified | Browser recorded no request; the only socket in the code is cmux's local one. Recheck once `share` exists |
+| A23 | Never writes to `~/.cmuxterm` or a Claude folder, or changes the socket mode | built | New-user test compares the log's checksum. Claude folder is opened read-only in code |
+| A24 | No prompt text, command arguments or file contents are saved | verified | Allowlist in `sanitize.py`; new-user test searches for a planted prompt; mutation caught |
+| A25 | Data folder 700, files 600 | verified | New-user test; tests |
+| A26 | Clear errors with a next step, no stack traces: no cmux, no logs, one day, huge history | built | Tests. Huge history not timed |
+| A27 | Tests for duplicates, half-written lines, restarts, gaps, sleep, time zones, no Claude Code, empty logs | built | 22 of 22 deliberate breaks are caught, after filling 5 gaps the review found |
+| A28 | Works for any agent cmux reports | built | Tests with several agents; only one agent seen in real logs |
+| A29 | Keyboard, click and swipe navigation; reduced motion | built | Arrow keys and reduced motion driven in Chrome. Swipe not driven yet |
+
+## B. Share links
+
+| ID | Requirement | Status | Proof |
+| --- | --- | --- | --- |
+| B1 | `share` prints the exact JSON, asks, uploads, returns a short link; no account | missing | Draft on a local branch, for a different backend |
+| B2 | Nothing uploads without `share` and a yes | missing | |
+| B3 | Upload is built from an allowlist: numbers, date range, agent types, personality, schema version | missing | |
+| B4 | Never sends workspace, project or folder names, prompts, commands or raw events | missing | |
+| B5 | Heatmap is off by default, because it reveals a daily schedule | missing | |
+| B6 | Sharing again updates the same link | missing | |
+| B7 | `unshare` deletes it, and the link stops working | missing | |
+| B8 | Share page is a web version of the deck, with a "Get yours" command | missing | |
+| B9 | Each share has its own preview image for X, iMessage and Discord | missing | |
+| B10 | Share pages are noindex | missing | |
+| B11 | Visited share pages load when the database is down; delete clears the cache | missing | |
+
+## C. Leaderboard
+
+| ID | Requirement | Status | Proof |
+| --- | --- | --- | --- |
+| C1 | Opt-in, through a one-time claim link and GitHub sign-in | missing | Needs a GitHub OAuth app from the owner |
+| C2 | Shows only the GitHub username and avatar | missing | |
+| C3 | Boards for focus time, peak workspaces, prompts and most agents at once | missing | |
+| C4 | Each board for this week and this year | missing | The upload must carry both periods |
+| C5 | Friend boards: create, invite link, compare only with members | missing | |
+| C6 | The owner can remove members; anyone can leave | missing | |
+| C7 | Boards are labelled "self-reported" | missing | |
+| C8 | Impossible values are rejected, such as over 24 focus hours in a day | missing | |
+| C9 | The site owner can hide an entry | missing | |
+
+## D. Backend and security
+
+| ID | Requirement | Status | Proof |
+| --- | --- | --- | --- |
+| D1 | Next.js on Vercel; a new free Supabase project named `cmux-wrapped`; no other project is reused, paused or upgraded | missing | |
+| D2 | Tables: shares, profiles, leaderboard_entries, friend_boards, friend_board_members; migrations in the repo | missing | |
+| D3 | Row Level Security on every table, no public policies; all access through the API | missing | |
+| D4 | New publishable and secret keys; the secret key only in Vercel; no keys in the Python package | missing | |
+| D5 | The publishable key can't read or write any table, signed out or signed in | missing | |
+| D6 | One user can't change another's data | missing | |
+| D7 | Unguessable link ids; delete and claim tokens stored only as hashes; claim token in the URL fragment | missing | |
+| D8 | Tokens can't be reused | missing | |
+| D9 | Every field validated; upload size capped; oversized, fake and extra fields rejected | missing | |
+| D10 | Rate limit by IP without storing raw IPs | missing | |
+| D11 | Website users can delete their account and all their data | missing | |
+| D12 | Plain-language privacy page | missing | |
+| D13 | Daily health check queries the database and alerts the owner on failure | missing | |
+| D14 | With the database unreachable, the local app works and visited links load | missing | |
+| D15 | No prompts, commands, project names or secrets in uploads, logs, the repo or git history | built | Searched every commit on `main` for home paths, email and key patterns: none. Repeat before release |
+
+## E. Launch
+
+| ID | Requirement | Status | Proof |
+| --- | --- | --- | --- |
+| E1 | `docs/ARCHITECTURE.md`: diagrams, data flows, schema, threat model, failure cases, decisions; council on the online part only | building | |
+| E2 | Public GitHub repo, MIT license | verified | Public since the first commit, at the owner's request. Newer commits wait for the release checklist |
+| E3 | README opens with a demo GIF and the one-line command; has a privacy section | built | It opens with a still image. The GIF is missing |
+| E4 | README and landing wording say "unless you choose to share" once `share` exists | missing | |
+| E5 | CONTRIBUTING and an issue template | built | CONTRIBUTING says "no network requests"; update it with `share` |
+| E6 | Changelog | missing | |
+| E7 | CI on macOS with the oldest and newest supported Python | verified | Green on 3.9 and 3.15 for the first commit |
+| E8 | PyPI release from a version tag with Trusted Publishing; name is free | built | Workflow written, never run. The name returned 404 on PyPI on 2026-12-28 |
+| E9 | Landing page: sample deck, command, leaderboard, GitHub link | built | Live without the leaderboard |
+| E10 | `docs/LAUNCH.md`: 20-second shot list, 3 X posts, LinkedIn, Show HN; casual, no invented numbers | missing | |
+| E11 | Homebrew tap as another way to install | missing | After PyPI, because it installs that release |
+| E12 | `SECURITY.md` with a working private report route | built | GitHub private vulnerability reporting is reported off, so the route may not work yet |
+| E13 | Unofficial community project; no cmux or Spotify logos | built | Said in the README and CLI. Recheck on the website |
+| E14 | Stay on free plans | built | No backend exists yet. Check each service when it is created |
+| E15 | One release checklist, then the owner's yes, before anything more goes public | building | `main` is ahead of GitHub and not pushed |
+| E16 | Order after the yes: repo, site, PyPI, then test the published version | missing | |
+
+## F. End-to-end checks
+
+| ID | Requirement | Status | Proof |
+| --- | --- | --- | --- |
+| F1 | Built package works from try to uninstall in a clean environment | verified | `scripts/new_user_test.sh`, including launchd |
+| F2 | Live: share, open signed out, preview image, claim, join a board, join a friend board from a second account, update, unshare, delete the account | missing | Needs a second GitHub account from the owner |
+| F3 | Security tests for D5, D6, D8 and D9 | missing | |
+| F4 | Every page and card viewed at laptop and phone sizes, no overflow or console errors | building | Deck done. Website pages don't exist yet |
+| F5 | `uvx cmux-wrapped` works from PyPI on a clean setup | needs owner | The PyPI account's email must be verified, then the publisher added |
+| F6 | A fresh reviewer who built none of it checks the code against this file | missing | |
+| F7 | All tests pass from a clean install | building | |
+
+## Later (ideas, not being built)
+
+- Badges and month-by-month comparisons
+- A double-click Mac app (needs a paid Apple account)
+- A dashboard on top of `stats.json`
