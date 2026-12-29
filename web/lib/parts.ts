@@ -12,7 +12,7 @@ ${rest}
 
 export const signInShares = html`<div class="pane ult">
 <h2>What signing in shares</h2>
-<p>Your GitHub name and picture. GitHub also sends your email address, which is stored with the sign-in and never shown.</p>
+<p>Your GitHub name and picture. GitHub also sends your email address and basic profile details. They’re kept with the sign-in, and the email address is never shown.</p>
 </div>`;
 
 /** What can't be undone asks first, in a dialog, and then says what happened. A button with data-ask opens it. */

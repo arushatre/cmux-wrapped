@@ -16,7 +16,7 @@ async function on(day: string, env = {}) {
   const database = await gate(), site = await keeping(database, { TODAY: `${day}T12:00:00Z`, ...env }, app);
   const get = async (place: string) => {
     const reply = await fetch(site.url + place), text = await reply.text();
-    const rows = [...text.matchAll(/<tr[^>]*><td>(\d+)<\/td>.*?>@([^<]+)<\/a><small>([^<]*)<\/small>.*?<td>([^<]*)<\/td><\/tr>/g)].map(([, ...cells]) => cells.map((cell) => cell.replaceAll("\u00a0", " ")));
+    const rows = [...text.matchAll(/<tr[^>]*><td role="cell">(\d+)<\/td>.*?>@([^<]+)<\/a><small>([^<]*)<\/small>.*?<td role="cell">([^<]*)<\/td><\/tr>/g)].map(([, ...cells]) => cells.map((cell) => cell.replaceAll("\u00a0", " ")));
     return { status: reply.status, headers: reply.headers, text, rows, names: rows.map(([, name]) => name) };
   };
   return { ...site, database, get };

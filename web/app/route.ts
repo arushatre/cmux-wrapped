@@ -55,7 +55,7 @@ ${boardsOpen() && boards}
 <section class="row keep">
 <div class="pane vir">
 <h2>Keep it running for a fuller deck</h2>
-<p>cmux deletes its event log after about 32 MB, which can be a week for a busy user. Two small background jobs can save the counts before they go.</p>
+<p>cmux deletes its event log after about 32&nbsp;MB, which can be a week for a busy user. Two small background jobs can save the counts before they go.</p>
 <pre>uv tool install ${COMMAND.replace("uvx ", "")}
 cmux-wrapped install</pre>
 <p class="small">It shows what it will add and store, then asks. <code>cmux-wrapped uninstall</code> turns it off.</p>

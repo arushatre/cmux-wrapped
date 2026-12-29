@@ -10,7 +10,7 @@ addEventListener("hashchange", () => location.reload());
 const { failed, post, press, show } = await import("/site.js");
 const token = sessionStorage.getItem("claim"), $ = (id) => document.getElementById(id);
 
-const date = (day) => new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+const date = (day) => new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).replace(" ", "\u00a0");
 const time = (seconds) => {
   const hours = Math.floor(seconds / 3600), minutes = Math.floor(seconds / 60) % 60;
   return [hours && `${hours}\u00a0h`, (minutes || !hours) && `${minutes}\u00a0min`].filter(Boolean).join(" ");

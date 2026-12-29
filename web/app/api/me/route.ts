@@ -18,7 +18,7 @@ export const DELETE = route(async (request) => {
   const [link] = await db("GET", `shares?profile_id=eq.${id}&select=id`);
   await deleteUser(id);
   const reply = await saved(link ? clearShare(link.id) : clearBoards(),
-    "Your account and its data are deleted, but stored copies couldn't be cleared. Your page may still show for up to an hour.");
+    "Your account and its data are deleted, but stored copies couldn't be cleared. Your page may still open until the site rechecks it, on a visit an hour or more later.");
   reply.headers.append("Set-Cookie", cookie("session", "", 0));
   return reply;
 });

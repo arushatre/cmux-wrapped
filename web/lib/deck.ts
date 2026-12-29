@@ -24,8 +24,14 @@ export const PERSONALITIES = new Map([...template.matchAll(/^ +"([a-z-]+)": \["(
 
 /** Shared with pages/_document.tsx, so one hash allows both. */
 export const STYLE = `
-body { margin: 0; min-height: 100vh; display: grid; place-content: center; padding: 24px; box-sizing: border-box; background: #1A1026; color: #F1EDFA; font: 18px/1.5 system-ui, sans-serif; }
+body { margin: 0; min-height: 100vh; display: flex; padding: 6px; box-sizing: border-box; background: #1A1026; color: #1A1026; font: 18px/1.5 system-ui, sans-serif; }
+#__next { display: contents; }
+main { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; padding: clamp(24px, 3.4vw, 52px); background: #F8B62D; }
+h1 { margin: 0; font-size: clamp(32px, 4.3vw, 64px); line-height: 1.05; letter-spacing: -.02em; text-wrap: balance; }
+p { margin: 24px 0 0; }
 code { display: block; font-size: 16px; overflow-wrap: anywhere; }
+a { color: inherit; text-underline-offset: 3px; }
+a:focus-visible { outline: 3px solid; outline-offset: 3px; }
 `;
 
 export const MISSING = `<!doctype html>
@@ -41,6 +47,7 @@ export const MISSING = `<!doctype html>
 <main>
 <h1>There is no cmux Wrapped at this address.</h1>
 <p>Make your own: <code>${COMMAND}</code></p>
+<p><a href="/">What is cmux Wrapped?</a></p>
 </main>
 </body>
 </html>

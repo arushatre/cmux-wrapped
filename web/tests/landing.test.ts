@@ -28,6 +28,15 @@ test("the landing and privacy pages are public, with the strict policy and nothi
   }
 });
 
+test("an address that nothing has is a 404 page like the others, with nothing inline and never stored", async () => {
+  for (const place of ["/nope", "/nope/deeper", "/privacy/nope"]) {
+    const { status, text, header } = await get(place);
+    assert.deepEqual([status, header("content-security-policy"), header("cache-control")], [404, STRICT, "no-store"], place);
+    assert.match(text, /There’s no page here\..*href="\/"/s, place);
+    assert.doesNotMatch(text, /<style|<script|\sstyle=/i, place);
+  }
+});
+
 test("every page's footer links to the privacy page and the source", async () => {
   for (const place of ["/", "/privacy", "/leaderboard", "/claim", "/account"])
     assert.match((await get(place)).text, /<footer>.*href="\/privacy".*href="https:\/\/github\.com\/arushatre\/cmux-wrapped".*<\/footer>/, place);

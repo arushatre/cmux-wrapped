@@ -1,5 +1,5 @@
 import { avatar, signedIn } from "../../lib/auth.ts";
-import { boardsOpen, closedPage, deadInvite } from "../../lib/boards.ts";
+import { boardsOpen, closedPage } from "../../lib/boards.ts";
 import { html, page, pageRoute } from "../../lib/page.ts";
 import { signInShares, state } from "../../lib/parts.ts";
 
@@ -39,7 +39,7 @@ ${seen}
 </div>
 </section>
 ${state("member", "vir", html`You’re already on <span data-board></span>.`, html`<p><a id="board" href="/account">Go to the board</a></p>`)}
-${state("used", "orc", "This invite is no good any more.", html`<p>${deadInvite().message}</p><p><a href="/account">Your account</a></p>`)}
+${state("used", "orc", "This invite is no good any more.", html`<p>Ask the board’s owner for a new one.</p><p><a href="/account">Your account</a></p>`)}
 ${state("trouble", "orc", "That didn’t work.", html`<p id="trouble"></p><p><button type="button" id="again">Try again</button></p>`)}
 ${none}` });
 });

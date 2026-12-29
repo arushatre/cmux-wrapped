@@ -25,7 +25,7 @@ const friendBoards = (boards: Board[]) => html`<div class="pane vir wide">
 <h2>Friend boards</h2>
 ${boards.length ? html`<ul class="boards">
 ${boards.map(({ id, name, members }) => html`<li><a href="/boards/${id}">${name}</a> <span class="small">${members === 1 ? "Only you so far" : `${members} people`}</span></li>
-`)}</ul>` : html`<p>None yet. Create one and send people its invite link. Only they can see it, and they need a GitHub account.</p>`}
+`)}</ul>` : html`<p>None yet. Create one and send people its invite link. Only the people on it can see it, and joining takes a GitHub account.</p>`}
 ${boards.filter(({ mine }) => mine).length < 10 ? html`<p class="buttons"><button type="button" id="create">Create a friend board</button></p>
 <p id="made" role="status"></p>` : html`<p>You own 10 boards, which is the most. Delete one to make another.</p>`}
 </div>`;
@@ -34,7 +34,7 @@ const account = (person: Person, link?: Link, boards?: Board[]) => html`<section
 <div class="pane mar who">
 <img class="face" src="${avatar(person)}" alt="" width="80" height="80">
 <h1 class="name">@${person.username}</h1>
-<p>You’re signed in with GitHub. It lasts an hour.</p>
+<p>You’re signed in with GitHub. A sign-in lasts an hour.</p>
 <p class="buttons"><button type="button" data-signout>Sign out</button></p>
 <p id="message" role="status"></p>
 </div>
@@ -65,13 +65,14 @@ ${inviteLink}
 </div></section>`}
 ${ask("delete-account", "/api/me", "Delete your account?", html`<p>This can’t be undone. It deletes:</p>
 <ul>
-<li>your profile, and the email address GitHub sent</li>
+<li>your profile, your sign-in and the email address kept with it</li>
 <li>your link and its page</li>
 <li>your numbers on every board</li>
 <li>friend boards you own, for everyone on them</li>
 <li>your place on other people’s boards</li>
 </ul>
-<p>A link that another Mac’s link replaced isn’t attached to you any more, so it stays online. Only <code>cmux-wrapped unshare</code> on that Mac removes it.</p>`, "Delete my account")}
+<p>A link that another Mac’s link replaced isn’t attached to you any more, so it stays online. Only <code>cmux-wrapped unshare</code> on that Mac removes it.</p>
+<p>Supabase, which runs the sign-in, and Vercel keep logs of their own. Deleting here doesn’t reach those.</p>`, "Delete my account")}
 ${done("delete-account", "Your account is deleted.", "Everything on the list is gone, and you’re signed out. Decks on your Mac are untouched.", html`<a href="/account">Back to sign-in</a>`)}`;
 
 export const GET = pageRoute(async (request) => {

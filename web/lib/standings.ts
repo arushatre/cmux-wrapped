@@ -57,10 +57,10 @@ ${picks("when", "When", Object.entries(periods).map(([other, { name }]) => ({ na
 /** Friend boards also list people without a number, who have no rank. */
 export type Row = { rank: number | null; github_id: number; username: string; value: number | null; from_day: string; to_day: string; updated_at: string };
 
-/** The ranking itself, for any rows that are already in order. `label` is the id of its heading. */
-export const table = (rows: Row[], metric: Metric, label: string) => html`<table class="ranks" aria-labelledby="${label}">
-<thead><tr><th scope="col">Rank</th><th scope="col">Who</th><th scope="col">${METRICS[metric].name}</th></tr></thead>
-<tbody>
-${rows.map((row) => html`<tr${row.rank === null ? html` class="none"` : row.rank <= 3 && html` class="top${row.rank}"`}><td>${row.rank}</td><th scope="row"><div><img src="${avatar(row)}" alt="" width="48" height="48" loading="lazy"><p><a href="https://github.com/${row.username}">@${row.username}</a>${row.value !== null && html`<small>${span(row.from_day, row.to_day)}, updated ${date(row.updated_at)}</small>`}</p></div></th><td>${row.value === null ? "no data" : METRICS[metric].format(row.value)}</td></tr>
+/** The ranking itself, for any rows that are already in order. `label` is the id of its heading. The roles are what a table has by itself until CSS lays its rows out as grids. */
+export const table = (rows: Row[], metric: Metric, label: string) => html`<table class="ranks" role="table" aria-labelledby="${label}">
+<thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Rank</th><th scope="col" role="columnheader">Who</th><th scope="col" role="columnheader">${METRICS[metric].name}</th></tr></thead>
+<tbody role="rowgroup">
+${rows.map((row) => html`<tr role="row"${row.rank === null ? html` class="none"` : row.rank <= 3 && html` class="top${row.rank}"`}><td role="cell">${row.rank}</td><th scope="row" role="rowheader"><div><img src="${avatar(row)}" alt="" width="48" height="48" loading="lazy"><p><a href="https://github.com/${row.username}">@${row.username}</a>${row.value !== null && html`<small>${span(row.from_day, row.to_day)}, updated ${date(row.updated_at)}</small>`}</p></div></th><td role="cell">${row.value === null ? "no data" : METRICS[metric].format(row.value)}</td></tr>
 `)}</tbody>
 </table>`;

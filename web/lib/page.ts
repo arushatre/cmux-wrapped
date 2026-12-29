@@ -37,7 +37,7 @@ ${script && html`<noscript><p class="bar">This page needs JavaScript.</p></noscr
 <main>
 ${body}
 </main>
-<footer><span>An unofficial community project, not affiliated with cmux.</span><a href="/privacy">Privacy</a><a href="https://github.com/arushatre/cmux-wrapped">Source on GitHub</a><span>MIT licence</span></footer>
+<footer><span><a href="/">cmux Wrapped</a> is an unofficial community project, not affiliated with cmux.</span><a href="/privacy">Privacy</a><a href="https://github.com/arushatre/cmux-wrapped">Source on GitHub</a><span>MIT licence</span></footer>
 </body>
 </html>
 `;

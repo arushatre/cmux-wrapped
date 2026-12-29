@@ -43,7 +43,7 @@ const renew = (who: Person, at: string) => who.post(`/api${at}/invite`);
 const members = async (id: string) => (await db("GET", `friend_board_members?board_id=eq.${id}&select=profile_id`)).map((row: any) => row.profile_id).sort();
 const stored = async (id: string) => [await db("GET", `friend_boards?id=eq.${id}&select=*`), await members(id)];
 const ids = (...all: Person[]) => all.map(({ id }) => id).sort();
-const rows = (text: string) => [...text.matchAll(/<tr[^>]*><td>(\d*)<\/td>.*?>@([^<]+)<\/a>(.*?)<\/p>.*?<td>([^<]*)<\/td><\/tr>/g)].map(([, rank, name, days, value]) => [rank, name, value, days.length > 0]);
+const rows = (text: string) => [...text.matchAll(/<tr[^>]*><td role="cell">(\d*)<\/td>.*?>@([^<]+)<\/a>(.*?)<\/p>.*?<td role="cell">([^<]*)<\/td><\/tr>/g)].map(([, rank, name, days, value]) => [rank, name, value, days.length > 0]);
 
 test("the whole path: create, look, join, and see each other", async () => {
   const [ann, bob] = await people(2);

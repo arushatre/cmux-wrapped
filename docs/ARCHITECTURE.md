@@ -419,6 +419,8 @@ The public boards are `/leaderboard`, which is this week's focus time, and `/lea
 
 A friend board is `/boards/{id}`, and `/boards/{id}/{period}/{metric}` with the same names. Changing a board that is missing or somebody else's always gets the same 404 from the API too.
 
+Any other address on the site gets `app/[...missing]`, a 404 in the site's own look that does no database work. Next.js's own 404 page needs inline scripts and styles, which the policy forbids.
+
 Share pages use a `noindex` tag and header. They are not blocked in `robots.txt`, because that could also stop the crawlers that fetch link previews.
 
 ## 8. Caching
@@ -494,7 +496,7 @@ The privacy page mentions the email address, although nothing displays it, and s
 | The reply to `share` is lost | Running it again updates the same link |
 | The database is down or paused | Visited links and public boards load (see the [limit](#8-caching)). One that nobody has visited yet says to try later, and that reply is never stored. New links, friend boards and sign-in say to try later. `/api/health` returns 503 and the owner is alerted |
 | `unshare` deletes the row but can't clear the cache | An error, not "Deleted". Retrying clears it; otherwise the hourly recheck does |
-| Deleting from `/account` works but the cache can't be cleared | "Deleted, but your page may still show for up to an hour". Nothing is left that names the link, so it can't be retried; the hourly recheck removes the page |
+| Deleting from `/account` works but the cache can't be cleared | "Deleted, but your page may still open until the site rechecks it, on a visit an hour or more later". Nothing is left that names the link, so it can't be retried. The first visit after an hour still gets the old page and starts the recheck, which removes it |
 | Supabase is down during a delete from `/account` | An error, and nothing is deleted. If only the reply was lost, the account may be gone: trying again then says "not signed in any more" |
 | A page is being built while its link is deleted | The old page could be cached just after the clear. The hourly recheck removes it. A public board read at the moment of a change can keep the old rows the same way, for 5 minutes |
 | `unshare` gets a 404 | It counts as a failure and the key is kept. Our API says yes for a link that is already gone, so a 404 means the API itself isn't there |

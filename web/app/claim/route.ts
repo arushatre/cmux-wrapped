@@ -1,5 +1,5 @@
 import { avatar, signedIn } from "../../lib/auth.ts";
-import { boardsOpen, closedPage, usedClaim } from "../../lib/boards.ts";
+import { boardsOpen, closedPage } from "../../lib/boards.ts";
 import { html, page, pageRoute } from "../../lib/page.ts";
 import { signInShares, state } from "../../lib/parts.ts";
 
@@ -41,7 +41,7 @@ ${state("start", "mar", "Looking at the link…", html``, false)}
 </div>
 </section>
 ${state("done", "vir", html`Attached to <span class="name">@${person.username}</span>`, html`<p id="listed"></p><p class="links"><a id="link" href="/account">See your link</a><a href="/account">Your account</a></p>`)}
-${state("used", "orc", "This link is spent.", html`<p>${usedClaim().message}</p><p><a href="/account">Your account</a></p>`)}
+${state("used", "orc", "This link is spent.", html`<p>It was used or replaced, or it has expired. Run <code>cmux-wrapped share</code> again for a new one.</p><p><a href="/account">Your account</a></p>`)}
 ${state("trouble", "orc", "That didn’t work.", html`<p id="trouble"></p><p><button type="button" id="again">Try again</button></p>`)}
 ${none}` });
 });

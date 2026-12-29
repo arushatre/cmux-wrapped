@@ -10,5 +10,5 @@ export const DELETE = route(async (request) => {
   // As for the command-line tool, the row goes first. Otherwise a visit in between would store the page again.
   if (link) await db("DELETE", `shares?id=eq.${link.id}&profile_id=eq.${id}`);
   return saved(link ? clearShare(link.id) : Promise.resolve(),
-    "Your link is deleted, but stored copies couldn't be cleared. The page may still show for up to an hour.");
+    "Your link is deleted, but stored copies couldn't be cleared. The page may still open until the site rechecks it, on a visit an hour or more later.");
 });

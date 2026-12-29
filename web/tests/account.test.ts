@@ -177,8 +177,8 @@ test("when stored copies can't be cleared, the reply says what is done and what 
   writeFileSync(broken, "");
   try {
     const off = await list(ann.me, false, noted), link = await remove(ann.me, "/api/me/share", noted), account = await remove(bob.me, "/api/me", noted);
-    for (const [reply, words] of [[off, /^That is saved, but .* up to five minutes\.$/], [link, /^Your link is deleted, but .* up to an hour\.$/],
-      [account, /^Your account and its data are deleted, but .* up to an hour\.$/]] as const) {
+    for (const [reply, words] of [[off, /^That is saved, but .* up to five minutes\.$/], [link, /^Your link is deleted, but .* until the site rechecks it, on a visit an hour or more later\.$/],
+      [account, /^Your account and its data are deleted, but .* until the site rechecks it, on a visit an hour or more later\.$/]] as const) {
       refused(reply, 424);
       assert.match(reply.data.error, words);
     }
