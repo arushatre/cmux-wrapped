@@ -54,7 +54,10 @@ def stats() -> dict:
                 {"name": n, "count": c} for n, c in
                 (("Bash", 11480), ("Read", 6920), ("Edit", 3105), ("Custom tools", 1290), ("WebSearch", 745))]},
             "requests": {"count": 236, "answered": 181, "median_seconds": 7.4,
-                         "kinds": {"permission": 171, "question": 44, "plan": 21}, **span},
+                         "kinds": {"permission": 171, "question": 44, "plan": 21}, "approved": 139, "denied": 8, **span},
+            "waited": {"seconds": 18720, "requests": 229, "unknown": 7, "longest_seconds": 2460, **span},
+            "neglected": {"seconds": 792000, "start": "2026-10-16T11:30:00", "end": "2026-10-25T15:30:00",
+                          "closed": False, "name": "todo-app", **span},
             "projects": {"unit": "prompts", "total": 9, **span, "list": [
                 {"name": n, "count": round(count * s)} for n, s in
                 (("moon-base", .34), ("toaster-firmware", .22), ("my-blog-v9", .17), ("dotfiles", .11), ("todo-app", .06))]},

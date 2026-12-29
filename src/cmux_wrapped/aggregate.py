@@ -29,6 +29,9 @@ TOOLS = {"Bash", "BashOutput", "Read", "Write", "Edit", "MultiEdit", "NotebookEd
          "Monitor", "Workflow", "shell", "apply_patch", "update_plan", "view_image", "web_search", "bash", "read",
          "write", "edit", "glob", "grep", "list", "patch", "webfetch", "todowrite", "todoread", "task"}
 ASKS = {"PermissionRequest": "permission", "ExitPlanMode": "plan", "AskUserQuestion": "question"}
+APPROVALS = {"once", "always", "all", "bypass", "ultraplan", "bypassPermissions", "autoAccept", "manual"}
+# The hooks cmux itself takes as proof that a request was dealt with. A Notification only says it is still waiting.
+MOVED_ON = {"PreToolUse", "PostToolUse", "PostToolUseFailure", "UserPromptSubmit", "Stop", "SessionEnd"}
 
 
 # Interval helpers. An interval list is sorted and non-overlapping.
@@ -242,30 +245,68 @@ def _prompts(events, workstream, log_start):
 
 
 def _requests(events, workstream):
-    """Permission requests, plans and questions, keyed by request id, with any answer time."""
+    """Permission requests, plans and questions, keyed by request id, with any answer time and decision."""
     asks: dict = {}
     for i in workstream:
         if "request" in i:
             key = i["request_id"] or (i["t"], i["session"])
-            asks[key] = {"t": i["t"], "kind": i["request"], "answered": i.get("resolved")}
+            asks[key] = {"id": key, "t": i["t"], "kind": i["request"], "session": i["session"],
+                         "answered": i.get("resolved"), "mode": i.get("mode")}
     replies = {}
     for t, e in events:
         p = e["payload"]
         if e["name"] == "feed.item.resolved":
-            replies.setdefault(p.get("params", {}).get("request_id"), t)
+            params = p.get("params", {})
+            replies.setdefault(params.get("request_id"), (t, params.get("mode")))
             continue
         kind, rid = ASKS.get(p.get("hook_event_name")), p.get("_opencode_request_id")
         if not kind or not rid:
             continue
-        ask = asks.setdefault(rid, {"t": t, "kind": kind, "answered": None})
+        _, session = sources.decode_session(p.get("session_id"), p.get("_source") or "")
+        ask = asks.setdefault(rid, {"id": rid, "t": t, "kind": kind, "session": session, "answered": None, "mode": None})
         if p.get("phase", "received") == "received":
             ask["t"] = t if ask["t"] > t or ask["t"] == int(t) else ask["t"]  # prefer the finer clock
         elif p.get("result", {}).get("status") == "resolved":
             ask["answered"] = min(ask["answered"] or t, t)
+            ask["mode"] = ask["mode"] or p["result"].get("decision", {}).get("mode")
     for rid, ask in asks.items():
         if ask["answered"] is None and rid in replies:
-            ask["answered"] = replies[rid]
+            ask["answered"], ask["mode"] = replies[rid]
     return sorted(asks.values(), key=lambda a: a["t"])
+
+
+def _waits(asks, steps, log_start, lost):
+    """{session: [(asked, answered)]}. An answer that isn't logged shows as the session's next step."""
+    waits = defaultdict(list)
+    for a in asks:
+        end = a["answered"]
+        if end is None and log_start is not None and a["t"] >= log_start:
+            end, _, hook = min((s for s in steps[a["session"]] if s[0] > a["t"] and s[1] != a["id"]),
+                               key=lambda s: s[0], default=(None, None, None))
+            # A session that had to start again had stopped waiting at some unknown time before that.
+            if end is not None and (hook == "SessionStart" or lost(a["t"], end)):
+                end = None
+        if end is not None:
+            waits[a["session"]].append((a["t"], max(a["t"], end)))
+    return waits
+
+
+def _neglected(events, lost):
+    """(start, end, workspace id, closed) of the longest time a workspace went without a visit.
+
+    Both ends are logged, so a workspace that was never seen again makes no claim.
+    """
+    visited, best = {}, None
+    for t, e in events:
+        ws, closed = e.get("workspace_id"), e["name"] == "workspace.closed"
+        if not ws or not (closed or e["name"] in ("workspace.selected", "workspace.prompt.submitted")):
+            continue
+        last = visited.pop(ws, None)
+        if last is not None and (best is None or t - last > best[1] - best[0]) and not lost(last, t):
+            best = (last, t, ws, closed)
+        if not closed:
+            visited[ws] = t
+    return best
 
 
 def _project(cwd: str, cache: dict) -> tuple[str, str]:
@@ -337,7 +378,7 @@ def default_year(now: float) -> int:
     return today.year
 
 
-def build(year: Optional[int] = None, month: Optional[int] = None, share: bool = False,
+def build(year: Optional[int] = None, month: Optional[int] = None, hide_names: bool = False,
           now: Optional[float] = None) -> dict:
     now = time.time() if now is None else now
     year = year or default_year(now)
@@ -347,7 +388,7 @@ def build(year: Optional[int] = None, month: Optional[int] = None, share: bool =
     # One pass over the events. Tool calls are most of the volume, so only their effect is kept.
     events, workspaces, sessions = [], {}, {}
     log_start = log_end = None
-    hooks, tools, made = [], Counter(), Counter()
+    hooks, steps, tools, made = [], defaultdict(list), Counter(), Counter()
     seen_from = seen_to = None
 
     def saw_session(agent, session, t, days=()):
@@ -376,7 +417,11 @@ def build(year: Optional[int] = None, month: Optional[int] = None, share: bool =
         # Hooks are logged when received and again when completed. Only the first counts.
         if e["name"].startswith("agent.hook.") and p.get("phase", "received") == "received" and p.get("session_id"):
             hook = p.get("hook_event_name")
-            hooks.append((t, *sources.decode_session(p["session_id"], p.get("_source") or ""), hook))
+            agent, session = sources.decode_session(p["session_id"], p.get("_source") or "")
+            hooks.append((t, agent, session, hook))
+            # Claude logs a question or plan as a tool call too, and that call is the ask, not a step after it.
+            if hook == "SessionStart" or hook in MOVED_ON and not (hook == "PreToolUse" and p.get("tool_name") in ASKS):
+                steps[session].append((t, p.get("_opencode_request_id"), hook))
             if start <= t < end:
                 made[hook] += hook == "SubagentStop"
                 if hook == "PreToolUse" and p.get("tool_name"):
@@ -401,6 +446,10 @@ def build(year: Optional[int] = None, month: Optional[int] = None, share: bool =
     last_tick = sources.parse_ts(paths.read_json(paths.data_dir() / "poller-state.json").get("last_tick"))
     inside = lambda t: t is not None and start <= t < end
     stats: dict = {}
+    gaps = [{"from": r["from"], "to": r["to"]} for r in sources.read_jsonl(paths.data_dir() / "gaps.jsonl", warnings)
+            if inside(sources.parse_ts(r.get("from"))) and isinstance(r.get("to"), str)]
+    gap_starts = [sources.parse_ts(g["from"]) for g in gaps]
+    lost = lambda a, b: any(a <= g < b for g in gap_starts)
 
     def dated(key, first, last, **values):
         stats[key] = dict(values, **{"from": local_day(first), "to": local_day(last)})
@@ -489,9 +538,17 @@ def build(year: Optional[int] = None, month: Optional[int] = None, share: bool =
     asks = [a for a in _requests(events, workstream) if inside(a["t"])]
     if asks:
         waits = [max(0.0, a["answered"] - a["t"]) for a in asks if a["answered"] is not None]
+        approved, denied = sum(a["mode"] in APPROVALS for a in asks), sum(a["mode"] == "deny" for a in asks)
         dated("requests", min(known), max(known), count=len(asks), answered=len(waits),
               kinds=dict(Counter(a["kind"] for a in asks)),
-              **({"median_seconds": round(median(waits), 1)} if waits else {}))
+              **({"median_seconds": round(median(waits), 1)} if waits else {}),
+              **({"approved": approved, "denied": denied} if approved or denied else {}))
+        measured = _waits(asks, steps, log_start, lost)
+        spans = [span for rows in measured.values() for span in rows]
+        if spans:
+            dated("waited", min(known), max(known), requests=len(spans), unknown=len(asks) - len(spans),
+                  seconds=round(sum(b - a for rows in measured.values() for a, b in _merge(rows))),
+                  longest_seconds=round(max(b - a for a, b in spans)))
 
     # When: focus if there is an hour of it, otherwise prompts
     if focus_total >= 3600 or (focus_total >= 60 and not prompts):
@@ -529,7 +586,19 @@ def build(year: Optional[int] = None, month: Optional[int] = None, share: bool =
         top = sorted(tally.items(), key=lambda kv: (-kv[1], names[kv[0]].lower(), kv[0]))
         span = (min(known), max(known)) if unit == "prompts" else (first, last)
         dated("projects", *span, unit=unit, total=len(tally), list=[
-            {"name": _alias(i) if share else names[key], "count": n} for i, (key, n) in enumerate(top[:5])])
+            {"name": _alias(i) if hide_names else names[key], "count": n} for i, (key, n) in enumerate(top[:5])])
+
+    # The workspace left alone the longest
+    neglected = _neglected(in_range, lost)
+    if neglected:
+        a, b, ws, closed = neglected
+        name = next((w["name"] for _, r in reversed(snapshots) for w in r.get("open") or []
+                     if isinstance(w, dict) and w.get("id") == ws and w.get("name")), None)
+        cwd = next((e["payload"]["cwd"] for _, e in reversed(events)
+                    if e.get("workspace_id") == ws and e["payload"].get("cwd")), None)
+        name = name or (_project(cwd, cache)[1] if cwd else None)
+        dated("neglected", first, last, seconds=round(b - a), start=iso(a), end=iso(b), closed=closed,
+              **({"name": "Workspace A" if hide_names else name} if name else {}))
 
     # Agents and tokens
     for i in workstream:
@@ -587,10 +656,8 @@ def build(year: Optional[int] = None, month: Optional[int] = None, share: bool =
         a, b = min(found), max(found)
         days = (datetime.fromisoformat(b) - datetime.fromisoformat(a)) // timedelta(days=1) + 1
         covered = {"from": a, "to": b, "days": days}
-    gaps = [{"from": r["from"], "to": r["to"]} for r in sources.read_jsonl(paths.data_dir() / "gaps.jsonl", warnings)
-            if inside(sources.parse_ts(r.get("from"))) and isinstance(r.get("to"), str)]
     return {"schema_version": SCHEMA_VERSION, "tool_version": __version__, "generated_at": iso(now),
-            "sample": False, "names_hidden": share, "requested": {"year": year, "month": month},
+            "sample": False, "names_hidden": hide_names, "requested": {"year": year, "month": month},
             "range": covered, "stats": stats, "gaps": gaps,
             "sources": {"collector": bool(snapshots) or any(p.exists() for p in own),
                         "event_log": log_start is not None, "workstream": bool(workstream)},

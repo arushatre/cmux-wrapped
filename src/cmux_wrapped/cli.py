@@ -44,7 +44,7 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--version", action="version", version=__version__)
     p.add_argument("--year", type=_year, help="the year to show (default: this year, or last year in January)")
     p.add_argument("--month", type=_month, metavar="[YYYY-]MM", help="show one month")
-    p.add_argument("--share", action="store_true", help="hide project names in the whole deck")
+    p.add_argument("--hide-names", action="store_true", help="hide project and workspace names in the whole deck")
     p.add_argument("--demo", action="store_true", help="show a deck of sample data; needs no cmux")
     p.add_argument("--with-zsh", action="store_true", help="add your top zsh commands, from all terminals")
     p.add_argument("--output", type=Path, metavar="FILE", help="write the deck here instead of ~/.cmux-wrapped")
@@ -98,7 +98,7 @@ def deck(args) -> int:
             raise Stop("--year %d and --month %d-%02d disagree. Use one of them." % (args.year, year, month))
         year = year or args.year or (datetime.fromtimestamp(now).year if month else aggregate.default_year(now))
         print("Reading your cmux logs. A long history can take a minute.")
-        stats = aggregate.build(year, month, args.share, now)
+        stats = aggregate.build(year, month, args.hide_names, now)
         if not stats["stats"]:
             raise Stop("No cmux activity found in %s. Your logs start on %s.\nTry another --year or --month."
                        % ("%d-%02d" % (year, month) if month else year, sources.local_day(min(starts))))
@@ -110,7 +110,7 @@ def deck(args) -> int:
             else:
                 print("No zsh history found for that time, so there is no commands card.")
         paths.write_atomic(folder / "stats.json", json.dumps(stats, indent=1, ensure_ascii=False) + "\n")
-        name = "deck-share.html" if args.share else "deck.html"
+        name = "deck-no-names.html" if args.hide_names else "deck.html"
         warned = stats["warnings"]
         if warned["malformed_lines"]:
             print("Skipped %d damaged log line%s." % (warned["malformed_lines"], "s" * (warned["malformed_lines"] != 1)))

@@ -31,6 +31,14 @@ def _pick(source, keys):
     return {key: value for key, value in picked if value is not None}
 
 
+def pick_decision(source, keys):
+    """A plan sent back with typed feedback was turned down, whatever its mode says. The words are dropped."""
+    out = _pick(source, keys)
+    if out.get("mode") and source.get("feedback"):
+        out["mode"] = "deny"
+    return out
+
+
 def clean_event(event: dict) -> dict:
     out = _pick(event, ENVELOPE)
     payload = event.get("payload")
@@ -38,12 +46,12 @@ def clean_event(event: dict) -> dict:
     if isinstance(payload, dict):
         result = _pick(payload.get("result"), ("status", "item_id"))
         if isinstance(payload.get("result"), dict):
-            decision = _pick(payload["result"].get("decision"), ("kind", "mode"))
+            decision = pick_decision(payload["result"].get("decision"), ("kind", "mode"))
             if decision:
                 result["decision"] = decision
         if result:
             kept["result"] = result
-        params = _pick(payload.get("params"), ("request_id", "mode"))
+        params = pick_decision(payload.get("params"), ("request_id", "mode"))
         if params:
             kept["params"] = params
     out["payload"] = kept

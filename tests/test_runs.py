@@ -77,6 +77,69 @@ class RunsTest(Home):
         self.assertEqual((s["tools"]["count"], s["tools"]["subagents"]), (4, 1))
         self.assertNotIn("cme", str(s["tools"]))
 
+    def ask(self, clock, rid, session="s1", hook="PermissionRequest", **kw):
+        return self.h(clock, hook, session, request=rid, **kw)
+
+    def waited(self, records):
+        w = self.stats(records).get("waited")
+        return w and (w["seconds"], w["requests"], w["unknown"], w["longest_seconds"])
+
+    def test_an_answer_given_in_the_terminal_shows_as_the_next_step(self):
+        # Asked 09:00:00, timed out in the feed at 09:01:55, and the agent moved on at 09:05:00: 300 s.
+        # The notification, the finished subagent and another session's tool call don't end the wait.
+        s = self.stats([self.ask("09:00:00", "a"), self.h("09:00:06", "Notification"), self.h("09:00:30", "SubagentStop"),
+                        self.h("09:00:40", "PreToolUse", "s2", tool_name="Bash"),
+                        self.ask("09:01:55", "a", phase="completed", result={"status": "timed_out"}),
+                        self.h("09:05:00", "PreToolUse", tool_name="Bash"), self.h("09:06:00", "Stop")])
+        w = s["waited"]
+        self.assertEqual((w["seconds"], w["requests"], w["unknown"], w["longest_seconds"]), (300, 1, 0, 300))
+        self.assertEqual(s["requests"]["answered"], 0)
+        self.assertNotIn("median_seconds", s["requests"])
+
+    def test_a_logged_answer_beats_the_next_step(self):
+        # Answered after 10 s; the next step at 40 s is not used.
+        self.assertEqual(self.waited([
+            self.ask("09:00:00", "a"), self.ask("09:00:10", "a", phase="completed", result={"status": "resolved"}),
+            self.h("09:00:40", "Stop")]), (10, 1, 0, 10))
+
+    def test_a_question_logged_as_its_own_tool_call_does_not_end_the_wait(self):
+        # Both records after the ask are the ask: one by tool name, one by request id. The prompt at 09:02 ends it.
+        for hook in ("AskUserQuestion", "ExitPlanMode"):
+            self.assertEqual(self.waited([
+                self.ask("09:00:00", "a", hook=hook, tool_name=hook),
+                self.h("09:00:01", "PreToolUse", tool_name=hook),
+                self.h("09:00:02", "PreToolUse", tool_name="Bash", request="a"),
+                self.h("09:02:00", "UserPromptSubmit")]), (120, 1, 0, 120))
+
+    def test_overlapping_waits_in_one_session_count_once(self):
+        # s1 waits 09:00-09:04 and 09:01-09:04: 4 min, not 7. s2 waits 09:02-09:05: 3 min more. Longest: 4 min.
+        self.assertEqual(self.waited([
+            self.ask("09:00:00", "a"), self.ask("09:01:00", "b"), self.h("09:04:00", "Stop"),
+            self.ask("09:02:00", "c", "s2"), self.h("09:05:00", "Stop", "s2")]), (420, 3, 0, 240))
+
+    def test_an_ask_never_answered_is_unknown_not_a_wait(self):
+        self.assertEqual(self.waited([self.ask("09:00:00", "a"), self.h("09:01:00", "Stop"),
+                                      self.ask("09:02:00", "b"), self.h("09:03:00", "Notification")]), (60, 1, 1, 60))
+        self.assertIsNone(self.waited([self.ask("09:00:00", "a")]))
+        self.assertIsNone(self.waited([self.h("09:00:00", "Stop")]))
+
+    def test_a_wait_cut_off_by_a_restart_is_unknown(self):
+        # The agent was started again at 09:50, so when it stopped waiting isn't known.
+        self.assertIsNone(self.waited([self.ask("09:00:00", "a"), self.h("09:50:00", "SessionStart"),
+                                       self.h("09:52:00", "PreToolUse", tool_name="Bash")]))
+
+    def test_a_wait_is_not_measured_across_a_hole_in_the_log(self):
+        self.write(self.home / ".cmux-wrapped" / "gaps.jsonl", [
+            {"from": utc(at(DAY + "09:01:00")), "to": utc(at(DAY + "10:00:00"))}])
+        self.assertIsNone(self.waited([self.ask("09:00:00", "a"), self.h("10:00:00", "Stop")]))
+
+    def test_an_ask_from_before_the_event_log_has_no_known_next_step(self):
+        self.write(self.cmux / "workstream.jsonl", [
+            {"id": "i", "workstreamId": "claude-s1", "source": "claude", "kind": "question",
+             "createdAt": utc(at("2026-02-01 09:00:00")), "payload": {"question": {"requestId": "a"}},
+             "status": {"pending": {}}}])
+        self.assertIsNone(self.waited([self.h("09:00:00", "Stop")]))
+
     def test_tabs_and_panes(self):
         s = self.stats([self.event(DAY + "09:00:00", name, ws="W1") for name in
                         ("surface.created", "surface.created", "pane.created", "surface.closed")])

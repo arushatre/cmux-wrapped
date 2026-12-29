@@ -18,14 +18,14 @@ This is an unofficial community project. It is not affiliated with or endorsed b
 | --- | --- |
 | `cmux-wrapped` | Build this year's deck and open it. In January, last year's. |
 | `--year 2026`, `--month 2026-12` | Show another year, or one month |
-| `--share` | Leave project names out of the whole deck |
+| `--hide-names` | Leave project and workspace names out of the whole deck |
 | `--with-zsh` | Add your top commands from zsh history, in all terminals |
 | `--demo` | Show the sample deck |
 | `--output FILE`, `--no-open` | Choose where the deck goes; don't open it |
 | `cmux-wrapped status` | Show what is being collected |
 | `cmux-wrapped doctor` | Check the setup. The report has no personal data, so it's safe to paste into an issue. |
 
-In the deck, use the arrow keys, click, or swipe. **Save image** exports a 1080x1920 PNG, and on the last card **Save summary** exports a 1080x1350 image with the main numbers. Images show "Project A" instead of real names unless you tick **Names in image**.
+In the deck, use the arrow keys, click, or swipe. **Save image** exports a 1080x1920 PNG, and on the last card **Save summary** exports a 1080x1350 image with the main numbers. Images show "Project A" and "Workspace A" instead of real names unless you tick **Names in image**.
 
 ## Install, for a fuller deck
 
@@ -59,7 +59,7 @@ uv tool uninstall cmux-wrapped
 - cmux's and Claude's files are only read. They are never written, locked or moved.
 - Prompt text, previews, command arguments, notification text, question answers and file contents are dropped before anything is saved. [`sanitize.py`](src/cmux_wrapped/sanitize.py) is a short allowlist you can check.
 - What is saved: event names and times, folder names, agent, model and tool names, and counts. In Automation mode, also the names you or your agents gave workspaces. It lives in `~/.cmux-wrapped`, readable only by you.
-- A normal deck shows project names. Use `--share` for one that contains none.
+- A normal deck shows project names and one workspace name. Use `--hide-names` for one that contains none.
 
 ## How each stat is calculated
 
@@ -76,7 +76,8 @@ Every card shows the dates its own data covers. A card without enough data is le
 | Switches | Selections of a different workspace |
 | Prompts | Prompts sent to any agent cmux reports. The same prompt in two logs counts once. |
 | Streak | The most days in a row with at least one prompt. The card needs 3. |
-| Requests | Permissions, plans and questions from agents. The response time is the median wait for those answered in cmux's feed. |
+| Requests | Permissions, plans and questions from agents. The response time is the median wait for those answered in cmux's feed. Approvals and denials are counted only where cmux logged the decision. A plan sent back with feedback is a denial. |
+| Time agents waited on you | From each request to its logged answer. If no answer was logged, the wait ends at the first tool call, tool result, prompt, finish or session end from the same agent session. Notifications and finished subagents don't end it. Overlapping waits in one session count once. Requests with no known end, or cut off by the agent restarting, are left out. The card needs 2 requests and a minute of waiting. |
 | Claude models | Share of Claude Code output tokens per model, top 3, in sessions cmux saw. The card needs at least 2 models. |
 | Agent hours | All agent runs added up. A run starts at a prompt or tool call and ends when the agent finishes. More than 10 quiet minutes ends it at the last activity. Parallel agents each count. Agents whose finishes mostly aren't logged are left out. |
 | Most agents at once | The most runs going at the same moment. Subagents aren't counted. |
@@ -84,6 +85,7 @@ Every card shows the dates its own data covers. A card without enough data is le
 | While you were elsewhere | Agent run time while no cmux window was the key window |
 | Agent tools and subagents | Tool calls, with the top 5 names, and subagents that finished. Tool names outside a built-in list are counted as "Custom tools". |
 | Projects | Prompts per Git repository, or per folder outside one |
+| Most neglected workspace | The longest time between two visits to a workspace (selecting it or sending a prompt there), or from the last visit until it was closed. One you never returned to or closed isn't counted, nor is time that overlaps a hole in the log. The card needs 24 hours. |
 | Agents and tokens | Sessions per agent. Tokens are Claude Code output tokens, including subagents, in sessions cmux saw. Each message counts once. |
 | Personality | The first rule below that fits |
 
@@ -106,7 +108,8 @@ The numbers are also saved to `~/.cmux-wrapped/stats.json`. Its format is versio
 
 - Without the collector, focus, switches and workspaces go back only as far as cmux's event log. Prompts, sessions and requests go back further.
 - Reading without touching anything for over 15 minutes isn't counted as focus.
-- Answers you type in the terminal, rather than in cmux's feed, aren't logged by cmux. They count as requests, but have no response time.
+- Answers you type in the terminal, rather than in cmux's feed, aren't logged by cmux. They count as requests, but not towards the response time, approvals or denials.
+- When an answer isn't logged, other tool calls running in the same session can make a wait look shorter than it was.
 - Token counts exist only for Claude Code, which deletes old transcripts after about 30 days unless the collector has saved the counts.
 - If the collector is off for so long that cmux's log rotates past it, those events are gone. The deck says so.
 - If cmux gives a workspace a new id, it counts as a new workspace.

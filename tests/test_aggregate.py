@@ -4,6 +4,7 @@ import json
 import unittest
 
 from cmux_wrapped import aggregate
+from cmux_wrapped.sanitize import clean_event
 from tests.helpers import Home, at, utc
 
 
@@ -231,6 +232,93 @@ class AggregateTest(Home):
         self.assertEqual((r["count"], r["answered"]), (1, 0))
         self.assertNotIn("median_seconds", r)
 
+    def test_approvals_and_denials_come_only_from_logged_decisions(self):
+        # Approved: a (always, completed hook) and e (autoAccept, workstream). Denied: b (reply event), c (plan
+        # sent back with a reason, hook) and d (the same in the workstream). Neither: f timed out, g is a question.
+        done = lambda rid, hook, **decision: self.hook("2026-03-02 09:00:05", hook, request=rid, phase="completed",
+                                                       result={"status": "resolved", "decision": decision})
+        self.write_events(
+            [self.hook("2026-03-02 09:00:00", hook, request=rid) for rid, hook in
+             (("a", "PermissionRequest"), ("b", "PermissionRequest"), ("c", "ExitPlanMode"),
+              ("f", "PermissionRequest"), ("g", "AskUserQuestion"))]
+            + [done("a", "PermissionRequest", kind="permission", mode="always"),
+               done("c", "ExitPlanMode", kind="exit_plan", mode="manual", feedback="secret reason"),
+               done("g", "AskUserQuestion", kind="question", selections=["secret choice"]),
+               self.hook("2026-03-02 09:01:55", "PermissionRequest", request="f", phase="completed",
+                         result={"status": "timed_out"}),
+               self.event("2026-03-02 09:00:05", "feed.item.resolved", method="feed.permission.reply",
+                          params={"request_id": "b", "mode": "deny"})])
+        when = utc(at("2026-03-02 09:06:00"))
+        self.write(self.cmux / "workstream.jsonl", [
+            self.item("2026-03-02 09:05:00", "exitPlan", "i1", {"requestId": "d"}, {"resolved": {
+                "_0": {"exitPlan": {"_0": "manual", "feedback": "secret reason"}}, "at": when}}),
+            self.item("2026-03-02 09:05:00", "exitPlan", "i2", {"requestId": "e"}, {"resolved": {
+                "_0": {"exitPlan": {"_0": "autoAccept"}}, "at": when}})])
+        out = self.build()
+        r = out["stats"]["requests"]
+        self.assertEqual((r["count"], r["answered"], r["approved"], r["denied"]), (7, 6, 2, 3))
+        self.assertNotIn("secret", json.dumps(out))
+
+    def test_no_logged_decision_means_no_approval_counts(self):
+        self.write_events([self.hook("2026-03-02 09:00:00", "PermissionRequest", request="a")])
+        self.assertNotIn("approved", self.build()["stats"]["requests"])
+
+    def test_a_denial_reason_is_dropped_before_anything_is_saved(self):
+        for field in ({"result": {"status": "resolved", "decision": {"mode": "manual", "feedback": "secret"}}},
+                      {"params": {"mode": "manual", "feedback": "secret"}}):
+            kept = json.dumps(clean_event(self.event("2026-03-02 09:00:00", "feed.item.resolved", **field)))
+            self.assertNotIn("secret", kept)
+            self.assertIn('"mode": "deny"', kept)
+
+    # Neglected workspaces
+
+    def visit(self, when, ws, name="workspace.selected", **payload):
+        return self.event(when, name, ws=ws, **payload)
+
+    def test_neglect_runs_between_two_logged_visits(self):
+        # W1: 2 March 09:00 to 5 March 10:00 is 73 h; the agent working there on the 4th is no visit.
+        # W2: one day. W3 was seen on 1 March and never again, so nothing is known about it.
+        self.write_events([
+            self.visit("2026-03-01 09:00:00", "W3"), self.visit("2026-03-02 09:00:00", "W1", cwd="/work/alpha"),
+            self.visit("2026-03-02 09:00:00", "W2"), self.visit("2026-03-03 09:00:00", "W2"),
+            self.hook("2026-03-04 09:00:00", "Stop", ws="W1"),
+            self.visit("2026-03-05 10:00:00", "W1", "workspace.prompt.submitted"),
+            self.visit("2026-03-30 09:00:00", "W4")])
+        n = self.build()["stats"]["neglected"]
+        self.assertEqual((n["seconds"], n["closed"], n["name"]), (73 * 3600, False, "alpha"))
+        self.assertEqual((n["start"], n["end"]), (utc(at("2026-03-02 09:00:00")), utc(at("2026-03-05 10:00:00"))))
+
+    def test_neglect_can_end_with_the_workspace_closing_and_goes_no_further(self):
+        # Closed after 48 h. The same id opened again 10 days later doesn't stretch that.
+        self.write_events([self.visit("2026-03-02 09:00:00", "W1"),
+                           self.visit("2026-03-04 09:00:00", "W1", "workspace.closed"),
+                           self.visit("2026-03-14 09:00:00", "W1")])
+        n = self.build()["stats"]["neglected"]
+        self.assertEqual((n["seconds"], n["closed"]), (48 * 3600, True))
+        self.assertNotIn("name", n)
+
+    def test_a_workspace_never_seen_again_is_not_called_neglected(self):
+        self.write_events([self.visit("2026-03-02 09:00:00", "W1"), self.visit("2026-03-20 09:00:00", "W2")])
+        self.assertNotIn("neglected", self.build()["stats"])
+
+    def test_neglect_is_not_claimed_across_a_hole_in_the_log(self):
+        self.write_events([self.visit("2026-03-02 09:00:00", "W1"), self.visit("2026-03-09 09:00:00", "W1")])
+        self.write(self.home / ".cmux-wrapped" / "gaps.jsonl", [
+            {"from": utc(at("2026-03-03 09:00:00")), "to": utc(at("2026-03-04 09:00:00"))}])
+        self.assertNotIn("neglected", self.build()["stats"])
+
+    def test_neglected_name_prefers_the_snapshot_and_can_be_hidden(self):
+        self.write_events([self.visit("2026-03-02 09:00:00", "W1", cwd="/work/alphasecret"),
+                           self.visit("2026-03-05 09:00:00", "W1", cwd="/work/alphasecret")])
+        self.assertEqual(self.build()["stats"]["neglected"]["name"], "alphasecret")
+        self.write(self.home / ".cmux-wrapped" / "workspaces.jsonl", [
+            {"t": utc(at("2026-03-02 09:00:00")), "state": "present", "active": "W1",
+             "open": [{"id": "W1", "name": "namesecret", "folder": "/work/alphasecret"}]}])
+        self.assertEqual(self.build()["stats"]["neglected"]["name"], "namesecret")
+        shared = self.build(hide_names=True)
+        self.assertEqual(shared["stats"]["neglected"]["name"], "Workspace A")
+        self.assertNotIn("secret", json.dumps(shared))
+
     # Agents, tokens, projects
 
     def transcript(self, name, rows):
@@ -311,9 +399,9 @@ class AggregateTest(Home):
             self.hook("2026-03-02 09:01:00", "UserPromptSubmit", request="b", cwd="/x/" + "y" * 900)])
         self.assertEqual(self.build()["stats"]["projects"]["list"][0]["name"], "proj")
 
-    def test_share_removes_names(self):
+    def test_hide_names_removes_names(self):
         self.write_events([self.hook("2026-03-02 09:00:00", "UserPromptSubmit", request="a", cwd="/work/topsecret")])
-        text = json.dumps(self.build(share=True))
+        text = json.dumps(self.build(hide_names=True))
         self.assertNotIn("topsecret", text)
         self.assertIn("Project A", text)
 

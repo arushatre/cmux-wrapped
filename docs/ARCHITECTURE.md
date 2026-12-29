@@ -124,10 +124,8 @@ The folder is readable only by its owner.
 
 ### Local work still to do
 
-- Cards for approvals and denials, time agents waited on the user, and the most neglected workspace. Each needs checking against real logs before it is promised.
 - `aggregate.build()` takes a year or a month. `share` also needs this week and last week, ideally from one pass over the logs.
 - `template.html` assumes daily detail exists (`by_day`, `at`, `start`, `end`). None of that is uploaded, so those cards need a plainer version for the web.
-- The `--share` flag (hide project names in a local deck) is easy to confuse with the new `share` command. Rename it to `--hide-names` before the first PyPI release, while few people depend on it.
 
 ## 3. Online: overview
 
@@ -252,6 +250,7 @@ A link that was replaced by another Mac's is no longer attached to the account, 
   "schema_version": 1,
   "deck": {
     "range": { "from": "2026-11-24", "to": "2026-12-28" },
+    "ranges": { "events": { "from": "2026-12-20", "to": "2026-12-28" }, "prompts": { "from": "2026-11-24", "to": "2026-12-28" } },
     "personality": "night-shift",
     "agents": ["claude", "codex"],
     "stats": { "focus_seconds": 18000, "prompts": 412, "peak_workspaces": 9 }
@@ -269,6 +268,7 @@ A link that was replaced by another Mac's is no longer attached to the account, 
 | --- | --- |
 | `schema_version` | A version the API knows. Otherwise: "Update cmux-wrapped" |
 | `range` | Two real dates, in order, not in the future (one day of slack for time zones) |
+| `ranges` | The dates each group of numbers covers (`events`, `prompts`, `tokens`), inside `range`. Prompt history often reaches back further than the event log, so one range would overstate the rest |
 | `personality` | One of the built-in keys. The name and text come from our own code |
 | `agents` | Known agent types only. Anything else becomes `other` on the Mac and is refused by the API |
 | `stats` | Numbers, each with a name on the list and an upper limit |

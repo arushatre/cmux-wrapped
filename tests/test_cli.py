@@ -41,7 +41,9 @@ class CliTest(Home):
             self.hook("2026-03-02 09:01:30", "PreToolUse", tool_name="Bash"),
             self.hook("2026-03-02 09:08:00", "Stop"),
             self.hook("2026-03-02 09:02:00", "PermissionRequest", request="b"),
-            self.hook("2026-03-02 09:02:09", "PermissionRequest", request="b", phase="completed", result={"status": "resolved"})])
+            self.hook("2026-03-02 09:02:09", "PermissionRequest", request="b", phase="completed",
+                      result={"status": "resolved", "decision": {"kind": "permission", "mode": "once"}}),
+            self.event("2026-03-02 09:09:00", "workspace.selected", ws="W2", previous_workspace_id="W1", cwd="/work/alpha")])
         self.write(self.home / ".claude" / "projects" / "x" / "s1.jsonl", [
             {"type": "assistant", "timestamp": "2026-03-02T15:00:00Z", "message": {"id": "m", "model": "x", "usage": {"output_tokens": 5}}}])
         real, sample = aggregate.build(2026), demo.stats()

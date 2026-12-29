@@ -21,14 +21,14 @@ One line per requirement. When two conflict, the newest one wins.
 | A10 | Sleep and away time are never focus; agents working alone are never the user | built | Tests; mutations on both rules caught |
 | A11 | Cards: workspaces, peak open, focus, longest block, heatmap, busiest day, switches, prompts, agents, most agents at once, tokens, top projects, personality | verified | Every card viewed at 1440x900 and 390x844 in the sample deck; the real deck rendered at both sizes with no overflow or errors |
 | A12 | Extra cards from the council: agent hours, longest run, elsewhere, tools and subagents, streak, Claude models | verified | Same |
-| A13 | Card: approvals and denials, with median response time | building | Median exists. No decision was recorded in the logs available, so this can only be proven on fixtures |
-| A14 | Card: time agents waited on the user | building | |
-| A15 | Card: most neglected workspace | building | |
+| A13 | Card: approvals and denials, with median response time | built | Proven only on invented events shaped like cmux's source code; the logs available hold no decision. The typed reason for a denial is dropped (test) |
+| A14 | Card: time agents waited on the user | verified | Card viewed; hand-worked tests; runs on real logs. Waits cut off by an agent restarting count as unknown |
+| A15 | Card: most neglected workspace | verified | Card viewed; hand-worked tests; runs on real logs. Never claims a workspace that wasn't seen again |
 | A16 | Cards without enough data are skipped; the real date range is shown; numbers are never invented | built | Tests; the real deck states its range |
 | A17 | Three headline stats match a separate count from the raw logs | verified | Workspaces, switches and tool calls matched an independent script exactly |
-| A18 | `--year`, `--month`, `--demo`, `--with-zsh`, `--share` | built | Tests; `--demo` run by hand |
+| A18 | `--year`, `--month`, `--demo`, `--with-zsh`, `--hide-names` | built | Tests; `--demo` run by hand. `--hide-names` was called `--share` until the `share` command needed the name |
 | A19 | `status`, `doctor` (no personal data), `uninstall`, `uninstall --purge` | verified | New-user test |
-| A20 | Every card saves as a 1080x1920 PNG, names hidden by default | verified | All images exported in Chrome and WebKit; text drawn on the canvas checked for names |
+| A20 | Every card saves as a 1080x1920 PNG, names hidden by default | verified | All 22 cards exported in Chrome and WebKit; both cards with names hide them by default and show them only when ticked |
 | A21 | One 1080x1350 summary image | verified | Exported in both engines |
 | A22 | Works offline; the deck makes no network request; no telemetry | verified | Browser recorded no request; the only socket in the code is cmux's local one. Recheck once `share` exists |
 | A23 | Never writes to `~/.cmuxterm` or a Claude folder, or changes the socket mode | built | New-user test compares the log's checksum. Claude folder is opened read-only in code |
@@ -37,7 +37,7 @@ One line per requirement. When two conflict, the newest one wins.
 | A26 | Clear errors with a next step, no stack traces: no cmux, no logs, one day, huge history | built | Tests. One million invented events (304 MB) build in 14 s, using 776 MB of memory |
 | A27 | Tests for duplicates, half-written lines, restarts, gaps, sleep, time zones, no Claude Code, empty logs | built | 22 of 22 deliberate breaks are caught, after filling 5 gaps the review found |
 | A28 | Works for any agent cmux reports | built | Tests with several agents; only one agent seen in real logs |
-| A29 | Keyboard, click and swipe navigation; reduced motion | building | Arrow keys, taps and reduced motion driven in Chrome. Bug found: swiping does nothing on touch screens. Fix pending |
+| A29 | Keyboard, click and swipe navigation; reduced motion | verified | Arrow keys, taps, swipes both ways and reduced motion driven in Chrome. Swiping was broken on touch screens; fixed |
 
 ## B. Share links
 

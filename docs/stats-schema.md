@@ -11,7 +11,7 @@ Times ending in `Z` are UTC. Days (`YYYY-MM-DD`), hours and weekdays are local. 
 | `schema_version` | `1` |
 | `tool_version`, `generated_at` | What built the file, and when |
 | `sample` | `true` only for `--demo` |
-| `names_hidden` | `true` if built with `--share`; project names are then "Project A" and so on |
+| `names_hidden` | `true` if built with `--hide-names`; project names are then "Project A" and so on, and the workspace name is "Workspace A" |
 | `requested` | `{year, month}` asked for; `month` may be `null` |
 | `range` | `{from, to, days}` really covered by any stat, or `null` if there is no data |
 | `stats` | See below |
@@ -39,7 +39,9 @@ A key is missing when there wasn't enough data. Every entry except `personality`
 | `unattended` | `seconds` (agent time with no cmux window as the key window), `of` (all agent time); only if there are window events |
 | `tools` | `count` (tool calls), `subagents` (finished), `list` of up to 5 `{name, count}`; names outside a built-in list are `Custom tools` |
 | `prompts` | `count`, `active_days`, `by_day` `{day: count}`, `longest_characters` (if known) |
-| `requests` | `count`, `answered` (in cmux's feed), `kinds` `{permission, plan, question}`, `median_seconds` (if any were answered) |
+| `requests` | `count`, `answered` (in cmux's feed), `kinds` `{permission, plan, question}`, `median_seconds` (if any were answered), `approved` and `denied` (if cmux logged any decision) |
+| `waited` | `seconds` (overlaps in one session count once), `requests` (how many it rests on), `unknown` (requests with no known end, left out), `longest_seconds` |
+| `neglected` | `seconds`, `start` (last visit), `end` (next visit or close), `closed` (`true` if it ended by closing), `name` (if known) |
 | `projects` | `unit` (`prompts` or `visits`), `total`, `list` of up to 5 `{name, count}` |
 | `agents` | `sessions`, `list` of `{agent, sessions, prompts}`, `tokens` (if known) |
 | `agents.tokens` | `output`, `input`, `cache_read`, `cache_write`, `models` (top 3 `{model, output}`), `from`, `to` |

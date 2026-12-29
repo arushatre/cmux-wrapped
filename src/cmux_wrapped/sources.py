@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Iterator, Optional
 
 from . import paths
-from .sanitize import clean_event
+from .sanitize import clean_event, pick_decision
 
 _FRACTION = re.compile(r"\.(\d+)")
 
@@ -152,6 +152,12 @@ def read_workstream(warnings: Warnings) -> list[dict]:
             resolved = status.get("resolved") if isinstance(status, dict) else None
             if isinstance(resolved, dict):
                 item["resolved"] = parse_ts(resolved.get("at"))
+                # Swift writes {"permission": {"_0": mode}} or {"exitPlan": {"_0": mode, "feedback": text}}.
+                decision = resolved.get("_0")
+                for chosen in decision.values() if isinstance(decision, dict) else ():
+                    if isinstance(chosen, dict):
+                        item["mode"] = pick_decision({"mode": chosen.get("_0"), "feedback": chosen.get("feedback")},
+                                                     ("mode",)).get("mode")
         elif kind == "userPrompt" and isinstance(body, dict) and isinstance(body.get("text"), str):
             item["length"] = len(body["text"])
         items[raw.get("id") or (t, kind, session)] = item

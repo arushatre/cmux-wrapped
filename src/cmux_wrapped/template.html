@@ -13,7 +13,8 @@
 * { box-sizing: border-box; margin: 0; }
 html, body { height: 100%; overflow: hidden; background: #1A1026; }
 body { font: 18px/1.4 "Pane Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
-#stage { position: fixed; inset: 0; touch-action: pan-y; }
+#stage { position: fixed; inset: 0; }
+#stage, .words, .chart { touch-action: pan-y; } /* each scroll container needs its own, or the browser takes over swipes */
 .card {
   position: absolute; inset: 0; background: var(--ground); color: var(--ink);
   display: grid; grid-template: minmax(0, 1fr) / minmax(0, 46fr) minmax(0, 54fr);
@@ -328,8 +329,15 @@ const CARDS = [
     const m = s.median_seconds;
     return { ground: MAR, ink: INK, lead: "Your agents stopped to ask you", big: num(s.count), tail: plural(s.count, "time"),
       quip: m == null ? "They asked in cmux\u2019s feed. The feed is still waiting to hear back." : m < 10 ? "You answered in " + wait(m) + ". Nobody reads that fast. We won\u2019t tell." : m < 120 ? "You answered in " + wait(m) + ". For an agent, that\u2019s an eternity." : "You answered in " + wait(m) + ". The agent has taken up knitting.",
+      unit: s.approved || s.denied ? "You approved " + num(s.approved) + " and denied " + num(s.denied) + "." : "",
       fine: s.answered ? num(s.answered) + " answered in cmux\u2019s feed, with a median wait of " + wait(m) + ". Answers typed in the terminal aren\u2019t logged." : "None were answered in cmux\u2019s feed. Answers typed in the terminal aren\u2019t logged, so there is no response time.", when: s,
       alt: list.map((l) => l.name + " " + l.text).join(", "), chart: (w, h) => shares(list, w, h, [INK, ULT, VIR]) }; },
+  (s = S.waited) => { if (!s || s.requests < 2 || s.seconds < 60) return null;
+    const minutes = Math.round(s.seconds / 60), k = per(minutes, 1500), longest = Math.max(1, Math.round(s.longest_seconds / 60 / k));
+    return { ground: ULT, ink: CHALK, lead: "Your agents waited on you for", big: span(s.seconds), tail: "across " + num(s.requests) + " requests",
+      quip: pick(s.seconds, [[600, "They have waited longer for npm install."], [7200, "They said to take your time. They were being polite."], [ALL, "They could have just done it. They were raised better than that."]]),
+      unit: each("block", minutes, 1500, "minute") + " Yellow is the longest wait.", fine: "The longest was " + span(s.longest_seconds) + ". A wait ends when you answer, or at the agent\u2019s next step if the answer wasn\u2019t logged." + (s.unknown ? " Left out: " + num(s.unknown) + plural(s.unknown, " request") + " with no known end." : ""), when: s,
+      alt: "A field of blocks", chart: (w, h) => waffle(Math.max(1, Math.round(minutes / k)), w, h, (i) => i < longest ? MAR : ORC) }; },
   (t = S.agents && S.agents.tokens) => { if (!t || t.models.length < 2) return null;
     const list = t.models.map((m) => ({ name: modelName(m.model), value: m.output, text: Math.round(m.output / t.output * 100) + "%" }));
     return { ground: VIR, ink: CHALK, lead: "Your go-to Claude model was", big: list[0].name, tail: "with " + list[0].text + " of the output",
@@ -362,6 +370,12 @@ const CARDS = [
     quip: s.total === 1 ? "Your only project, in fact. Commitment looks good on you." : pick(s.total, [[4, "The others know they aren\u2019t the favourite."], [10, "The rest were side projects. So was this one, once."], [ALL, "Out of " + s.total + ". Finishing one is also allowed."]]),
     fine: "A project is a Git repository, or a folder if there isn\u2019t one. Ranked by " + (s.unit === "prompts" ? "prompts sent there." : "visits."), when: s,
     alt: s.list.map((l) => l.name + " " + l.count).join(", "), chart: (w, h) => rows(s.list.map((l) => ({ name: l.name, value: l.count, text: num(l.count) })), w, h, ORC, CHALK, MAR) }),
+  (s = S.neglected) => { if (!s || s.seconds < 86400) return null;
+    const d = Math.floor(s.seconds / 86400), hours = Math.floor(s.seconds / 3600), k = per(hours, 1500);
+    return { ground: VER, ink: INK, named: !!s.name, lead: "Left alone the longest:", big: s.name || "A workspace", tail: num(d) + plural(d, " day") + " without a visit",
+      quip: s.closed ? "Then you closed it. No goodbye, no explanation." : pick(d, [[3, "It told the other panes you were just busy."], [8, "It has started seeing other terminals."], [ALL, "Then you walked back in as if nothing had happened."]]),
+      unit: each("block", hours, 1500, "hour") + " The colour changes every 24 hours.", fine: "From " + date(isoDay(s.start)) + " to " + date(isoDay(s.end)) + ", when you " + (s.closed ? "closed it" : "came back") + ". Workspaces you never returned to or closed aren\u2019t counted.", when: s,
+      alt: "A field of blocks", chart: (w, h) => waffle(Math.round(hours / k), w, h, (i) => Math.floor(i * k / 24) % 2 ? MAR : INK) }; },
   (s = S.agents) => { if (!s) return null;
     const t = s.tokens, one = s.list.length === 1, mine = (s.list.find((a) => a.agent === "claude") || s).sessions, books = t ? t.output * .75 / 587287 : 0;
     const list = s.list.map((a) => ({ name: agentName(a.agent), value: a.sessions, text: num(a.sessions) + plural(a.sessions, " session") })).slice(0, 7);
@@ -386,11 +400,12 @@ const CARDS = [
 function isoDay(iso) { const d = new Date(iso); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
 const make = () => CARDS.map((f) => f()).filter(Boolean);
 const cards = make();
-/* The same cards with project names replaced, for images. */
+/* The same cards with project and workspace names replaced, for images. */
 const safeCards = (() => {
-  const p = S.projects; if (!p || DATA.names_hidden) return cards;
-  S.projects = { ...p, list: p.list.map((l, i) => ({ ...l, name: "Project " + "ABCDE"[i] })) };
-  const out = make(); S.projects = p; return out;
+  const p = S.projects, n = S.neglected; if (DATA.names_hidden) return cards;
+  if (p) S.projects = { ...p, list: p.list.map((l, i) => ({ ...l, name: "Project " + "ABCDE"[i] })) };
+  if (n && n.name) S.neglected = { ...n, name: "Workspace A" };
+  const out = make(); S.projects = p; S.neglected = n; return out;
 })();
 
 /* ---------- Draw ---------- */
