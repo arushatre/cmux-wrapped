@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { cpSync, existsSync, globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, globSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -224,6 +224,8 @@ test("text in an upload can't break out of the page", async () => {
 });
 
 const both = (id: string) => [`/s/${id}`, `/s/${id}/opengraph-image`];
+/** The same addresses with an "s", a "/" or a character of the id spelled as a code. */
+const spelled = (id: string) => both(id).flatMap((place) => [place.replace("/s/", "/%73/"), place.replace("/s/", "/s%2f"), place.replace(`/${id[0]}`, `/%${id.charCodeAt(0).toString(16)}`)]);
 const statuses = (id: string, on: Site) => Promise.all(both(id).map(async (place) => (await visit(place, on)).status));
 
 test("a missing link is a 404 with the command, and a badly formed one never reaches the database", async () => {
@@ -321,7 +323,7 @@ test("a request that isn't a visit never changes what the next visitor gets, bef
   const links = await Promise.all(methods.map(async (method) => { const token = newToken(); await call("PUT", token, { on }); return { method, id: shareId(token) }; }));
   for (const hours of [0, 1]) {
     on.wind(hours * 3601);
-    for (const { method, id } of links) for (const place of both(id)) {
+    for (const { method, id } of links) for (const place of [...both(id), ...spelled(id)]) {
       const reply = await fetch(on.url + place, { method });
       assert.deepEqual([reply.status, reply.headers.get("allow")], [405, "GET, HEAD"], `${method} ${place}`);
     }
@@ -429,6 +431,14 @@ test("a page that can't be loaded, or isn't there, has the right status and says
     assert.doesNotMatch(page, /<script|<style|\sstyle=|\son[a-z]+=|\shidden|<template/i, place);
     assert.match(reply.headers.get("content-security-policy")!, /script-src 'self';/, place);
   }
+});
+
+test("the proxy leaves out the files in public/ and nothing else", async () => {
+  // The picture is only for link previews, so its calls are few, and it keeps its policy.
+  const files = readdirSync(path.join(web, "public")).filter((file) => file !== "sample.png");
+  for (const file of files) assert.deepEqual([(await visit(`/${file}`)).status, (await visit(`/${file}`)).header("content-security-policy")], [200, []], file);
+  for (const place of ["/sample.png", "/nope.svg", "/look.css/x", "/x/look.css", "/lookxcss", "/look.css2"])
+    assert.match((await visit(place)).header("content-security-policy").join(), /^default-src 'self'; script-src 'self';/, place);
 });
 
 test("private pages and links are kept out of search engines, and public pages are not", async () => {

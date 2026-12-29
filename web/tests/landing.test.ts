@@ -29,7 +29,7 @@ test("the landing and privacy pages are public, with the strict policy and nothi
 });
 
 test("an address that nothing has is a 404 page like the others, with nothing inline and never stored", async () => {
-  for (const place of ["/nope", "/nope/deeper", "/privacy/nope"]) {
+  for (const place of ["/nope", "/nope/deeper", "/privacy/nope", "/%70rivacy", "/%64emo", "/%73/abcdefghijkl"]) {
     const { status, text, header } = await get(place);
     assert.deepEqual([status, header("content-security-policy"), header("cache-control")], [404, STRICT, "no-store"], place);
     assert.match(text, /There’s no page here\..*href="\/"/s, place);
