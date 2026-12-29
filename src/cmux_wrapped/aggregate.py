@@ -555,8 +555,8 @@ def build(year: Optional[int] = None, month: Optional[int] = None, hide_names: b
                   seconds=round(sum(b - a for rows in measured.values() for a, b in _merge(rows))),
                   longest_seconds=round(max(b - a for a, b in spans)))
 
-    # When: focus if there is an hour of it, otherwise prompts
-    if focus_total >= 3600 or (focus_total >= 60 and not prompts):
+    # When: focus if there is an hour of it, otherwise prompts. A shared deck works this out again from the rounded number.
+    if round(focus_total) >= 3600 or (focus_total >= 60 and not prompts):
         dated("heatmap", first, last, unit="focus_seconds", cells=[[round(c) for c in row] for row in cells])
     elif prompts:
         cells = [[0] * 24 for _ in range(7)]

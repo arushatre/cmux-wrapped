@@ -491,6 +491,7 @@ The privacy page must mention the email address, although nothing displays it. I
 | `SUPABASE_PUBLISHABLE_KEY` (server-side sign-in only) | No, but never sent to the browser |
 | `SUPABASE_SECRET_KEY` | **Yes** |
 | `IP_HASH_SECRET` | **Yes** |
+| `SITE_URL`, the address used in links | No |
 | `BOARDS_ENABLED` | No |
 
 In Supabase, GitHub is the only sign-in method. Email sign-up is off.

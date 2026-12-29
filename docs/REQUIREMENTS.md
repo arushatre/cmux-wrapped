@@ -50,7 +50,7 @@ One line per requirement. When two conflict, the newest one wins.
 | B5 | Heatmap is off by default, because it reveals a daily schedule | built | Only with `share --heatmap`, which warns that it reveals a daily schedule (tests) |
 | B6 | Sharing again updates the same link | built | Command-line half passes against a fake local site, from the built package too. Not yet run against the real API. The key is saved before sending, so a lost reply can't orphan a link |
 | B7 | `unshare` deletes it, and the link stops working | built | Command-line half passes against a fake local site, from the built package too. Not yet run against the real API. Any failure, including a 404, keeps the key |
-| B8 | Share page is a web version of the deck, with a "Get yours" command | missing | |
+| B8 | Share page is a web version of the deck, with a "Get yours" command | building | The template draws a deck from an upload: 20 cards from the shared example, seen at 1440x900 and 390x844; the local sample deck is identical before and after. The web page that serves it is missing |
 | B9 | Each share has its own preview image for X, iMessage and Discord | missing | |
 | B10 | Share pages are noindex | missing | |
 | B11 | Visited share pages load when the database is down; delete clears the cache | missing | |
