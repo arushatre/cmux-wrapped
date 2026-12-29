@@ -32,7 +32,8 @@ export async function db(method: "GET" | "POST" | "PATCH" | "DELETE", path: stri
   } catch {
     throw new DbError(`http-${status}`);
   }
-  if (status >= 300) throw new DbError(/^[A-Z0-9]{5,8}$/.test(data?.code) ? data.code : `http-${status}`);
+  // 502 to 504 mean that Postgres itself is down or full, whatever code comes along.
+  if (status >= 300) throw new DbError((status < 502 || status > 504) && /^[A-Z0-9]{5,8}$/.test(data?.code) ? data.code : `http-${status}`);
   return data;
 }
 

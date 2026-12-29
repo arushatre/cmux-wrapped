@@ -80,6 +80,12 @@ export function checkOwner(id: string, token: string): void {
   if (!timingSafeEqual(Buffer.from(shareId(token)), Buffer.from(id))) throw new Refusal(403, "That edit token is for a different link.");
 }
 
+/** An address on this site. Built from a setting, because the Host header is whatever the sender says. */
+export function siteUrl(path: string): string {
+  if (!process.env.SITE_URL) throw new Error("SITE_URL isn't set");
+  return new URL(path, process.env.SITE_URL).href;
+}
+
 /** For writes that use the session cookie: the request must come from a page on this site. */
 export function checkOrigin(request: Request): void {
   const origin = request.headers.get("origin"), host = request.headers.get("host");

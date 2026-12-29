@@ -1,9 +1,11 @@
 // The request helpers, one protection at a time. Run with: npm test
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
 import { mock, test } from "node:test";
 import { db, DbError, rpc } from "../lib/db.ts";
-import { bearer, checkOrigin, checkOwner, hashToken, json, MAX_BODY, readJson, Refusal, route, shareId } from "../lib/http.ts";
+import { bearer, checkOrigin, checkOwner, hashToken, json, MAX_BODY, readJson, Refusal, route, shareId, siteUrl } from "../lib/http.ts";
 import { addressKey, limit, network } from "../lib/limit.ts";
 
 const token = () => randomBytes(32).toString("base64url");
@@ -111,6 +113,36 @@ test("the limit holds per address and per kind, and stores no address", async ()
 test("a refusal by the database carries a code, never the values", async () => {
   const hash = hashToken(token()), args = { p_id: "bad id", p_edit_hash: hash, p_payload: { periods: [] }, p_claim_hash: hash };
   await assert.rejects(rpc("save_share", args), (error) => error instanceof DbError && error.code === "23514" && !JSON.stringify([error.message, error.stack, { ...error }]).includes(hash));
+});
+
+test("Supabase answering without its database behind it counts as unreachable", async () => {
+  const replies: [number, string, number][] = [[503, "PGRST001", 503], [504, "PGRST003", 503], [500, "XX000", 500]], real = process.env.SUPABASE_URL;
+  const quiet = mock.method(console, "error", () => {});
+  let next = replies[0];
+  const server = http.createServer((_, response) => { response.writeHead(next[0]).end(JSON.stringify({ code: next[1] })); });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  try {
+    process.env.SUPABASE_URL = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    for (next of replies) assert.equal((await route(async () => json(await db("GET", "shares")))(request())).status, next[2], next[1]);
+  } finally {
+    process.env.SUPABASE_URL = real;
+    quiet.mock.restore();
+    server.closeAllConnections();
+    server.close();
+  }
+});
+
+test("links go to the site in the settings", () => {
+  assert.equal(siteUrl("/s/abc"), "https://wrapped.example/s/abc");
+  const site = process.env.SITE_URL;
+  try {
+    process.env.SITE_URL = "https://wrapped.example/";
+    assert.equal(siteUrl("/s/abc"), "https://wrapped.example/s/abc");
+    delete process.env.SITE_URL;
+    assert.throws(() => siteUrl("/s/abc"));
+  } finally {
+    process.env.SITE_URL = site;
+  }
 });
 
 test("every failure has one shape, and neither replies nor logs give anything away", async () => {

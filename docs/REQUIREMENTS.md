@@ -10,7 +10,7 @@ One line per requirement. When two conflict, the newest one wins.
 | ID | Requirement | Status | Proof |
 | --- | --- | --- | --- |
 | A1 | One command builds a deck from the logs cmux already has, with no setup | verified | `scripts/new_user_test.sh`: built wheel, clean environment, home folder with a space |
-| A2 | Python 3.9+, standard library only | built | `dependencies = []`; CI passed on 3.9 and 3.15 for the first commit. Later commits not run in CI yet |
+| A2 | Python 3.9+, standard library only | built | `dependencies = []`; 136 tests pass on 3.9 and the newest installed Python from a clean copy. CI has only run the first commit |
 | A3 | `install` explains, asks, then starts two independent launchd jobs | verified | New-user test with real launchd and separate labels; asking first is covered by `test_install_asks_first` |
 | A4 | `install` from a temporary uvx copy is refused, with instructions | verified | New-user test |
 | A5 | Event stream loses and repeats nothing when killed, restarted or gapped | built | Tests kill the real process repeatedly; mutations caught. Not yet killed under launchd on a real Mac |
@@ -66,7 +66,7 @@ One line per requirement. When two conflict, the newest one wins.
 | C5 | Friend boards: create, invite link, compare only with members | missing | |
 | C6 | The owner can remove members; anyone can leave | built | Database half verified live; the website half is missing |
 | C7 | Boards are labelled "self-reported" | missing | |
-| C8 | Impossible values are rejected, such as over 24 focus hours in a day | built | Database half verified live. The API's exact limits are being built |
+| C8 | Impossible values are rejected, such as over 24 focus hours in a day | built | Database half verified live. The API refuses impossible values, tested on both sides of every limit |
 | C9 | The site owner can hide an entry | built | Database half verified live: a hidden entry stays hidden after sharing again |
 
 ## D. Backend and security
@@ -81,8 +81,8 @@ One line per requirement. When two conflict, the newest one wins.
 | D6 | One user can't change another's data | built | Database half verified: the live suite passed on real Supabase, 42 of 42; 15 deliberate breaks caught locally. The API half is missing |
 | D7 | Unguessable link ids; delete and claim tokens stored only as hashes; claim token in the URL fragment | built | Database half: columns accept only SHA-256 hashes. The API and CLI halves are missing |
 | D8 | Tokens can't be reused | built | Database half verified: claims reused in sequence and at the same moment have one winner; the live suite passed on real Supabase, 42 of 42; 15 deliberate breaks caught locally. The API half is missing |
-| D9 | Every field validated; upload size capped; oversized, fake and extra fields rejected | built | 16 KB cap counted while reading, JSON shape and token checks (tests). The field-by-field check is being built |
-| D10 | Rate limit by IP without storing raw IPs | built | Stores a keyed daily hash of the address; tests. No route uses it yet; Vercel's address header still to prove |
+| D9 | Every field validated; upload size capped; oversized, fake and extra fields rejected | built | 16 KB cap counted while reading; every field checked, tested by retyping, renaming, removing and overfilling each one. Independent review under way |
+| D10 | Rate limit by IP without storing raw IPs | built | Stores a keyed daily hash of the address; tests. The share API uses it: 30 writes an hour. Vercel's address header still to prove |
 | D11 | Website users can delete their account and all their data | missing | |
 | D12 | Plain-language privacy page | missing | |
 | D13 | Daily health check queries the database and alerts the owner on failure | built | `/api/health` runs several real queries and returns 200 or 503 (tests). The two schedules and the alert are missing |
@@ -120,7 +120,7 @@ One line per requirement. When two conflict, the newest one wins.
 | F4 | Every page and card viewed at laptop and phone sizes, no overflow or console errors | building | Deck done. Website pages don't exist yet |
 | F5 | `uvx cmux-wrapped` works from PyPI on a clean setup | needs owner | The PyPI account's email must be verified, then the publisher added |
 | F6 | A fresh reviewer who built none of it checks the code against this file | missing | |
-| F7 | All tests pass from a clean install | building | |
+| F7 | All tests pass from a clean install | building | 28 Dec, clean copy: 136 Python tests on 3.9 and the newest installed Python, 42 website and 42 database tests, website build, 0 known vulnerabilities. Repeat at release |
 
 ## Later (ideas, not being built)
 

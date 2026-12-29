@@ -39,7 +39,7 @@ try {
   api = await standIn(database, keys);
 
   const env = { SUPABASE_URL: api.url, SUPABASE_SECRET_KEY: keys.secret, SUPABASE_PUBLISHABLE_KEY: keys.publishable,
-    IP_HASH_SECRET: randomBytes(32).toString("hex"), NEXT_TELEMETRY_DISABLED: "1" };
+    IP_HASH_SECRET: randomBytes(32).toString("hex"), SITE_URL: "https://wrapped.example", NEXT_TELEMETRY_DISABLED: "1" };
   const jobs = {
     types: ["node_modules/typescript/bin/tsc", "--noEmit", "--incremental", "false"],
     database: ["--test", path.join(supabase, "tests/security.test.mjs")],
