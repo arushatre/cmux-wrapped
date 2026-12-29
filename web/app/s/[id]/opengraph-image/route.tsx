@@ -8,12 +8,13 @@ export const dynamic = "force-static";
 export const revalidate = 3600;
 export const generateStaticParams = () => [];
 
-// next/og can't read woff2, so these are the deck's fonts as TrueType. tests/deck.test.ts says how to make them again.
+// next/og can't read woff2 or a font with several weights, so these are the deck's fonts as TrueType with one each. tests/deck.test.ts says how to make them again.
 const fonts = [
-  { name: "Display", data: readFileSync(path.join(process.cwd(), "fonts/display.ttf")) },
-  { name: "Text", data: readFileSync(path.join(process.cwd(), "fonts/text.ttf")) },
+  { name: "Geist", data: readFileSync(path.join(process.cwd(), "fonts/geist.ttf")) },
+  { name: "Geist Mono", data: readFileSync(path.join(process.cwd(), "fonts/geist-mono.ttf")) },
 ];
-const INK = "#1A1026", CHALK = "#F1EDFA", COLORS = ["#F8B62D", "#F4A3C7", CHALK, "#F2553D"];
+// The look of deck/tokens.css. A number has the gradient's colour at its place, light enough for the dark panes.
+const BG = "#0A0A0A", SURFACE = "#141416", BORDER = "#262626", MUTED = "#A3A3A3", SHADES = ["#12C7F5", "#2D8CFF", "#5E88FF", "#8F83FF"];
 
 const count = (n: number) => n.toLocaleString("en-US", n < 1e4 ? {} : { notation: "compact", maximumFractionDigits: 1 });
 /** Written as on the deck, except that minutes go from 100 hours. */
@@ -40,21 +41,22 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
   const upload = await readShare((await params).id);
   if (!upload) return new Response(null, { status: 404 });
   const { personality, range, stats } = upload.deck, name = PERSONALITIES.get(personality) ?? "cmux Wrapped", facts = headlines(stats);
-  // Both sizes come from the display font's widest usual text: about 0.9 of its height for each character.
-  const nameSize = Math.min(96, 1104 / (0.9 * Math.max(...name.split(" ").map((word) => word.length))));
-  const factSize = Math.min(96, 1000 / (0.95 * facts.reduce((sum, [value]) => sum + Math.max(value.length, 3), 0)));
+  // Both sizes come from how wide the fonts are: at most 0.62 of the height for a letter of a name, and 0.6 for every character of a number.
+  // Above 16 letters a name may need two lines, and there is room for two of 104.
+  const nameSize = Math.min(name.length > 16 ? 104 : 128, 1072 / (0.62 * Math.max(...name.split(" ").map((word) => word.length))));
+  const factSize = Math.min(80, 880 / (0.6 * facts.reduce((sum, [value]) => sum + Math.max(value.length, 3), 0)));
   const image = new ImageResponse(
-    <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", background: INK, color: CHALK, fontFamily: "Text", fontSize: 32 }}>
-      <div style={{ height: 390, display: "flex", flexDirection: "column", padding: "44px 48px 32px" }}>
+    <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", gap: 12, padding: 20, background: BG, color: MUTED, fontFamily: "Geist Mono", fontSize: 26 }}>
+      <div style={{ flexGrow: 1, display: "flex", flexDirection: "column", padding: "32px 40px 36px", borderRadius: 16, color: "#000", backgroundImage: "linear-gradient(115deg, #12C7F5, #2D8CFF, #6C5CFF)" }}>
         <div style={{ display: "flex", justifyContent: "space-between" }}><span>cmux Wrapped, unofficial</span><span>{dates(range)}</span></div>
-        <div style={{ marginTop: "auto", fontSize: 40 }}>The cmux personality:</div>
-        <div style={{ fontFamily: "Display", fontSize: nameSize, lineHeight: 1, marginTop: 8 }}>{name}</div>
+        <div style={{ marginTop: "auto", fontFamily: "Geist", fontSize: 38 }}>The cmux personality:</div>
+        <div style={{ fontFamily: "Geist", fontSize: nameSize, lineHeight: 1, letterSpacing: "-0.04em", marginTop: 10 }}>{name}</div>
       </div>
-      <div style={{ height: 240, display: "flex", padding: 3 }}>
-        {(facts.length ? facts : COLORS.map(() => ["", ""])).map(([value, label], i) => (
-          <div key={i} style={{ flexGrow: 1, display: "flex", flexDirection: "column", justifyContent: "center", margin: 3, padding: "0 20px", background: COLORS[i], color: INK, whiteSpace: "nowrap" }}>
-            <div style={{ fontFamily: "Display", fontSize: factSize, lineHeight: 1 }}>{value}</div>
-            <div style={{ fontSize: 28, marginTop: 8 }}>{label}</div>
+      <div style={{ height: 176, display: "flex", gap: 12 }}>
+        {(facts.length ? facts : SHADES.map(() => ["", ""])).map(([value, label], i) => (
+          <div key={i} style={{ flexGrow: 1, display: "flex", flexDirection: "column", justifyContent: "center", padding: "0 24px", borderRadius: 16, border: `2px solid ${BORDER}`, background: SURFACE, whiteSpace: "nowrap" }}>
+            <div style={{ fontSize: factSize, lineHeight: 1, letterSpacing: "-0.04em", color: SHADES[i] }}>{value}</div>
+            <div style={{ fontFamily: "Geist", fontSize: 26, marginTop: 12 }}>{label}</div>
           </div>))}
       </div>
     </div>, { width: 1200, height: 630, fonts });

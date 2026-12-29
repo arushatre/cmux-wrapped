@@ -17,15 +17,16 @@ test("the website's deck and sample deck are the project's own", () => {
     assert(readFileSync(`${web}/made/${copy}`).equals(readFileSync(`${web}/../${own}`)), copy);
 });
 
-// If a font changes, make its TrueType copy again, then update its hash here:
-// uvx --from "fonttools[woff]" fonttools ttLib.woff2 decompress -o fonts/text.ttf old/text.woff2
+// If a font changes, make its TrueType copy again, then update its hash here. For geist.ttf, with wght=500 for geist-mono:
+// uvx --from "fonttools[woff]" fonttools varLib.instancer deck/fonts/geist.woff2 wght=600 -o /tmp/geist.woff2
+// uvx --from "fonttools[woff]" fonttools ttLib.woff2 decompress -o fonts/geist.ttf /tmp/geist.woff2
 test("the preview image's fonts were made from the deck's", () => {
   for (const [name, woff2, ttf] of [
-    ["display", "c04cf58a2366f80c", "680df292b98d9322"],
-    ["text", "37e8680a12e38c0f", "5aef3f93b5601341"],
+    ["geist", "8b744c9b383f4117", "0a5e0d1879a24378"],
+    ["geist-mono", "bbe5d75dba391b88", "b5fc7aa5c562c567"],
   ]) {
     const hash = (file: string) => createHash("sha256").update(readFileSync(file)).digest("hex").slice(0, 16);
-    assert.deepEqual([hash(`${web}/old/${name}.woff2`), hash(`${web}/fonts/${name}.ttf`)], [woff2, ttf], name);
+    assert.deepEqual([hash(`${web}/deck/fonts/${name}.woff2`), hash(`${web}/fonts/${name}.ttf`)], [woff2, ttf], name);
   }
 });
 
