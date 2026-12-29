@@ -530,6 +530,12 @@ class AggregateTest(Home):
             out = self.build()
             self.assertEqual((out["gaps"], out["stats"]["neglected"]["seconds"]), ([], 72 * 3600))
 
+    def test_a_hole_shows_in_every_month_it_reaches_into(self):
+        self.write_events([self.visit("2026-0%d-15 09:00:00" % m, "W1") for m in range(1, 6)])
+        hole = {"from": utc(at("2026-02-20 09:00:00")), "to": utc(at("2026-04-01 00:00:00"))}
+        self.write(self.home / ".cmux-wrapped" / "gaps.jsonl", [hole])
+        self.assertEqual([self.build(month=m)["gaps"] for m in range(1, 5)], [[], [hole], [hole], []])
+
     def test_neglect_at_the_edges_of_a_hole(self):
         # The hole begins with the visit on the 3rd and ends with the one on the 6th, so only those three days are unknown.
         self.write_events([self.visit("2026-03-%s 09:00:00" % d, "W1") for d in ("01", "03", "06", "07")])

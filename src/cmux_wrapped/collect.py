@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Optional
 
 from . import paths, sources
+from .aggregate import AHEAD
 from .sanitize import clean_event
 from .socketclient import Refused, connect, parse, request
 from .sources import event_key, iso, local_day, parse_ts
@@ -147,18 +148,21 @@ class EventStore:
         self.seen: set = set()
         self.last: Optional[tuple] = None  # (time, boot id, seq) of the newest event on file
         # Our lines are never longer than cmux's, so twice its log is more than enough overlap.
+        limit = now() + AHEAD
         size = sum(p.stat().st_size for p in sources.cmux_logs() if p.exists())
         for e in self.log.recent(max(2 * size, 40 << 20)):
             self.seen.add(event_key(e))
             self._note(e)
         if self.last is None:
             c = paths.read_json(paths.data_dir() / "cursor.json")
-            if parse_ts(c.get("at")) is not None and isinstance(c.get("seq"), int):
+            if (parse_ts(c.get("at")) or limit) < limit and isinstance(c.get("seq"), int):
                 self.last = (parse_ts(c["at"]), c.get("boot_id"), c["seq"])
 
     def _note(self, e: dict) -> None:
-        t, seq = parse_ts(e.get("occurred_at")), e.get("seq")
-        if t is not None and isinstance(seq, int) and (self.last is None or (t, seq) > (self.last[0], self.last[2])):
+        t, seq, limit = parse_ts(e.get("occurred_at")), e.get("seq"), self.now() + AHEAD
+        # An event dated further ahead comes from a clock that was wrong, and would hide every hole until that date.
+        if t is not None and t < limit and isinstance(seq, int) and (
+                self.last is None or self.last[0] >= limit or (t, seq) > (self.last[0], self.last[2])):
             self.last = (t, e.get("boot_id"), seq)
 
     def add(self, events) -> int:

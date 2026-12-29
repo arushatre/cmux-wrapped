@@ -524,7 +524,7 @@ def build(year: Optional[int] = None, month: Optional[int] = None, hide_names: b
     if (own_end is not None and cmux_start is not None and own_end < cmux_start < now + AHEAD
             and not any(b > own_end for _, b, _ in holes)):
         holes.append((own_end, cmux_start, {"from": iso(own_end), "to": iso(cmux_start)}))
-    gaps = [{"from": r["from"], "to": r["to"]} for a, _, r in holes if inside(a)]
+    gaps = [{"from": r["from"], "to": r["to"]} for a, b, r in holes if a < end and b > start]
     lost = lambda a, b: any(x < b and y > a for x, y, _ in holes)
 
     def dated(key, first, last, **values):

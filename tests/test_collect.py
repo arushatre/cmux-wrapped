@@ -175,6 +175,43 @@ class CollectTest(Home):
         gap = json.loads((self.data / "gaps.jsonl").read_text())
         self.assertEqual((gap["from"], gap["to"]), (first["occurred_at"], last["occurred_at"]))
 
+    def test_an_event_from_a_wrong_clock_does_not_hide_a_gap(self):
+        # It is 3 March. The second event says May, then cmux's log rotates past us. The third is 59 minutes ahead.
+        now = lambda: at("2026-03-03 09:00:00")
+        first, wrong = self.prompt("2026-03-01 09:00:00"), self.prompt("2026-05-01 09:00:00")
+        self.seq += 5
+        last = self.prompt("2026-03-03 09:59:00")
+        cursor = self.data / "cursor.json"
+        for restart in (True, False):
+            shutil.rmtree(self.data, True)
+            store = collect.EventStore(now)
+            self.write_events([first, wrong])
+            if not restart:
+                store.now = lambda: at("2026-05-01 09:00:00")  # the event is in time, until the clock is set right
+            collect.DiskTail().sync(store)
+            store.now = now
+            self.assertEqual(json.loads(cursor.read_text())["at"], (first if restart else wrong)["occurred_at"])
+            if restart:
+                store.close()
+                store = collect.EventStore(now)
+            else:
+                store.add([self.prompt("2026-03-02 09:00:00")])
+            before = store.last[0]
+            self.assertLess(before, now())
+            self.write_events([last])
+            collect.DiskTail().sync(store)
+            store.close()
+            gap = json.loads((self.data / "gaps.jsonl").read_text())
+            self.assertEqual((gap["from"], gap["to"]), (utc(before), last["occurred_at"]))
+            self.assertEqual(json.loads(cursor.read_text())["at"], last["occurred_at"])
+
+    def test_a_saved_cursor_from_a_wrong_clock_is_ignored(self):
+        for when, kept in (("2026-03-03 09:59:00", True), ("2026-05-01 09:00:00", False)):
+            self.write(self.data / "cursor.json", [{"boot_id": "B1", "seq": 7, "at": utc(at(when))}])
+            store = collect.EventStore(lambda: at("2026-03-03 09:00:00"))
+            store.close()
+            self.assertEqual(store.last is not None, kept)
+
     def test_the_next_number_from_another_boot_is_still_a_gap(self):
         self.write_events([self.prompt("2026-03-01 09:00:00")])  # B1, 1
         store = collect.EventStore()
