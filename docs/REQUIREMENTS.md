@@ -10,32 +10,32 @@ One line per requirement. When two conflict, the newest one wins.
 | ID | Requirement | Status | Proof |
 | --- | --- | --- | --- |
 | A1 | One command builds a deck from the logs cmux already has, with no setup | verified | `scripts/new_user_test.sh`: built wheel, clean environment, home folder with a space |
-| A2 | Python 3.9+, standard library only | verified | 150 tests pass on 3.9.6 and 3.15.3; nothing outside the standard library is imported |
+| A2 | Python 3.9+, standard library only | verified | 180 tests pass on 3.9.6 and 3.15.3; nothing outside the standard library is imported |
 | A3 | `install` explains, asks, then starts two independent launchd jobs | verified | New-user test with real launchd and separate labels; asking first is covered by `test_install_asks_first` |
 | A4 | `install` from a temporary uvx copy is refused, with instructions | verified | New-user test |
 | A5 | Event stream loses and repeats nothing when killed, restarted or gapped | verified | Real launchd: killed 24 times with a live socket, plus a cmux restart. Nothing repeated; the only events missing had left cmux's own log, and each such gap was recorded |
 | A6 | If the socket refuses access, follow cmux's log on disk | verified | Real launchd, socket refused: 540 of 540 events through 3 kills, a rotation and a half-written line |
-| A7 | 45 s workspace poller; writes only changes; a missed stretch reads as asleep | verified | Real launchd: no write on unchanged checks, one on a new workspace, a 200 s stop logged as asleep from the last check |
+| A7 | 45 s workspace poller; writes only changes; a missed stretch reads as asleep | verified | Real launchd: no write on unchanged checks, one on a new workspace, a 200 s stop logged as asleep from the last check. A check that cmux doesn't answer is no change either, and a write that fails is tried again (tests) |
 | A8 | Daily backup of hook sessions and transcript token counts before they are pruned | verified | Sources deleted afterwards, and the token total was still right |
 | A9 | Logs archive per local year | verified | Events of 2025, one of them late, went to their own file; both years build |
-| A10 | Sleep and away time are never focus; agents working alone are never the user | built | An overnight run matched a hand calculation. Naps under 15 minutes are now told apart from the poller being off, with a clock that stops during sleep (tests). A real sleep is still to try |
-| A11 | Cards: workspaces, peak open, focus, longest block, heatmap, busiest day, switches, prompts, agents, most agents at once, tokens, top projects, personality | verified | Every card viewed at 1440x900 and 390x844 in the sample deck; the real deck rendered at both sizes with no overflow or errors |
+| A10 | Sleep and away time are never focus; agents working alone are never the user | built | An overnight run matched a hand calculation. Focus ends at the last input before the user left or the Mac slept, not at the check that noticed. Messages nobody typed don't count as the user (tests; removing either fails them). Naps are told apart from the poller being off. A real sleep is still to try |
+| A11 | Cards: workspaces, peak open, focus, longest block, heatmap, busiest day, switches, prompts, agents, most agents at once, tokens, top projects, personality | verified | Every card viewed at 1440x900 and 390x844 in the sample deck; the real deck rendered at both sizes with no overflow or errors. Prompts leave out automatic messages: agent reports, background notices and messages from other sessions |
 | A12 | Extra cards from the council: agent hours, longest run, elsewhere, tools and subagents, streak, Claude models | verified | Same |
 | A13 | Card: approvals and denials, with median response time | built | Counts and median match a hand calculation on invented events. No real decision seen in any log yet |
 | A14 | Card: time agents waited on the user | verified | Card viewed; hand-worked tests; runs on real logs. Waits cut off by an agent restarting count as unknown |
 | A15 | Card: most neglected workspace | verified | Card viewed; hand-worked tests; runs on real logs. Never claims a workspace that wasn't seen again |
-| A16 | Cards without enough data are skipped; the real date range is shown; numbers are never invented | verified | A log with one prompt shows no focus, switch, token or request card, and the right range |
-| A17 | Three headline stats match a separate count from the raw logs | verified | Workspaces, switches and tool calls matched an independent script exactly |
-| A18 | `--year`, `--month`, `--demo`, `--with-zsh`, `--hide-names` | verified | Each option checked against a hand calculation, including the edge of a year |
+| A16 | Cards without enough data are skipped; the real date range is shown; numbers are never invented | verified | A log with one prompt shows no focus, switch, token or request card, and the right range. Dates from a wrong clock in the future are ignored (tests) |
+| A17 | Three headline stats match a separate count from the raw logs | verified | Prompts, workspaces and tool calls matched an independent script exactly on 29 Dec, without the automatic messages |
+| A18 | `--year`, `--month`, `--demo`, `--with-zsh`, `--hide-names` | verified | Each option checked against a hand calculation, including the edge of a year. A month that hasn't started yet means last year's |
 | A19 | `status`, `doctor` (no personal data), `uninstall`, `uninstall --purge` | verified | New-user test |
-| A20 | Every card saves as a 1080x1920 PNG, names hidden by default | verified | All 22 cards exported in Chrome and WebKit; both cards with names hide them by default and show them only when ticked |
+| A20 | Every card saves as a 1080x1920 PNG, names hidden by default | verified | All 22 cards exported in Chrome and WebKit; both cards with names hide them by default and show them only when ticked. Custom agent names are hidden the same way, checked in Chrome at both sizes |
 | A21 | One 1080x1350 summary image | verified | Exported in both engines |
 | A22 | Works offline; the deck makes no network request; no telemetry | verified | Browser recorded no request; only `share` and `unshare` may use the internet, proven by a test that runs every other command under a watch |
 | A23 | Never writes to `~/.cmuxterm` or a Claude folder, or changes the socket mode | verified | Checksums of cmux's folder, the Claude folder and cmux's settings were unchanged after 47 commands |
 | A24 | No prompt text, command arguments or file contents are saved | verified | Allowlist in `sanitize.py`; new-user test searches for a planted prompt; mutation caught |
-| A25 | Data folder 700, files 600 | verified | New-user test; tests |
-| A26 | Clear errors with a next step, no stack traces: no cmux, no logs, one day, huge history | verified | No cmux, empty, damaged, unreadable and wrongly typed logs all handled (tests). One million events (400 MB) took 40 s and 1.4 GB on a busy Mac. A lone surrogate in a log no longer stops the deck (tests, which fail without the fix) |
-| A27 | Tests for duplicates, half-written lines, restarts, gaps, sleep, time zones, no Claude Code, empty logs | verified | Independent check found 4 gaps in the tests; all closed. 20 of 20 further deliberate breaks caught |
+| A25 | Data folder 700, files 600 | verified | New-user test; tests, also for a folder that was there before |
+| A26 | Clear errors with a next step, no stack traces: no cmux, no logs, one day, huge history | verified | No cmux, empty, damaged, unreadable and wrongly typed logs all handled (tests). One million events (400 MB) took 40 s and 1.4 GB on a busy Mac. A lone surrogate in a log no longer stops the deck (tests, which fail without the fix). So does a line nested thousands deep |
+| A27 | Tests for duplicates, half-written lines, restarts, gaps, sleep, time zones, no Claude Code, empty logs | verified | Independent check found 4 gaps in the tests; all closed. 20 of 20 further deliberate breaks caught. A second review's gaps are closed too, each with a test that fails without its code |
 | A28 | Works for any agent cmux reports | built | Six agents counted correctly in invented logs, one of them unknown. Only one agent seen in real logs |
 | A29 | Keyboard, click and swipe navigation; reduced motion | verified | Arrow keys, taps, swipes both ways and reduced motion driven in Chrome. Swiping was broken on touch screens; fixed |
 
@@ -114,13 +114,13 @@ One line per requirement. When two conflict, the newest one wins.
 
 | ID | Requirement | Status | Proof |
 | --- | --- | --- | --- |
-| F1 | Built package works from try to uninstall in a clean environment | verified | `scripts/new_user_test.sh`, including launchd, `share` and `unshare` against a fake local site |
+| F1 | Built package works from try to uninstall in a clean environment | verified | `scripts/new_user_test.sh`, including launchd, `share` and `unshare` against a fake local site. Repeated 29 Dec after the fixes |
 | F2 | Live: share, open signed out, preview image, claim, join a board, join a friend board from a second account, update, unshare, delete the account | missing | Needs a second GitHub account from the owner |
 | F3 | Security tests for D5, D6, D8 and D9 | missing | |
 | F4 | Every page and card viewed at laptop and phone sizes, no overflow or console errors | building | Deck done. Website: 50 states of the pages viewed at 1440 and 390 in Chrome and WebKit, and measured at 1024, 861 and 320: no overflow, contrast 5.36 or better, no console errors but the 404s' own. The live site is still to look at |
 | F5 | `uvx cmux-wrapped` works from PyPI on a clean setup | needs owner | The PyPI account's email must be verified, then the publisher added |
 | F6 | A fresh reviewer who built none of it checks the code against this file | missing | |
-| F7 | All tests pass from a clean install | building | 28 Dec 21:15, clean copy: 147 Python tests on 3.9.6 and 3.15.3, 53 website and 42 database tests, website build. Many more since. Repeat at release |
+| F7 | All tests pass from a clean install | building | 29 Dec, on the merged code: 180 Python tests on 3.9 and 3.15, 62 database and 127 website tests. From a clean clone: 28 Dec, to repeat at release |
 
 ## Later (ideas, not being built)
 
