@@ -24,3 +24,19 @@ jobs:
           PYTHONPATH: src
       - name: The built package, as a new user
         run: PYTHON_VERSION=${{ matrix.python }} scripts/new_user_test.sh --no-launchd
+  web:
+    runs-on: macos-latest  # the test Postgres needs an install script on Linux, which npm blocks
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm audit --audit-level=high
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}  # a website advisory mustn't block a Python release
