@@ -19,7 +19,7 @@ export type Mark = { x: number; y: number; w: number; h: number; fill: string; r
 export type Label = { x: number; y: number; size: number; text: string; fill: string; anchor?: "middle" | "end"; mono?: 1; bold?: 1 };
 export type Chart = (w: number, h: number) => (Mark | Label)[];
 
-const rect = (x: number, y: number, w: number, h: number, fill: string, extra?: Partial<Mark>): Mark => ({ x, y, w: Math.max(w, 0), h: Math.max(h, 0), fill, ...extra });
+const rect = (x: number, y: number, w: number, h: number, fill: string, extra?: Partial<Mark>): Mark => ({ x, y, w: Math.max(w, 0), h: Math.max(h, 0), fill, ...extra, ...(extra?.r! < 0 && { r: 0 }) });
 const label = (x: number, y: number, size: number, text: string | number, fill: string, extra?: Partial<Label>): Label => ({ x, y, size, text: String(text), fill, ...extra });
 
 export const mix = (a: string, b: string, t: number) => "#" + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, "0")).join("");
