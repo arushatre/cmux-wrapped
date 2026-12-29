@@ -434,7 +434,7 @@ class ShareTest(Cli):
 
     def test_only_https_or_this_mac(self):
         with mock.patch("socket.create_connection", side_effect=AssertionError("connected")) as connect:
-            for address in ("http://example.com", "http://127.0.0.1.example.com", "http://localhost@example.com",
+            for address in ("", "http://example.com", "http://127.0.0.1.example.com", "http://localhost@example.com",
                             "http://localhost:1@example.com", "ftp://localhost", "https://example.com/path",
                             "https://user@example.com", "https://example.com\n", "HTTP://example.com", "example.com"):
                 os.environ["CMUX_WRAPPED_SITE"] = address

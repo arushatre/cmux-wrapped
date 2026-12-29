@@ -56,7 +56,8 @@ if [ "${1:-}" != "--no-launchd" ]; then
   [ -s "$NEW_HOME/.cmux-wrapped/events.jsonl" ] || fail "uninstall removed data"
 fi
 python3 tests/fake_site.py >"$WORK/site" & SITE_PID=$!
-for _ in $(seq 50); do [ -s "$WORK/site" ] && break; sleep 0.1; done
+for _ in $(seq 600); do [ -s "$WORK/site" ] && break; sleep 0.1; done
+[ -s "$WORK/site" ] || fail "the fake site didn't start"  # Without its address, share would use the real one
 online() { clean env CMUX_WRAPPED_SITE="$(cat "$WORK/site")" cmux-wrapped "$@"; }
 echo "share";     OUT="$(online share --yes 2>&1)"; has "$OUT" "Your link: http://127.0.0.1"
 LINK="$(sed -n 's/^Your link: //p' <<<"$OUT")"

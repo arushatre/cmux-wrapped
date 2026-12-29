@@ -114,7 +114,7 @@ One line per requirement. When two conflict, the newest one wins.
 
 | ID | Requirement | Status | Proof |
 | --- | --- | --- | --- |
-| F1 | Built package works from try to uninstall in a clean environment | verified | `scripts/new_user_test.sh`, including launchd, `share` and `unshare` against a fake local site. Repeated 29 Dec after the fixes |
+| F1 | Built package works from try to uninstall in a clean environment | verified | `scripts/new_user_test.sh`, including launchd, `share` and `unshare` against a fake local site. Repeated 29 Dec after the fixes. On a slow CI Mac the fake site started too late, so the test's invented numbers went to the real one: that row is deleted, the script now stops instead, and an empty site address is refused (tests) |
 | F2 | Live: share, open signed out, preview image, claim, join a board, join a friend board from a second account, update, unshare, delete the account | needs owner | Runs after the release yes, and needs a second GitHub account. Steps in `docs/RELEASE.md`, section 4 |
 | F3 | Security tests for D5, D6, D8 and D9 | verified | D5, D6, D8 and D9: 63 of 63 on the live database after both migrations, and through the built site |
 | F4 | Every page and card viewed at laptop and phone sizes, no overflow or console errors | building | Deck done. Website: 50 states of the pages viewed at 1440 and 390 in Chrome and WebKit, and measured at 1024, 861 and 320: no overflow, contrast 5.36 or better, no console errors but the 404s' own. Live, 29 Dec: nine public pages at both sizes, no overflow, and no errors but the 404's own. The signed-in pages are still to look at live |

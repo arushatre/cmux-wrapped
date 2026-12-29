@@ -105,7 +105,7 @@ class Failed(Exception):
 
 
 def site() -> str:
-    address = os.environ.get("CMUX_WRAPPED_SITE") or SITE
+    address = os.environ.get("CMUX_WRAPPED_SITE", SITE)  # Set but empty is a mistake, not a wish for the real site
     if not re.fullmatch(r"(https://[A-Za-z0-9.-]+|http://(127\.0\.0\.1|localhost))(:[0-9]+)?", address):
         raise Failed("CMUX_WRAPPED_SITE must be an https address with nothing after the host name. "
                      "Correct it, or unset it to use %s." % SITE)
