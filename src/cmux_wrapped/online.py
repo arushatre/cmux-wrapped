@@ -91,6 +91,10 @@ def payload(now: float, heatmap: bool = False) -> dict:
                        aggregate.build(monday.year, monday.month, now=now, day=monday.day, pairs=first + recent)["stats"])
                for monday in mondays]
     periods.append(_period("year:%d" % year, stats))
+    if year != today.year:
+        # In January the deck is last year's, and this year's board is open too.
+        # Reading the logs again costs a little time. Keeping a month of events would cost memory.
+        periods.append(_period("year:%d" % today.year, aggregate.build(today.year, now=now)["stats"]))
     return {"schema_version": SCHEMA_VERSION, "deck": deck, "periods": [p for p in periods if p]}
 
 

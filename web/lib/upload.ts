@@ -174,20 +174,22 @@ function checkDeck(value: unknown, now: number) {
         return cell;
       }));
   }
-  return { range, year, deck: {
+  // The deck's, and in January this year's if the deck is still last year's.
+  const years = new Set(openKeys(now).filter((key) => key.startsWith("year:") && key >= year));
+  return { range, year, years, deck: {
     range: dates(range), ranges: Object.fromEntries(Object.entries(ranges).map(([group, dated]) => [group, dates(dated)])),
     personality: deck.personality as string, agents: [...agents], stats, ...(heatmap && { heatmap }),
   } };
 }
 
-function checkPeriod(value: unknown, path: string, now: number, { range, year, deck }: ReturnType<typeof checkDeck>) {
-  const period = fields(value, path, ["key", "from", "to"], BOARD), { key } = period, isYear = key === year;
+function checkPeriod(value: unknown, path: string, now: number, { range, year, years, deck }: ReturnType<typeof checkDeck>) {
+  const period = fields(value, path, ["key", "from", "to"], BOARD), { key } = period, isYear = years.has(key);
   if (!isYear && !openKeys(now).some((open) => open === key && open.startsWith("week:")))
-    throw no(`${path}.key must be this week, last week or the deck's year.`);
+    throw no(`${path}.key must be this week, last week, the deck's year or, in January, this year.`);
   const covered = span(period, path, now), keyOf = isYear ? yearKey : weekKey;
   if (keyOf(covered.from) !== key || keyOf(covered.to) !== key) throw no(`${path} has dates outside its key.`);
   const inDeck = inside(covered, range);
-  if (isYear && !inDeck) throw no(`${path} goes outside deck.range.`);
+  if (key === year && !inDeck) throw no(`${path} goes outside deck.range.`);
 
   const names = BOARD.filter((name) => Object.hasOwn(period, name));
   if (!names.length) throw no(`${path} has no numbers.`);
@@ -207,7 +209,7 @@ export function checkUpload(data: Record<string, unknown>, now = Date.now()) {
   if (data.schema_version !== 1) throw no("schema_version isn't one this site knows. Update cmux-wrapped and try again.");
   const upload = fields(data, "", FIELDS.upload);
   const checked = checkDeck(upload.deck, now);
-  const periods = list(upload.periods, "periods", 3).map((period, i) => checkPeriod(period, `periods[${i}]`, now, checked));
+  const periods = list(upload.periods, "periods", 2 + checked.years.size).map((period, i) => checkPeriod(period, `periods[${i}]`, now, checked));
   if (new Set(periods.map((period) => period.key)).size < periods.length) throw no("periods has the same key twice.");
   return { schema_version: 1, deck: checked.deck, periods };
 }

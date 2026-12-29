@@ -345,7 +345,7 @@ test("impossible or malformed values are refused by the database itself", async 
     bad({ agents_at_once: 1001 }), bad({ key: "week:2026-W54" }), bad({ key: "month:2026-12" }), bad({ from: "2026-12-30" }),
     bad({ from: "2026-12-27" }), bad({ key: "year:2026", to: "2027-01-01" }),
     refused("POST", "/rest/v1/shares", { id: id(), edit_hash: token(), payload: { ...payload(), junk: "x".repeat(40000) } }),
-    refused("POST", "/rest/v1/shares", { id: id(), edit_hash: token(), payload: payload(period(), period(), period(), period()) }),
+    refused("POST", "/rest/v1/shares", { id: id(), edit_hash: token(), payload: payload(...Array(5).fill(period())) }),
     refused("POST", "/rest/v1/shares", { id: id(), edit_hash: token(), payload: {} }),
     refused("POST", "/rest/v1/shares", { id: "short", edit_hash: token(), payload: payload() }),
     refused("POST", "/rest/v1/shares", { id: id(), edit_hash: "a-raw-token", payload: payload() }),
@@ -355,11 +355,11 @@ test("impossible or malformed values are refused by the database itself", async 
 });
 
 test("ISO week 53 holds the first days of January, and the year does not", async () => {
-  const s = await share(payload(period({ to: "2027-01-03" }), period({ key: "year:2026", to: "2026-12-31" }),
+  const s = await share(payload(period({ to: "2027-01-03" }), period({ key: "week:2026-W52", from: "2026-12-21", to: "2026-12-27" }), period({ key: "year:2026", to: "2026-12-31" }),
     period({ key: "year:2027", from: "2027-01-01", to: "2027-01-03" })));
   const cat = await person();
   assert.equal(await claim(s, cat), s.id);
-  assert.equal((await rows(`leaderboard_entries?profile_id=eq.${cat.id}`)).length, 3);
+  assert.equal((await rows(`leaderboard_entries?profile_id=eq.${cat.id}`)).length, 4);
 });
 
 test("the rate limit counts exactly, even all at once", async () => {

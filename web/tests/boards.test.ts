@@ -1,12 +1,15 @@
 // The built app: the public leaderboards. The database's side, who is listed and in what order, is in supabase/tests/security.test.mjs.
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import { globSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { globSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { before, test } from "node:test";
 import { db } from "../lib/db.ts";
 import { hashToken, shareId } from "../lib/http.ts";
 import { openPeriods, table } from "../lib/standings.ts";
-import { address, copy, gate, keeping, newToken, until } from "./support/site.ts";
+import { address, copy, gate, keeping, newToken, until, web } from "./support/site.ts";
 
 let app: string;
 before(() => { app = copy(); });
@@ -153,6 +156,30 @@ test("sharing, unsharing, and joining the boards show at once", async () => {
 
   assert.equal((await send("DELETE", `/api/shares/${who.share}`, own)).status, 204);
   assert.deepEqual(await values(), [[name, "7"]]);
+});
+
+test("in January, what the Mac uploads fills both years' boards", async () => {
+  const today = "2048-01-31", { url, get } = await on(today), home = mkdtempSync(path.join(tmpdir(), "cmux-wrapped-home-"));
+  let body: string;
+  try {
+    // One prompt last year, one on 2 January, two last week and three today.
+    const days = ["2047-12-20", "2048-01-02", "2048-01-22", "2048-01-22", today, today, today];
+    mkdirSync(`${home}/.cmuxterm`);
+    writeFileSync(`${home}/.cmuxterm/events.jsonl`, days.map((day, i) => `${JSON.stringify({ type: "event", boot_id: "B1", id: `B1-${i}`, seq: i,
+      name: "workspace.prompt.submitted", occurred_at: `${day}T10:00:0${i}Z`, workspace_id: "W1", payload: { message_length: 4 } })}\n`).join(""));
+    // Only these settings, because others could point it at real logs.
+    body = execFileSync("python3", ["-c", "import json, sys; from cmux_wrapped import online; print(json.dumps(online.payload(float(sys.argv[1]))))", String(Date.parse(`${today}T12:00:00Z`) / 1000)],
+      { encoding: "utf8", env: { PATH: process.env.PATH, HOME: home, TZ: "UTC", PYTHONPATH: path.join(web, "../src"), PYTHONDONTWRITEBYTECODE: "1", NODE_ENV: "test" } });
+  } finally {
+    rmSync(home, { recursive: true });
+  }
+  const who = await person("year:2047", "2047-12-20", { prompts: 9 });
+  const reply = await fetch(`${url}/api/shares/${who.share}`, { method: "PUT", body, headers: { "x-forwarded-for": address(), authorization: `Bearer ${who.edit}` } });
+  assert.equal(reply.status, 200, await reply.text());
+  const entries = await db("GET", `leaderboard_entries?profile_id=eq.${who.id}&select=period,from_day,to_day,prompts`);
+  assert.deepEqual(entries.map((entry: object) => Object.values(entry).join(" ")).sort(), ["week:2048-W04 2048-01-22 2048-01-22 2",
+    "week:2048-W05 2048-01-31 2048-01-31 3", "year:2047 2047-12-20 2047-12-20 1", "year:2048 2048-01-02 2048-01-31 6"]);
+  for (const [period, prompts] of [["last-year", "1"], ["year", "6"]]) assert.deepEqual((await get(`/leaderboard/${period}/prompts`)).rows.map(([, name, , value]) => [name, value]), [[who.username, prompts]], period);
 });
 
 test("hiding by hand shows after five minutes and no sooner, for an entry and for a person", async () => {

@@ -1,5 +1,11 @@
 -- Sign-in, claims and boards: what the website's pages need on top of the first migration.
 
+-- In January an upload covers this week, last week, last year and this year.
+alter table public.shares drop constraint shares_payload_check, add constraint shares_payload_check check (
+  jsonb_typeof(payload) = 'object' and octet_length(payload::text) <= 32768
+  and coalesce(jsonb_typeof(payload -> 'periods') = 'array', false)
+  and jsonb_array_length(payload -> 'periods') <= 4);
+
 -- Creates a profile at the first sign-in, and refreshes the username at later ones. Never touches `public` or `hidden`.
 -- Returns false, and changes nothing, if the profile belongs to another GitHub account.
 create function public.save_profile(p_id uuid, p_github_id bigint, p_username text) returns boolean

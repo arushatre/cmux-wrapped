@@ -97,7 +97,7 @@ test("the privacy page names everything an upload can hold", async () => {
   const text = (await get("/privacy")).text.replace(/<\/dt><dd>/g, ": ").replace(/<[^>]+>/g, "").replaceAll("&#39;", "'");
   // What the page calls each field. A new one fails here until the page mentions it.
   const says: Record<string, string> = {
-    schema_version: "A version number: for the upload’s format", deck: "What sharing sends", periods: "This week, last week, the deck’s year: for each, the days covered, focus time, prompts, the most workspaces open at once and the most agents at once",
+    schema_version: "A version number: for the upload’s format", deck: "What sharing sends", periods: "This week, last week, the deck’s year and, in January, this year: for each, the days covered, focus time, prompts, the most workspaces open at once and the most agents at once",
     range: "covered by the whole deck", ranges: "by the events, prompts and tokens in it", personality: "Personality: which one", agents: "Agents: which known agents", stats: "Totals: ",
     heatmap: "The heatmap: only if you add --heatmap",
     workspaces: "Workspaces: how many", tabs: "tabs and", panes: "split panes opened", peak_workspaces: "the most open at once", switches: "switches", neglected_seconds: "longest time one was neglected",

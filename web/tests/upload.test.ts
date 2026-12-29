@@ -188,8 +188,21 @@ test("New Year: week 53 spans both years, and last year stays open through 31 Ja
   refuse(focus("2026-12-31", "2027-01-01", 60), /within this year/, newYear);
   refuse(dated("2027-01-01", "year:2026"), /must be this week/, newYear);
 
+  // Last year's deck comes with this year's total as well. It has other days than the deck, so only its own limits hold it.
+  const january = { ...focus("2026-12-01", "2026-12-31", 60), periods: [week, { ...week, key: "week:2026-W52", from: "2026-12-21", to: "2026-12-27", focus_seconds: 60 },
+    { key: "year:2026", from: "2026-12-01", to: "2026-12-31", focus_seconds: 60 }, { key: "year:2027", from: "2027-01-01", to: "2027-01-03", focus_seconds: 3600 }] };
+  accept(january, newYear);
+  refuse(changed((u) => { u.periods.push(u.periods[0]); }, january), /at most 4/, newYear);
+  refuse(changed((u) => { u.periods[3].from = "2026-12-31"; }, january), /outside its key/, newYear);
+  refuse(changed((u) => { u.periods[3].focus_seconds = 3 * 86400 + 1; }, january), /higher than is possible/, newYear);
+  refuse(changed((u) => { u.periods[2].focus_seconds = 61; }, january), /covers the same days/, newYear);
+
   // 2027 begins first at UTC+14. January ends last at UTC-12.
   accept(dated("2027-01-01", "year:2027"), Date.parse("2026-12-31T10:00Z"));
+  const both = dated("2026-12-31", "year:2027", "2027-01-01", "2027-01-01");
+  accept(both, Date.parse("2026-12-31T10:00Z"));
+  refuse(both, /must be this week/, Date.parse("2026-12-31T09:59Z"));
+  accept(dated("2026-12-31", "year:2027", "2027-01-01", "2027-01-31"), Date.parse("2027-02-01T11:59Z"));
   refuse(dated("2027-01-01", "year:2027"), /within this year/, Date.parse("2026-12-31T09:59Z"));
   accept(dated("2026-12-31", "year:2026"), Date.parse("2027-02-01T11:59Z"));
   refuse(dated("2026-12-31", "year:2026"), /within this year/, Date.parse("2027-02-01T12:00Z"));

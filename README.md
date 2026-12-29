@@ -84,7 +84,7 @@ If you run `share` and say yes, this is everything in the upload. It is built fr
 - **Requests from agents:** how many, answered, approved and denied, the median response time, and the time agents waited on you.
 - **Agent work:** total time, runs, the most at once, the longest run, time while you were elsewhere, tool calls, and finished subagents.
 - **Totals:** projects, sessions, output tokens, and tokens read from cache.
-- **This week, last week and the deck's year:** for each, the days covered, focus time, prompts, the most workspaces open at once and the most agents at once.
+- **This week, last week, the deck's year and, in January, this year:** for each, the days covered, focus time, prompts, the most workspaces open at once and the most agents at once.
 - **The heatmap,** only with `--heatmap`: focus time or prompts for each hour of each weekday.
 - **A version number** for the upload's format.
 

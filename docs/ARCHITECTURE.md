@@ -287,7 +287,7 @@ A link that was replaced by another Mac's is no longer attached to the account, 
 | `deck.agents` | Known agent types only, most sessions first; empty if none were seen. Anything else becomes one `other` on the Mac, and the API refuses any other name |
 | `deck.stats` | Numbers, each with a name on the list below and an upper limit |
 | `deck.heatmap` | Only with `--heatmap`, 7 x 24 whole numbers, Monday first. Off by default because it reveals a daily schedule. The numbers are seconds of focus if `focus_seconds` is 3,600 or more, or if there are no `prompts`; otherwise they are prompts |
-| `periods` | At most 3, in this order: this week, last week, and the deck's year. Each has a `key`, and `from` and `to`, the days its numbers really cover. A period with none of the four board numbers is left out |
+| `periods` | At most 3, in this order: this week, last week, and the deck's year. In January, when the deck is last year's, a fourth: this year so far. Each has a `key`, and `from` and `to`, the days its numbers really cover. A period with none of the four board numbers is left out |
 
 **Every number.** Whole numbers, except `median_answer_seconds`, which has one decimal. One that isn't known is left out, which is not the same as zero.
 
@@ -316,7 +316,7 @@ These stop absurd values, not plausible lies. Every board says "Self-reported".
 - Weeks are ISO weeks, Monday to Sunday, keyed by the **ISO year** (`week:2026-W53`). Years are keyed by the **calendar year** (`year:2026`). Neither is ever worked out from the other: ISO week 53 of 2026 runs from 28 December to 3 January, so it belongs to two calendar years.
 - The Mac works out keys from the user's local date, like every other stat. The API accepts this week and last week as seen from any time zone.
 - Last week is included in each upload, so sharing on a Monday completes last week's board.
-- Through 31 January, the API still accepts last year's totals, and the public boards offer "Last year" before "This year". Outside January, last year's board is a 404. This matches the deck, which also shows last year in January.
+- Through 31 January, uploads hold last year's total and this year's, so both boards have real numbers from 1 January. Someone whose logs begin in January has a deck of this year, and sends that year once. The API accepts last year's until then, and the public boards offer "Last year" before "This year". Outside January, last year's board is a 404. This matches the deck, which also shows last year in January.
 - The public boards go by the UTC date. Someone ahead of UTC can share into a week or year whose board opens a few hours later.
 - Each row shows the days it covers and when it was updated. People with a longer history would otherwise look better for no visible reason.
 

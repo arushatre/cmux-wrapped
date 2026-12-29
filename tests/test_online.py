@@ -175,7 +175,7 @@ class OnlineTest(Home):
     def test_keys_and_edges_across_the_new_year(self):
         # Two prompts a day, on the first and last second, from Monday 14 December to 1 February.
         days = ["2026-12-%02d" % d for d in range(14, 32)] + ["2027-01-%02d" % d for d in range(1, 32)] + ["2027-02-01"]
-        for now, this_week, last_week, year in (
+        for now, this_week, last_week, *years in (
                 # (key, first day, last day, prompts). 27 December is a Sunday; 1 January a Friday.
                 ("2026-12-27", ("2026-W52", "2026-12-21", "2026-12-27", 14), ("2026-W51", "2026-12-14", "2026-12-20", 14),
                  ("2026", "2026-12-14", "2026-12-27", 28)),
@@ -183,23 +183,30 @@ class OnlineTest(Home):
                  ("2026", "2026-12-14", "2026-12-28", 30)),
                 ("2026-12-31", ("2026-W53", "2026-12-28", "2026-12-31", 8), ("2026-W52", "2026-12-21", "2026-12-27", 14),
                  ("2026", "2026-12-14", "2026-12-31", 36)),
+                # In January, both years.
                 ("2027-01-01", ("2026-W53", "2026-12-28", "2027-01-01", 10), ("2026-W52", "2026-12-21", "2026-12-27", 14),
-                 ("2026", "2026-12-14", "2026-12-31", 36)),
+                 ("2026", "2026-12-14", "2026-12-31", 36), ("2027", "2027-01-01", "2027-01-01", 2)),
                 ("2027-01-03", ("2026-W53", "2026-12-28", "2027-01-03", 14), ("2026-W52", "2026-12-21", "2026-12-27", 14),
-                 ("2026", "2026-12-14", "2026-12-31", 36)),
+                 ("2026", "2026-12-14", "2026-12-31", 36), ("2027", "2027-01-01", "2027-01-03", 6)),
                 ("2027-01-04", ("2027-W01", "2027-01-04", "2027-01-04", 2), ("2026-W53", "2026-12-28", "2027-01-03", 14),
-                 ("2026", "2026-12-14", "2026-12-31", 36)),
+                 ("2026", "2026-12-14", "2026-12-31", 36), ("2027", "2027-01-01", "2027-01-04", 8)),
+                ("2027-01-31", ("2027-W04", "2027-01-25", "2027-01-31", 14), ("2027-W03", "2027-01-18", "2027-01-24", 14),
+                 ("2026", "2026-12-14", "2026-12-31", 36), ("2027", "2027-01-01", "2027-01-31", 62)),
                 ("2027-02-01", ("2027-W05", "2027-02-01", "2027-02-01", 2), ("2027-W04", "2027-01-25", "2027-01-31", 14),
                  ("2027", "2027-01-01", "2027-02-01", 64))):
             self.write_events([self.prompt(day + clock) for day in days if day <= now for clock in (" 00:00:00", " 23:59:59")])
             expected = [{"key": kind + key, "from": a, "to": b, "prompts": n} for kind, (key, a, b, n) in
-                        (("week:", this_week), ("week:", last_week), ("year:", year))]
+                        (("week:", this_week), ("week:", last_week), *(("year:", year) for year in years))]
             self.assertEqual(self.payload(now + " 23:59:59")["periods"], expected, now)
 
     def test_3_january_is_in_an_old_week_and_a_new_month(self):
         self.write_events([self.prompt("2027-01-03 12:00:00")])
         self.assertEqual([p["key"] for p in self.payload("2027-01-03 13:00:00")["periods"]], ["week:2026-W53", "year:2027"])
         self.assertEqual(aggregate.build(2027, 1)["stats"]["prompts"]["count"], 1)
+
+    def test_no_this_year_in_january_without_logs_from_it(self):
+        self.write_events([self.prompt("2026-12-31 23:59:59")])
+        self.assertEqual([p["key"] for p in self.payload("2027-01-31 13:00:00")["periods"]], ["year:2026"])
 
     def test_a_december_monday_can_start_next_years_first_week(self):
         # 31 December 2029 is a Monday, and that week's Thursday is in 2030.
@@ -268,8 +275,11 @@ class OnlineTest(Home):
         self.assertEqual(deck["range"], {"from": "2026-12-01", "to": "2026-12-20"})
 
     def test_the_largest_upload_fits_in_16_kb(self):
-        # Every number at 10^15 (a billion times a heavy year), every known agent and 500 invented ones.
+        # Every number at 10^15 (a billion times a heavy year), every known agent and 500 invented ones. In January, for a fourth period.
         self.rich()
+        with (self.cmux / "events.jsonl").open("a") as log:
+            log.write("".join(json.dumps(e) + "\n" for e in self.keyed("2027-01-02 09:00:00", "2027-01-02 09:10:00") + [
+                self.hook("2027-01-02 09:01:00", "UserPromptSubmit"), self.hook("2027-01-02 09:02:00", "Stop")]))
         build = aggregate.build
 
         def huge(value):
@@ -285,6 +295,7 @@ class OnlineTest(Home):
             return out
 
         with mock.patch.object(aggregate, "build", worst):
-            p = self.payload(heatmap=True)
+            p = self.payload("2027-01-03 12:00:00", heatmap=True)
+        self.assertEqual([len(period) for period in p["periods"]], [7] * 4)
         self.assertEqual(len(p["deck"]["agents"]), len(sources.AGENTS) + 1)
         self.assertLess(len(json.dumps(p, indent=2).encode()), 16 * 1024)
