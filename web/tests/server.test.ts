@@ -317,6 +317,26 @@ test("visited links load with the database down: after the recheck, and after a 
   assert.match(on.log(), /revalidating cache with key/, "no failed recheck was logged, so this proves nothing");
 });
 
+test("a request that isn't a visit never changes what the next visitor gets, before the first visit or after the hour", async () => {
+  const on = await keeping({ url: process.env.SUPABASE_URL! }), methods = ["OPTIONS", "POST", "PUT", "PATCH", "DELETE"];
+  const links = await Promise.all(methods.map(async (method) => { const token = newToken(); await call("PUT", token, { on }); return { method, id: shareId(token) }; }));
+  for (const hours of [0, 1]) {
+    on.wind(hours * 3601);
+    for (const { method, id } of links) for (const place of both(id)) {
+      const reply = await fetch(on.url + place, { method });
+      assert.deepEqual([reply.status, reply.headers.get("allow")], [405, "GET, HEAD"], `${method} ${place}`);
+    }
+    await new Promise((done) => setTimeout(done, 500)); // A recheck stores its result after the reply.
+    for (const { method, id } of links) {
+      const [page, image] = await Promise.all(both(id).map((place) => visit(place, on)));
+      assert.equal(page.status, 200, `${method}, ${hours} h`);
+      assert.equal(payload(page.body.toString()).deck.stats.prompts, 5);
+      isImage(image);
+    }
+  }
+  assert.equal((await fetch(on.url + both(links[0].id)[0], { method: "HEAD" })).status, 200);
+});
+
 test("a mistake of ours gives the same page as a 500, which isn't stored either", async () => {
   const id = shareId(newToken());
   await rpc("save_share", { p_id: id, p_edit_hash: hashToken(newToken()), p_payload: { deck: null, periods: [] }, p_claim_hash: hashToken(newToken()) });
