@@ -46,8 +46,8 @@ after(() => rmSync(folder, { recursive: true }));
 /** A copy of the built app with a cache of its own. Public boards are the same for every test file, unlike links. */
 export function copy(): string {
   const app = path.join(folder, "app"), cache = path.join(web, ".next/cache");
-  for (const name of [".next", "lib", "next.config.ts", "package.json", "tsconfig.json"]) cpSync(path.join(web, name), path.join(app, name), { recursive: true, filter: (file) => file !== cache });
-  for (const name of ["old", "node_modules", "public"]) symlinkSync(path.join(web, name), path.join(app, name));
+  for (const name of [".next", "lib", "deck", "next.config.ts", "package.json", "tsconfig.json"]) cpSync(path.join(web, name), path.join(app, name), { recursive: true, filter: (file) => file !== cache });
+  for (const name of ["made", "node_modules", "public"]) symlinkSync(path.join(web, name), path.join(app, name));
   return app;
 }
 /** Stands between a server and the database: it counts the questions, and can stop answering. */

@@ -12,8 +12,9 @@ import { checkUpload } from "../lib/upload.ts";
 
 const web = path.resolve(import.meta.dirname, "..");
 
-test("the website's sample deck is the project's own", () => {
-  assert(readFileSync(`${web}/old/demo.html`).equals(readFileSync(`${web}/../docs/demo.html`)));
+test("the website's deck and sample deck are the project's own", () => {
+  for (const [copy, own] of [["deck.html", "src/cmux_wrapped/deck.html"], ["demo.html", "docs/demo.html"]])
+    assert(readFileSync(`${web}/made/${copy}`).equals(readFileSync(`${web}/../${own}`)), copy);
 });
 
 // If a font changes, make its TrueType copy again, then update its hash here:
@@ -28,15 +29,22 @@ test("the preview image's fonts were made from the deck's", () => {
   }
 });
 
-test("everything read out of the template is found", () => {
+test("everything the website takes from the deck is found", () => {
   assert.match(COMMAND, /^uvx \S*cmux-wrapped$/);
   assert.equal(PERSONALITIES.size, 10);
   const days = { from: "2026-12-28", to: "2026-12-28" };
   for (const personality of PERSONALITIES.keys())
     checkUpload({ schema_version: 1, deck: { range: days, ranges: {}, personality, agents: [], stats: {} }, periods: [] }, Date.parse("2026-12-28T12:00Z"));
   assert.equal(PERSONALITIES.get("air-traffic"), "The Air Traffic Controller");
-  for (const [part, times] of [["__STATS__", 1], ["<title>cmux Wrapped</title>", 1], ["_FONT__", 0], ["http-equiv", 0]] as const)
-    assert.equal(DECK.split(part).length - 1, times, part);
+  for (const [part, times] of [["__STATS__", 1], ["<title>cmux Wrapped</title>", 1], ["http-equiv", 0]] as const)
+    assert.equal(DECK.replace(/<script>[^]*?<\/script>/, "").split(part).length - 1, times, part);
+  assert(DECK.includes(COMMAND));
+});
+
+test("a chart in a frame that has hardly any room yet has no sizes below zero, which browsers complain about", () => {
+  const stats = JSON.parse(/<script id="stats" type="application\/json">(.*?)<\/script>/.exec(readFileSync(`${web}/../docs/demo.html`, "utf8"))![1]);
+  for (const card of makeCards(readData(stats)).cards) for (const [w, h] of [[1, 1], [40, 8], [600, 5]])
+    for (const it of card.chart(w, h)) if (it.text === undefined) assert(it.w >= 0 && it.h >= 0 && !(it.r! < 0), `${card.tab} at ${w} by ${h}`);
 });
 
 test("every label on every chart can be read on what is behind it", () => {

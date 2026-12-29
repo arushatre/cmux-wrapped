@@ -32,3 +32,12 @@
 }
 /* cmux's blue ring, around the one pane that needs attention. */
 @utility ringed { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 28px rgb(0 145 255 / .3); }
+@utility mark { background: url(./icon.svg) center / contain no-repeat; }
+@utility sweep { background: linear-gradient(115deg, var(--gradient)); }
+
+/* A pane splits in, as on the deck. */
+@utility split { animation: split .5s var(--ease) both; @media (prefers-reduced-motion: reduce) { animation: none; } }
+@keyframes split { from { clip-path: inset(-40px -40px -40px 100%); } to { clip-path: inset(-40px); } }
+/* Bars that grow from the left the first time they are shown. */
+@utility swell { transform-origin: 0 50%; animation: swell .7s var(--ease) .25s both; @media (prefers-reduced-motion: reduce) { animation: none; } }
+@keyframes swell { from { transform: scaleX(0); } }

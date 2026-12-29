@@ -1,4 +1,6 @@
-import { DECK, MISSING, PERSONALITIES } from "../../../lib/deck.ts";
+import { reply } from "../../../components/reply.tsx";
+import { Notice } from "../../../components/ui.tsx";
+import { COMMAND, DECK, PERSONALITIES } from "../../../lib/deck.ts";
 import { siteUrl } from "../../../lib/http.ts";
 import { readShare } from "../../../lib/share.ts";
 
@@ -7,7 +9,10 @@ export const dynamic = "force-static";
 export const revalidate = 3600;
 export const generateStaticParams = () => [];
 
-const html = (body: string, status = 200) => new Response(body, { status, headers: { "Content-Type": "text/html; charset=utf-8" } });
+const missing = () => reply({ title: "No cmux Wrapped here", status: 404, alone: true, children: <Notice heading="There is no cmux Wrapped at this address.">
+  <p>Make your own: <code className="mt-1 block whitespace-normal wrap-anywhere">{COMMAND}</code></p>
+  <p><a href="/">What is cmux Wrapped?</a></p>
+</Notice> });
 
 const head = (id: string, personality: string) => {
   const title = `${PERSONALITIES.get(personality) ?? "Somebody"}: a cmux Wrapped`, description = "Somebody’s recap of their time in cmux, counted on their own Mac. Unofficial.";
@@ -25,10 +30,11 @@ const head = (id: string, personality: string) => {
 
 export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }): Promise<Response> {
   const { id } = await params, upload = await readShare(id);
-  if (!upload) return html(MISSING, 404);
+  if (!upload) return missing();
   // Only the deck: the week's totals aren't shown, so they stay out of the page's source.
   // The same rule as deck.py: with "<" escaped, nothing in the data can close the script element.
   const data = JSON.stringify({ deck: upload.deck }).replaceAll("<", "\\u003c");
   // Functions, because "$&" in a plain replacement means something.
-  return html(DECK.replace("<title>cmux Wrapped</title>", () => head(id, upload.deck.personality)).replace("__STATS__", () => data));
+  return new Response(DECK.replace("<title>cmux Wrapped</title>", () => head(id, upload.deck.personality)).replace("__STATS__", () => data),
+    { headers: { "Content-Type": "text/html; charset=utf-8" } });
 }

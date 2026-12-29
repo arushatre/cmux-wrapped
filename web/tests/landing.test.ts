@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { before, test } from "node:test";
-import { GET as landing } from "../app/route.ts";
 import { COMMAND } from "../lib/deck.ts";
 import { FIELDS, NUMBERS } from "../lib/upload.ts";
 import { type Site, start, web } from "./support/site.ts";
@@ -14,14 +13,16 @@ const get = async (place: string) => {
   const reply = await fetch(site.url + place), header = (name: string) => reply.headers.get(name);
   return { status: reply.status, text: await reply.text(), header };
 };
+/** A page without its scripts, which hold its words a second time. */
+const shown = async (place: string, on = site) => (await (await fetch(on.url + place)).text()).replace(/<script[^>]*>[^]*?<\/script>/g, "");
 const STRICT = "default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self' data: https://avatars.githubusercontent.com; "
   + "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 
 test("the landing and privacy pages are public, with the strict policy and nothing inline", async () => {
   for (const place of ["/", "/privacy"]) {
     const { status, text, header } = await get(place), nonce = /'nonce-([^']+)'/.exec(header("content-security-policy")!)?.[1];
-    assert.deepEqual([status, header("content-type"), header("content-security-policy"), header("x-robots-tag")], [200, "text/html; charset=utf-8", place === "/" ? STRICT : STRICT.replace("script-src 'self'", `script-src 'self' 'nonce-${nonce}'`), null], place);
-    assert.doesNotMatch(text.replaceAll(` nonce="${nonce}"`, " nonced"), /noindex|<noscript|<style|<script(?! type="module" src="\/[a-z]+\.js"><\/script>|[^>]* nonced)|\sstyle=|\son[a-z]+=/i, place);
+    assert.deepEqual([status, header("content-type"), header("content-security-policy"), header("x-robots-tag")], [200, "text/html; charset=utf-8", STRICT.replace("script-src 'self'", `script-src 'self' 'nonce-${nonce}'`), null], place);
+    assert.doesNotMatch(text.replaceAll(` nonce="${nonce}"`, " nonced"), /noindex|<noscript|<style|<script(?![^>]* nonced)|\sstyle=|\son[a-z]+=/i, place);
     for (const tag of [/<title>[^<]*cmux Wrapped[^<]*<\/title>/, /<meta name="description" content="[^"]{40,}"\/?>/, /not affiliated with cmux/]) assert.match(text, tag, place);
     // Every address on this site leads somewhere.
     for (const [, link] of text.matchAll(/(?:src|href)="(\/[^"#]*)/g)) assert.equal((await get(link)).status, 200, `${place}: ${link}`);
@@ -43,7 +44,7 @@ test("every page's footer links to the privacy page and the source", async () =>
 });
 
 test("a link to the landing page has a preview, and its picture is the size it says", async () => {
-  const { text } = await get("/"), og = (name: string) => new RegExp(`<meta property="og:${name}" content="([^"]+)">`).exec(text)?.[1];
+  const { text } = await get("/"), og = (name: string) => new RegExp(`<meta property="og:${name}" content="([^"]+)"/?>`).exec(text)?.[1];
   assert(og("title") && og("description"));
   assert.equal(og("image"), "https://wrapped.example/sample.png");
   const reply = await fetch(`${site.url}/sample.png`), picture = Buffer.from(await reply.arrayBuffer());
@@ -51,22 +52,16 @@ test("a link to the landing page has a preview, and its picture is the size it s
 });
 
 test("the landing page's commands are the deck's own", async () => {
-  const { text } = await get("/");
+  const text = await shown("/");
   assert(text.includes(`<code id="cmd">${COMMAND}</code>`));
   assert.deepEqual([...text.matchAll(/uvx? .*?(?=[<\n])/g)].map(([command]) => command).filter((command) => /cmux/.test(command)), [COMMAND, COMMAND.replace("uvx", "uv tool install")]);
-  assert.match(readFileSync(`${web}/public/landing.js`, "utf8"), /writeText\(command\.textContent\)/);
+  assert.match(readFileSync(`${web}/components/command.tsx`, "utf8"), /writeText\(command\).*\{command\}<\/code>/s);
 });
 
-test("the landing page offers leaderboards only if they are open when it is built", async () => {
-  const text = async () => (await landing()).text(), before = process.env.BOARDS_ENABLED;
-  try {
-    process.env.BOARDS_ENABLED = "1";
-    for (const part of [/href="\/leaderboard"/, /self-reported/, /GitHub name and picture/, /Friend boards/, /a tick/]) assert.match(await text(), part);
-    process.env.BOARDS_ENABLED = "0";
-    assert.doesNotMatch(await text(), /leaderboard|friend board/i);
-  } finally {
-    process.env.BOARDS_ENABLED = before;
-  }
+test("the landing page offers leaderboards only while they are open", async () => {
+  const open = await shown("/"), closed = await start({ BOARDS_ENABLED: "0" });
+  for (const part of [/href="\/leaderboard"/, /self-reported/, /GitHub name and picture/, /Friend boards/, /a tick/]) assert.match(open, part);
+  assert.doesNotMatch(await (await fetch(closed.url)).text(), /leaderboard|friend board/i);
 });
 
 test("this site may frame the sample deck, and nothing else can be framed", async () => {
@@ -74,7 +69,7 @@ test("this site may frame the sample deck, and nothing else can be framed", asyn
     const { header } = await get(place);
     return [/frame-ancestors [^;,]*/.exec(header("content-security-policy") ?? "")?.[0], header("x-frame-options")];
   };
-  assert.match((await get("/")).text, /<iframe src="\/demo#2" title="[^"]+">/);
+  assert.match((await get("/")).text, /<iframe src="\/demo#2" title="[^"]+"[^>]*>/);
   assert.deepEqual(await framing("/demo"), ["frame-ancestors 'self'", "SAMEORIGIN"]);
   for (const place of ["/", "/privacy", "/leaderboard", "/claim", "/account", "/s/abcdefghijkl", "/s/short", "/api/health", "/demo/x", "/demos", "/sample.png", "/nothing"])
     assert.deepEqual(await framing(place), ["frame-ancestors 'none'", "DENY"], place);
@@ -90,7 +85,7 @@ test("the sample deck is public and labelled, runs only its own code, and asks f
   assert.match(text, /"sample": true/);
   const sha = (pattern: RegExp) => [...text.matchAll(pattern)].map(([, inline]) => `'sha256-${createHash("sha256").update(inline).digest("base64")}'`).join(" ");
   // Exact, so nothing that loads from an address can be added, and two policies can't hide in one header.
-  assert.equal(policy, `default-src 'none'; script-src ${sha(/<script>([^]*?)<\/script>/g)}; style-src 'unsafe-hashes' ${sha(/<style>([^]*?)<\/style>/g)} ${sha(/ style="([^"]*)"/g)}; `
+  assert.equal(policy, `default-src 'none'; script-src ${sha(/<script>([^]*?)<\/script>/g)}; style-src ${sha(/<style>([^]*?)<\/style>/g)}; `
     + "font-src data:; img-src data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'");
   assert.doesNotMatch(markup, /(?:src|href)="(?!\/")|url\((?!data:)|@import/);
   assert.doesNotMatch(script, /\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket|\bimport\(/);

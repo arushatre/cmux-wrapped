@@ -180,7 +180,7 @@ test("a share page is the deck with the upload in it, and has a preview image", 
   const reply = await visit(`/s/${id}`), page = reply.body.toString();
   assert.equal(reply.status, 200);
   assert.deepEqual(payload(page), { deck: upload().deck });
-  assert(page.includes(`Get yours: " + COMMAND`) && page.includes(`"${COMMAND}"`) && page.includes(">Get yours</a>"));
+  assert(page.includes("Get yours") && page.includes(COMMAND)); // Both are in the script, which draws the page.
   for (const tag of ["<title>The Regular: a cmux Wrapped</title>", '<meta name="description" content="Somebody', '<meta property="og:title" content="The Regular',
     '<meta property="og:description" content="Somebody', `<meta property="og:url" content="https://wrapped.example/s/${id}">`,
     `<meta property="og:image" content="https://wrapped.example/s/${id}/opengraph-image">`, '<meta property="og:image:width" content="1200">',
@@ -197,18 +197,19 @@ test("a share page has one security policy, which allows its own script and styl
   for (const place of [`/s/${id}`, "/s/abcdefghijkl", "/s/short"]) {
     const reply = await visit(place), page = reply.body.toString(), policies = reply.header("content-security-policy");
     assert.equal(policies.length, 1, place);
-    assert(!page.includes("http-equiv"), place);
+    const markup = page.replace(/<script>[^]*?<\/script>/, ""); // React's own code has the words that are looked for here.
+    assert.doesNotMatch(markup, /http-equiv|\sstyle=|\son[a-z]+=|\ssrc=|<link|url\((?!["']?data:|%23)|@import/, place);
     const rules = Object.fromEntries(policies[0].split("; ").map((rule) => [rule.split(" ")[0], rule.split(" ").slice(1)]));
     assert.deepEqual([rules["font-src"], rules["img-src"]], [["data:"], ["data:", "blob:"]]);
-    assert(rules["style-src"].includes(sha(inline(page, "style"))), place);
-    assert(!policies[0].includes("unsafe-inline") && !rules["script-src"].includes("'unsafe-hashes'"));
+    // The deck's own style, and the one that both error pages have.
+    assert.deepEqual([rules["style-src"].length, rules["style-src"][reply.status === 200 ? 0 : 1]], [2, sha(inline(page, "style"))], place);
+    assert(!policies[0].includes("unsafe"));
     assert.deepEqual([reply.status, rules["script-src"], page.includes("<script")], place === `/s/${id}` ? [200, [script], true] : [404, [script], false], place);
-    // Hashes cover style attributes only because of 'unsafe-hashes'. Anything the script adds must go through .style, which needs no exception.
-    const attributes = [...page.matchAll(/ style="([^"]*)"/g)].map(([, style]) => sha(style));
-    assert(rules["style-src"].includes("'unsafe-hashes'"));
-    assert.deepEqual(rules["style-src"].filter((rule) => attributes.includes(rule)), attributes);
-    assert.doesNotMatch(page, /innerHTML|insertAdjacentHTML|cssText|setAttribute\("style"/);
   }
+  // Styles that the deck sets must go through .style, which needs no exception. React's own code has some of these words, so the deck's source is read.
+  const source = globSync("deck/*.{ts,tsx}", { cwd: web });
+  assert(source.length > 5);
+  for (const file of source) assert.doesNotMatch(readFileSync(path.join(web, file), "utf8"), /innerHTML|insertAdjacentHTML|cssText|setAttribute\("style"/i, file);
 });
 
 test("text in an upload can't break out of the page", async () => {
@@ -390,7 +391,7 @@ test("the health check says 503 when the database is unreachable or refuses the 
 test("every reply has the security headers", async () => {
   for (const place of ["/", "/api/health", "/s/abcdefghijkl", "/nothing/here"]) {
     const { headers } = await fetch(site.url + place), csp = headers.get("content-security-policy") ?? "";
-    const own = place.startsWith("/s/") ? ["default-src 'none'", "script-src 'sha256-", "form-action 'none'"] : ["default-src 'self'", "script-src 'self';", "form-action 'self'"];
+    const own = place.startsWith("/s/") ? ["default-src 'none'", "script-src 'sha256-", "form-action 'none'"] : ["default-src 'self'", place === "/" ? "script-src 'self' 'nonce-" : "script-src 'self';", "form-action 'self'"];
     for (const rule of [...own, "object-src 'none'", "base-uri 'none'", "frame-ancestors 'none'"])
       assert(csp.includes(rule), `${place}: ${rule}`);
     assert(!/unsafe-(inline|eval)/.test(csp), place);
@@ -403,7 +404,7 @@ test("every reply has the security headers", async () => {
 
 test("a React page allows only the scripts that carry this visit's nonce, and is never stored", async () => {
   const seen = new Set<string>();
-  for (const place of ["/privacy", "/privacy", "/privacy?nonce=chosen"]) {
+  for (const place of ["/", "/", "/privacy", "/privacy?nonce=chosen"]) {
     // Whatever a visitor sends, the site makes its own.
     const reply = await fetch(site.url + place, { headers: { "content-security-policy": "script-src 'nonce-chosen'", "x-nonce": "chosen" } }), page = await reply.text();
     const nonce = /script-src 'self' 'nonce-([\w+/=]{48})';/.exec(reply.headers.get("content-security-policy")!)?.[1], scripts = page.match(/<script[^>]*>/gi) ?? [];
@@ -478,7 +479,7 @@ test("browser code that imports the database module doesn't build", async () => 
   const build = (name: string, line: string) => {
     const probe = path.join(web, ".probe", name);
     mkdirSync(path.join(probe, "app"), { recursive: true });
-    cpSync(path.join(web, "lib"), path.join(probe, "lib"), { recursive: true });
+    for (const folder of ["lib", "deck"]) cpSync(path.join(web, folder), path.join(probe, folder), { recursive: true });
     writeFileSync(path.join(probe, "package.json"), '{"type":"module"}');
     writeFileSync(path.join(probe, "app/layout.jsx"), "export default ({ children }) => <html><body>{children}</body></html>;");
     writeFileSync(path.join(probe, "app/page.jsx"), `"use client";\n${line}\nexport default function Page() { return <p>{typeof db}</p>; }`);

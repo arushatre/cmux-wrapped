@@ -1,9 +1,10 @@
 node_modules/
 .next/
 .probe/
-/old/demo.html
+/made/
 /public/*.woff2
 /public/look.css
+/public/icon.svg
 /public/OFL.txt
 /public/sample.png
 next-env.d.ts

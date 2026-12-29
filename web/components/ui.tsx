@@ -9,7 +9,7 @@ export const ReportForm = () => <a href={`${REPO}/security/advisories/new`}>priv
 export const Frame = ({ children }: { children: ReactNode }) => (
   <div className="mx-auto flex min-h-dvh max-w-[1440px] flex-col gap-2 p-2.5">
     <header className="flex min-h-11 items-center gap-3 px-2">
-      <a href="/" className="flex min-h-11 items-center gap-2.5 font-semibold no-underline"><img src="/icon.svg" alt="" width="22" height="22" />cmux Wrapped</a>
+      <a href="/" className="flex min-h-11 items-center gap-2.5 font-semibold no-underline"><i className="mark size-[22px]" />cmux Wrapped</a>
       <span className="font-mono text-[13px] text-quiet">unofficial</span>
     </header>
     <main className="flex flex-1 flex-col gap-2">{children}</main>
@@ -35,3 +35,6 @@ export const Notice = ({ heading, children }: { heading: string; children: React
     </div>
   </div>
 );
+
+export const Unavailable = () => <Notice heading="This page can’t be loaded right now."><p>Try again in a few minutes.</p></Notice>;
+export const Nowhere = () => <Notice heading="There’s no page here."><p>Check the address, or start from the <a href="/">front page</a>.</p></Notice>;
