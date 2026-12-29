@@ -87,6 +87,7 @@ def cmux_logs() -> list[Path]:
 def read_events(files, warnings: Warnings) -> Iterator[tuple[float, dict]]:
     """Every distinct event as (time, sanitized event). Distinct means boot_id + id."""
     seen: dict = defaultdict(set)
+    unsure = {}  # prompts we saved before noting which messages are automatic
     for path in files:
         for raw in read_jsonl(path, warnings):
             t = parse_ts(raw.get("occurred_at"))
@@ -94,11 +95,19 @@ def read_events(files, warnings: Warnings) -> Iterator[tuple[float, dict]]:
                 warnings.malformed += 1
                 continue
             boot, key = event_key(raw)
+            repeated = key is not None and key in seen[boot]
+            if repeated and (boot, key) not in unsure:
+                continue
+            event = clean_event(raw)
+            if repeated:
+                if "automatic" in event["payload"]:  # the reader still holds the first copy, so that one is corrected
+                    unsure.pop((boot, key))["payload"]["automatic"] = event["payload"]["automatic"]
+                continue
             if key is not None:
-                if key in seen[boot]:
-                    continue
                 seen[boot].add(key)
-            yield t, clean_event(raw)
+                if raw["name"] == "workspace.prompt.submitted" and "automatic" not in event["payload"]:
+                    unsure[boot, key] = event
+            yield t, event
 
 
 def event_key(event: dict) -> tuple:

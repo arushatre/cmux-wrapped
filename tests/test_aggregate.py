@@ -339,6 +339,14 @@ class AggregateTest(Home):
         self.assertEqual(s["prompts"]["by_day"], {"2026-03-02": 2, "2026-03-03": 1})
         self.assertEqual(s["projects"]["list"], [{"name": "alpha", "count": 3}])
 
+    def test_logs_saved_without_the_flag_take_it_from_cmuxs_own_copy(self):
+        # cmux still has the two prompts of 2 March, one of them automatic. The one from 1 March is only in our log.
+        old = self.sent("2026-03-01 09:00:00", self.AUTOMATIC[0])
+        new = self.sent("2026-03-02 09:00:00", self.AUTOMATIC[0]) + self.sent("2026-03-02 09:01:00", "typed")
+        self.saved_before(old + new)
+        self.write_events(new)
+        self.assertEqual(self.build()["stats"]["prompts"]["by_day"], {"2026-03-01": 1, "2026-03-02": 1})
+
     def test_prompts_from_a_hole_in_the_event_log_come_from_the_workstream(self):
         # The log has the prompts at both edges of the hole, one with a session and one without. The workstream has
         # those (one a second early), two from inside the hole, an automatic one, and one the log should have had.
