@@ -402,7 +402,7 @@ Errors have one shape: `{ "error": "A sentence the user can act on." }`.
 | --- | --- | --- |
 | `/` landing, `/demo`, `/privacy` | At build | Yes |
 | `/s/{id}` share page, and its preview image | Yes, see below | No |
-| `/leaderboard` | 5 minutes | Yes |
+| `/leaderboard` and its boards | The rows, for 5 minutes. Cleared at once when a link, listing or account changes | Yes |
 | `/claim`, `/join`, `/boards/{id}`, `/account` | Never | No |
 
 Share pages use a `noindex` tag and header. They are not blocked in `robots.txt`, because that could also stop the crawlers that fetch link previews.
