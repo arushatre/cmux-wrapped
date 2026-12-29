@@ -1,14 +1,7 @@
 import { avatar, signedIn } from "../../lib/auth.ts";
 import { boardsOpen, closedPage, usedClaim } from "../../lib/boards.ts";
-import { html, page, pageRoute, type Html } from "../../lib/page.ts";
-
-/** One thing the page can show. public/claim.js picks which. Headings take focus when they appear, so screen readers say them. */
-const state = (name: string, colour: string, heading: string | Html, rest: Html, hidden = true) =>
-  html`<section class="row one" data-state="${name}" ${hidden && html`hidden`}><div class="pane ${colour}">
-<h1 tabindex="-1">${heading}</h1>
-${rest}
-</div></section>
-`;
+import { html, page, pageRoute } from "../../lib/page.ts";
+import { signInShares, state } from "../../lib/parts.ts";
 
 const none = state("none", "mar", "This page needs a claim link.",
   html`<p>Run <code>cmux-wrapped share</code> on your Mac and open the claim link it prints.</p><p><a href="/account">Your account</a></p>`);
@@ -20,10 +13,7 @@ const signedOut = html`<section class="row two" data-state="start">
 <p><button type="button" data-signin="/claim">Sign in with GitHub</button></p>
 <p id="message" role="status"></p>
 </div>
-<div class="pane ult">
-<h2>What signing in shares</h2>
-<p>Your GitHub name and picture. GitHub also sends your email address, which is stored with the sign-in and never shown.</p>
-</div>
+${signInShares}
 </section>
 ${none}`;
 

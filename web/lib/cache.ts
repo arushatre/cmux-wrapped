@@ -3,7 +3,7 @@ import "server-only";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { workAsyncStorage } from "next/dist/server/app-render/work-async-storage.external";
 import { executeRevalidates } from "next/dist/server/revalidation-utils";
-import { json, report } from "./http.ts";
+import { empty, json, report } from "./http.ts";
 
 /** The tag on the stored upload behind a link's page and image. */
 export const shareTag = (id: string) => `share:${id}`;
@@ -38,5 +38,5 @@ export async function saved(clearing: Promise<void>, error: string): Promise<Res
     report(failure);
     return json({ error }, 424);
   }
-  return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
+  return empty();
 }

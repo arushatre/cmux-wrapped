@@ -102,6 +102,10 @@ test("the publishable key opens no table and no function, signed out or signed i
     save_profile: { p_id: ann.id, p_github_id: 1, p_username: "x" },
     preview_claim: { p_claim_hash: s.claim, p_profile_id: ann.id },
     top_entries: { p_period: "week:2026-W53", p_metric: "focus" },
+    board_name: { p_board_id: b.id },
+    my_boards: { p_profile_id: bob.id },
+    preview_invite: { p_invite_hash: b.invite, p_profile_id: bob.id },
+    friend_board: { p_board_id: b.id, p_profile_id: bob.id, p_period: "week:2026-W53", p_metric: "focus" },
   };
   for (const [table, [row]] of Object.entries(tables))
     assert.equal((await rows(`${table}?${row}`)).length > 0, true, `${table} has a row to attack`);
@@ -110,6 +114,8 @@ test("the publishable key opens no table and no function, signed out or signed i
       const { status, data } = await call(method, path, { key: PUBLISHABLE, ...as, body });
       // 42501 is Postgres saying "permission denied". An empty list would mean only one of the two layers held.
       assert([401, 403].includes(status) && data.code === "42501", `${who}, ${what}: ${status} ${JSON.stringify(data)}`);
+      // An open function would still be stopped by the tables it reads, with the same code.
+      if (what === "call") assert.match(data.message, /permission denied for function/, `${who}, ${path}`);
     };
     for (const [table, [row, change, extra]] of Object.entries(tables))
       await t.test(`${who}: ${table}`, () => Promise.all([
@@ -277,6 +283,49 @@ test("one user can't act on another's board", async () => {
   assert.equal((await members(b)).length, 3);
   assert.equal(await remove(b, cat, cat), true, "a member leaves");
   assert.equal(await join(b, ann), "joined", "leaving keeps the invite working");
+});
+
+const see = (b, who, metric = "focus", p_period = "week:2026-W53") => rpc("friend_board", { p_board_id: b.id, p_profile_id: who.id, p_period, p_metric: metric });
+
+test("a friend board opens only for its members, and gives other people's ids only to the owner", async () => {
+  const [owner, cat] = await Promise.all([person(), person()]), b = await board(owner);
+  assert.equal(await see(b, cat), null, "an outsider");
+  assert.equal(await see({ id: id() }, cat), null, "no such board");
+  await join(b, cat);
+  const theirs = await see(b, owner), seen = await see(b, cat);
+  assert.deepEqual([theirs.mine, theirs.rows.map((row) => row.id).sort()], [true, [cat.id, null].sort()]);
+  assert.deepEqual([seen.mine, seen.rows.map((row) => row.id)], [false, [null, null]]);
+  assert(!JSON.stringify(seen).includes(owner.id));
+  await remove(b, owner, cat);
+  assert.equal(await see(b, cat), null, "after being removed");
+});
+
+test("a friend board ranks everyone on it, and gives no number for anyone hidden", async () => {
+  const [top, tieA, tieB, zero, none, hidden, hiddenEntry] = await Promise.all(Array.from({ length: 7 }, person)), b = await board(top);
+  for (const who of [tieA, tieB, zero, none, hidden, hiddenEntry]) await join(b, who);
+  // Each metric has its own number, so that no column can stand in for another.
+  const enter = async (who, value) => claim(await share(payload(period({ focus_seconds: value, prompts: value && value + 1, peak_workspaces: value && value + 2, agents_at_once: value && value + 3 }))), who);
+  await Promise.all([enter(top, 500), enter(tieA, 400), enter(tieB, 400), enter(zero, 0), enter(hidden, 900), enter(hiddenEntry, 900)]);
+  await ok("PATCH", `/rest/v1/profiles?id=eq.${hidden.id}`, { hidden: true });
+  await ok("PATCH", `/rest/v1/leaderboard_entries?profile_id=eq.${hiddenEntry.id}`, { hidden: true });
+  for (const [i, metric] of ["focus", "prompts", "workspaces", "agents"].entries()) {
+    const { rows } = await see(b, top, metric);
+    assert.deepEqual(rows.map((row) => [row.rank, row.value]), [[1, 500 + i], [2, 400 + i], [2, 400 + i], ...Array(4).fill([null, null])], metric);
+    for (const row of rows.filter(({ id }) => [hidden.id, hiddenEntry.id].includes(id))) assert.deepEqual([row.from_day, row.to_day, row.updated_at], [null, null, null]);
+  }
+  for (const nothing of [await see(b, top, "hidden"), await see(b, top, "focus", "week:2026-W52")]) assert.deepEqual(nothing.rows.map((row) => row.value), Array(7).fill(null));
+});
+
+test("looking at an invite says whose board it is and changes nothing, and boards are numbered once there are several", async () => {
+  const [owner, cat] = await Promise.all([person(), person()]), b = await board(owner), [{ username }] = await rows(`profiles?id=eq.${owner.id}`);
+  const look = (hash = b.invite) => rpc("preview_invite", { p_invite_hash: hash, p_profile_id: cat.id }), mine = (who) => rpc("my_boards", { p_profile_id: who.id });
+  assert.deepEqual([await look(), await look(token()), await members(b)], [{ name: `@${username}’s board`, members: 1, id: null }, null, [owner.id]]);
+  assert.deepEqual(await mine(cat), []);
+  await join(b, cat);
+  const second = await board(owner);
+  assert.deepEqual(await look(), { name: `@${username}’s board 1`, members: 2, id: b.id });
+  assert.deepEqual(await mine(owner), [{ id: b.id, name: `@${username}’s board 1`, mine: true, members: 2 }, { id: second.id, name: `@${username}’s board 2`, mine: true, members: 1 }]);
+  assert.deepEqual(await mine(cat), [{ id: b.id, name: `@${username}’s board 1`, mine: false, members: 2 }]);
 });
 
 test("nobody owns more than 10 boards, even when asking all at once", async () => {

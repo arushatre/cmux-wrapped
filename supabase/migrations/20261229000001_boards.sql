@@ -31,6 +31,51 @@ language sql stable set search_path = '' as $$
     order by v.value desc, lower(p.username), p.github_id limit 100) t;
 $$;
 
+-- Boards have no names of their own, because that would be text to moderate: the owner's, with a number once they have several.
+create function public.board_name(p_board_id text) returns text
+language sql stable set search_path = '' as $$
+  select '@' || p.username || '’s board' || case when b.total > 1 then ' ' || b.number else '' end
+  from (select id, owner_id, row_number() over (order by created_at, id) as number, count(*) over () as total from public.friend_boards
+    where owner_id = (select owner_id from public.friend_boards where id = p_board_id)) b
+  join public.profiles p on p.id = b.owner_id where b.id = p_board_id;
+$$;
+
+-- The boards somebody is on, their own first.
+create function public.my_boards(p_profile_id uuid) returns jsonb
+language sql stable set search_path = '' as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', b.id, 'name', public.board_name(b.id), 'mine', b.owner_id = p_profile_id,
+    'members', (select count(*) from public.friend_board_members o where o.board_id = b.id))
+    order by b.owner_id = p_profile_id desc, m.joined_at, b.id), '[]')
+  from public.friend_board_members m join public.friend_boards b on b.id = m.board_id where m.profile_id = p_profile_id;
+$$;
+
+-- What an invite leads to. Null if it is no good. The board's id only comes with it for somebody who is on it already. Changes nothing.
+create function public.preview_invite(p_invite_hash text, p_profile_id uuid) returns jsonb
+language sql stable set search_path = '' as $$
+  select jsonb_build_object('name', public.board_name(b.id),
+    'members', (select count(*) from public.friend_board_members m where m.board_id = b.id),
+    'id', (select m.board_id from public.friend_board_members m where m.board_id = b.id and m.profile_id = p_profile_id))
+  from public.friend_boards b where b.invite_hash = p_invite_hash;
+$$;
+
+-- A friend board for one period and metric, as one of its members sees it. Null for anybody else, and for a board that doesn't exist.
+-- Ranked as top_entries does it, then everybody without a number. Only the owner gets the other members' ids, for removing them.
+create function public.friend_board(p_board_id text, p_profile_id uuid, p_period text, p_metric text) returns jsonb
+language sql stable set search_path = '' as $$
+  select jsonb_build_object('name', public.board_name(b.id), 'mine', b.owner_id = p_profile_id, 'rows', (
+    select jsonb_agg(t order by t.rank nulls last, lower(t.username), t.github_id) from (
+      select case when v.value is not null then rank() over (order by v.value desc nulls last) end as rank,
+        p.github_id, p.username, v.value, e.from_day, e.to_day, e.updated_at,
+        case when b.owner_id = p_profile_id and p.id <> p_profile_id then p.id end as id
+      from public.friend_board_members m join public.profiles p on p.id = m.profile_id
+      left join public.leaderboard_entries e on e.profile_id = p.id and e.period = p_period and not e.hidden and not p.hidden
+      cross join lateral (select nullif(case p_metric when 'focus' then e.focus_seconds when 'prompts' then e.prompts
+        when 'workspaces' then e.peak_workspaces when 'agents' then e.agents_at_once end, 0)) v(value)
+      where m.board_id = b.id) t))
+  from public.friend_boards b
+  where b.id = p_board_id and exists (select from public.friend_board_members m where m.board_id = b.id and m.profile_id = p_profile_id);
+$$;
+
 -- Said outright as well, so this doesn't rest on the first migration's defaults.
 revoke all on all tables in schema public from public, anon, authenticated;
 revoke all on all functions in schema public from public, anon, authenticated;

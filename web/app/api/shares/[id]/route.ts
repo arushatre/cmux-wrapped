@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { boardsOpen } from "../../../../lib/boards.ts";
 import { clearShare } from "../../../../lib/cache.ts";
 import { db, rpc } from "../../../../lib/db.ts";
-import { bearer, checkOwner, hashToken, json, readJson, Refusal, route, siteUrl } from "../../../../lib/http.ts";
+import { bearer, checkOwner, empty, hashToken, json, readJson, Refusal, route, siteUrl } from "../../../../lib/http.ts";
 import { limit } from "../../../../lib/limit.ts";
 import { checkUpload } from "../../../../lib/upload.ts";
 
@@ -34,5 +34,5 @@ export const DELETE = route(async (request, context: Context) => {
   // The row goes first. Otherwise a visit in between would store the page again.
   await db("DELETE", `shares?id=eq.${id}&edit_hash=eq.${editHash}`);
   await clearShare(id);
-  return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
+  return empty();
 });

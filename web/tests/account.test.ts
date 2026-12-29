@@ -226,7 +226,7 @@ test("everything works with the boards off", async () => {
 });
 
 test("the page shows a person their own link and dates, and never anybody else's", async () => {
-  const [ann, bob] = await Promise.all([person(), person()]);
+  const [ann, bob, cat] = await Promise.all([person(), person(), person()]);
   await join(ann, bob);
   await db("PATCH", `shares?id=eq.${ann.link}`, { created_at: "2026-03-04T23:59:00Z", updated_at: "2026-05-06T00:01:00Z" });
   const { text } = await ann.me.get("/account?id=" + bob.id), out = (await browser().get("/account")).text;
@@ -234,7 +234,8 @@ test("the page shows a person their own link and dates, and never anybody else's
   assert(text.includes("Online since 4\u00a0March\u00a02026. Last updated 6\u00a0May\u00a02026."));
   assert.doesNotMatch(text, /<style|<script(?! type="module" src="\/account\.js"><\/script>)|\sstyle=|\son[a-z]+=/i);
   assert.equal((await ann.me.get("/account.js")).status, 200);
-  for (const value of [bob.link, bob.name, bob.id, bob.board]) assert(!text.includes(value));
+  for (const value of [bob.link, bob.id, cat.link, cat.name, cat.id, cat.board]) assert(!text.includes(value));
+  assert(text.includes(`<a href="/boards/${bob.board}">@${bob.name}’s board</a>`), "a board they are on is missing");
   for (const value of [ann.link, ann.name, bob.link, bob.name]) assert(!out.includes(value));
 
   // A link that a newer one replaced isn't theirs any more, so it isn't shown and isn't deleted.

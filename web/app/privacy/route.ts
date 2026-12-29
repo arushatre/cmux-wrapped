@@ -52,6 +52,7 @@ ${Object.entries(UPLOAD).map(([name, what]) => html`<div><dt>${name}</dt><dd>${w
 <h2>Who sees you on a leaderboard</h2>
 <p>Nobody is on the public boards without ticking “Show me on the public boards”. With it on, anyone can see your GitHub name and picture, your focus time, prompts, most workspaces open and most agents at once, the days they cover, and when you updated them.</p>
 <p>You can untick it on <a href="/account">your account page</a>.</p>
+<p>Only its members can see a friend board. They see your GitHub name and picture, and the same numbers and dates, whether or not you ticked the public one.</p>
 </div>
 
 <div class="pane mar">

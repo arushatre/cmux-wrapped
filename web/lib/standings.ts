@@ -36,12 +36,31 @@ export function openPeriods(now = Date.now()): Record<string, Period> {
   };
 }
 
-export type Row = { rank: number; github_id: number; username: string; value: number; from_day: string; to_day: string; updated_at: string };
+export const SELF_REPORTED = "Self-reported: each Mac counts its own numbers, and nobody checks them.";
+
+const picks = (id: string, heading: string, links: { name: string; to: string; current: boolean }[]) => html`<h2 id="${id}">${heading}</h2>
+<ul aria-labelledby="${id}">
+${links.map(({ name, to, current }) => html`<li><a href="${to}"${current && html` aria-current="page"`}>${name}</a></li>
+`)}</ul>`;
+
+/** The period and metric that the rest of an address asks for, and links to all the others. Null if there is no such board. `at` alone is this week's focus time. */
+export function choose(at: string, path: string[]) {
+  const [period, metric] = path.length ? path : ["week", "focus"], periods = openPeriods();
+  if (path.length > 2 || !Object.hasOwn(periods, period) || !Object.hasOwn(METRICS, metric ?? "")) return null;
+  const address = (period: string, metric: string) => period === "week" && metric === "focus" ? at : `${at}/${period}/${metric}`;
+  return { period: periods[period], metric: metric as Metric, nav: html`<nav class="pane ult" aria-label="Boards">
+${picks("by", "Rank by", Object.entries(METRICS).map(([other, { short }]) => ({ name: short, to: address(period, other), current: other === metric })))}
+${picks("when", "When", Object.entries(periods).map(([other, { name }]) => ({ name, to: address(other, metric), current: other === period })))}
+</nav>` };
+}
+
+/** Friend boards also list people without a number, who have no rank. */
+export type Row = { rank: number | null; github_id: number; username: string; value: number | null; from_day: string; to_day: string; updated_at: string };
 
 /** The ranking itself, for any rows that are already in order. `label` is the id of its heading. */
 export const table = (rows: Row[], metric: Metric, label: string) => html`<table class="ranks" aria-labelledby="${label}">
 <thead><tr><th scope="col">Rank</th><th scope="col">Who</th><th scope="col">${METRICS[metric].name}</th></tr></thead>
 <tbody>
-${rows.map((row) => html`<tr${row.rank <= 3 && html` class="top${row.rank}"`}><td>${row.rank}</td><th scope="row"><div><img src="${avatar(row)}" alt="" width="48" height="48" loading="lazy"><p><a href="https://github.com/${row.username}">@${row.username}</a><small>${span(row.from_day, row.to_day)}, updated ${date(row.updated_at)}</small></p></div></th><td>${METRICS[metric].format(row.value)}</td></tr>
+${rows.map((row) => html`<tr${row.rank === null ? html` class="none"` : row.rank <= 3 && html` class="top${row.rank}"`}><td>${row.rank}</td><th scope="row"><div><img src="${avatar(row)}" alt="" width="48" height="48" loading="lazy"><p><a href="https://github.com/${row.username}">@${row.username}</a>${row.value !== null && html`<small>${span(row.from_day, row.to_day)}, updated ${date(row.updated_at)}</small>`}</p></div></th><td>${row.value === null ? "no data" : METRICS[metric].format(row.value)}</td></tr>
 `)}</tbody>
 </table>`;

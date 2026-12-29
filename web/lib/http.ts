@@ -17,6 +17,9 @@ export class Refusal extends Error {
 export const json = (data: unknown, status = 200) =>
   Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
 
+/** The reply to a change that has nothing to say. */
+export const empty = () => new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
+
 /** Logs a failure, and says whether it is only that Supabase can't be reached. */
 export function report(error: unknown): boolean {
   // Only a kind and a code. An error's message can quote the request, tokens included.
@@ -87,6 +90,7 @@ export function bearer(request: Request): string {
 export const shareId = (token: string) =>
   createHash("sha256").update(`cmux-wrapped-id:${token}`).digest("base64url").slice(0, 12);
 export const isId = (value: string) => /^[A-Za-z0-9_-]{12}$/.test(value);
+export const isUuid = (value: string) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
 
 /** Refuses a token that doesn't belong to this link, before any database work. */
 export function checkOwner(id: string, token: string): void {

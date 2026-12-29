@@ -2,7 +2,7 @@
 
 cmux Wrapped is a local command-line tool with an optional website. The tool builds a recap deck from logs cmux already keeps, and works fully offline. The website exists only for people who run `cmux-wrapped share` and say yes.
 
-**Status.** Part 1 (local app) is built, except where marked *planned*. Part 2 (online) is partly built: the share API, share pages, preview images, caching, rate limits, health check, sign-in, claims, the account page, the public leaderboards, and the landing, sample deck and privacy pages in `web/` are built and tested locally, against a stand-in for Supabase and GitHub. Friend boards are not built yet, and nothing in `web/` is deployed. Statements about Vercel, Supabase and GitHub limits come from the pages in [Sources](#sources), looked up on 28 December 2026. Items marked *to prove* must be shown by a test before release.
+**Status.** Part 1 (local app) is built, except where marked *planned*. Part 2 (online) is built but not live: the share API, share pages, preview images, caching, rate limits, health check, sign-in, claims, the account page, the public leaderboards, friend boards, and the landing, sample deck and privacy pages in `web/` are built and tested locally, against a stand-in for Supabase and GitHub. Nothing in `web/` is deployed. Statements about Vercel, Supabase and GitHub limits come from the pages in [Sources](#sources), looked up on 28 December 2026. Items marked *to prove* must be shown by a test before release.
 
 ## Contents
 
@@ -235,8 +235,11 @@ sequenceDiagram
 
 A board has no custom name, because that would be free text to moderate. It is shown as "@octocat's board", with a number if there are several.
 
-- The owner creates a board and gets an invite link. Opening it signs you in, shows whose board it is, and asks before joining.
-- Only members can see a board.
+- The owner creates a board on `/account` and gets an invite link, which is shown once. They can make a new one at any time, and the old one stops working.
+- Opening the link offers GitHub sign-in, then shows whose board it is, how many are on it and what they will see, and asks before joining. Someone who is on it already just gets a link to it.
+- It ranks its members like a public board, by the same periods and numbers, whether or not they are listed publicly. Members without a number come last, without a rank. So does anyone the site owner has hidden: they stay on the board, without a number.
+- Only members can see a board. For anyone else signed in, it gives the same 404 as a board that doesn't exist. Signed out, every well-formed address gives the same page, which asks them to sign in and leads to `/account`, where their boards are listed.
+- Only the owner's page holds other members' internal ids, which the remove button needs.
 - The owner can remove members. That also cancels the invite link, so a removed person can't walk back in.
 - Anyone can leave. An owner who wants out deletes the board.
 
@@ -376,7 +379,7 @@ There is an index on `(period, metric desc)` for each metric. `top_entries` uses
 
 - Row Level Security is on for every table, with no policies.
 - All rights on tables, sequences and functions are also revoked from `anon` and `authenticated`, including default rights for future ones. This is a second layer in case a policy is ever added by mistake.
-- Multi-step changes are Postgres functions, so they happen fully or not at all: `save_share`, `claim_share`, `write_entries` (used by both), `save_profile`, `create_board`, `join_board`, `remove_member` and `hit_rate_limit`. `preview_claim` and `top_entries` only read. Only the secret key's role may run them.
+- Multi-step changes are Postgres functions, so they happen fully or not at all: `save_share`, `claim_share`, `write_entries` (used by both), `save_profile`, `create_board`, `join_board`, `remove_member` and `hit_rate_limit`. `preview_claim`, `top_entries`, `board_name`, `my_boards`, `preview_invite` and `friend_board` only read. `friend_board` checks membership itself, and gives null to everyone else. Only the secret key's role may run them.
 - `join_board` locks the board row, so two people can't take the last place.
 
 ## 7. API and pages
@@ -396,8 +399,8 @@ There is an index on `(period, metric desc)` for each metric. `top_entries` uses
 | `POST /api/claim/preview`, `POST /api/claim` | Look, then attach |
 | `PATCH /api/me`, `DELETE /api/me` | Change the public listing; delete the account |
 | `DELETE /api/me/share` | Delete the link from the website, for a lost Mac |
-| `POST /api/boards`, `DELETE /api/boards/{id}` | Create or delete a friend board |
-| `POST /api/boards/{id}/invite` | New invite link; the old one stops working |
+| `POST /api/boards`, `DELETE /api/boards/{id}` | Create a friend board, which returns its address and its invite link, or delete one (owner) |
+| `POST /api/boards/{id}/invite` | New invite link (owner); the old one stops working |
 | `POST /api/boards/join/preview`, `POST /api/boards/join` | See whose board it is, then join with an invite token |
 | `DELETE /api/boards/{id}/members/{profile}` | Remove someone (owner), or leave (yourself) |
 
@@ -410,9 +413,11 @@ Errors have one shape: `{ "error": "A sentence the user can act on." }`.
 | `/` landing, `/demo`, `/privacy` | At build | Yes |
 | `/s/{id}` share page, and its preview image | Yes, see below | No |
 | `/leaderboard` and its boards | The rows, for 5 minutes. Cleared at once when a link, listing or account changes | Yes |
-| `/claim`, `/join`, `/boards/{id}`, `/account` | Never | No |
+| `/claim`, `/join`, `/boards/{id}` and its other periods and numbers, `/account` | Never | No |
 
 The public boards are `/leaderboard`, which is this week's focus time, and `/leaderboard/{period}/{metric}`: `week`, `last-week`, `year` or (in January) `last-year`, and `focus`, `prompts`, `workspaces` or `agents`. Any other address under `/leaderboard` is a 404 that does no database work. `top_entries` picks the rows: people who chose to be listed, nothing hidden, no nulls or zeros, best first, equal values sharing a rank, at most 100.
+
+A friend board is `/boards/{id}`, and `/boards/{id}/{period}/{metric}` with the same names. Changing a board that is missing or somebody else's always gets the same 404 from the API too.
 
 Share pages use a `noindex` tag and header. They are not blocked in `robots.txt`, because that could also stop the crawlers that fetch link previews.
 
@@ -496,6 +501,9 @@ The privacy page mentions the email address, although nothing displays it, and s
 | `share.json` is lost, link claimed | Sign in and delete it from `/account` |
 | `share.json` is lost, link not claimed | It can't be proven to be theirs. The privacy page explains how to ask the site owner to remove it |
 | `uninstall --purge` while a link is online | It says the link will stay online with no way to delete it from this Mac, suggests `unshare` first, and asks again. With `--yes` it stops instead. Someone offline can still purge |
+| An invite link is replaced, cancelled or damaged | "This invite link doesn't work any more", and to ask the board's owner for a new one |
+| A board is full, or someone already owns 10 | A sentence that says so |
+| The reply to creating a board is lost | The board is on `/account` after a reload, and its owner makes a new invite link there |
 | An old CLI meets a newer API | Known older versions keep working. Unknown ones are told how to update |
 | Two shares run at once | Same id, same token: the later one wins |
 | Free-plan quota is used up | The site may stop until the quota resets. The local app is unaffected |

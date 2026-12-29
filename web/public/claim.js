@@ -7,19 +7,8 @@ if (fragment) {
 // Opening another claim link in this tab changes only the fragment, and the browser wouldn't load the page again.
 addEventListener("hashchange", () => location.reload());
 
-const { post, press } = await import("/site.js");
+const { failed, post, press, show } = await import("/site.js");
 const token = sessionStorage.getItem("claim"), $ = (id) => document.getElementById(id);
-
-function show(name) {
-  for (const section of document.querySelectorAll("[data-state]")) section.hidden = section.dataset.state !== name;
-  document.querySelector(`[data-state="${name}"] h1`).focus();
-}
-function failed({ status, error }) {
-  if (status === 401) return location.reload(); // The hour is up. The token is kept, so signing in carries on from here.
-  if (status === 410) sessionStorage.removeItem("claim");
-  else $("trouble").textContent = error;
-  show(status === 410 ? "used" : "trouble");
-}
 
 const date = (day) => new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 const time = (seconds) => {
@@ -47,7 +36,7 @@ function fill(periods) {
 if (!token) show("none");
 else if ($("claim")) {
   const found = await post("/api/claim/preview", { token });
-  if (found.error) failed(found);
+  if (found.error) failed("claim", found);
   else {
     fill(found.periods);
     $("replaces").hidden = !found.replaces;
@@ -55,7 +44,7 @@ else if ($("claim")) {
   }
   press($("claim"), async () => {
     const listed = $("public").checked, done = await post("/api/claim", { token, public: listed });
-    if (done.status === 401 || done.status === 410) return failed(done);
+    if (done.status === 401 || done.status === 410) return failed("claim", done);
     if (done.error) return done.error;
     sessionStorage.removeItem("claim");
     $("link").href = done.url;
