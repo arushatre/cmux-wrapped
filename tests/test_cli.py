@@ -225,6 +225,12 @@ class ShareTest(Cli):
         for words in (self.site.url + "/claim#" + "c" * 43, "Optional", "leaderboard", "works once", "an hour", "Don't pass it on"):
             self.assertIn(words, out)
 
+    def test_automatic_messages_are_not_uploaded_as_prompts(self):
+        self.write_events([self.event(time.time() - 300, "workspace.prompt.submitted", ws="W1", message_preview=text)
+                           for text in ("<agent-message>", "<task-notification>", "typed")])
+        sent = online.payload(time.time())
+        self.assertEqual([part["prompts"] for part in (sent["deck"]["stats"], sent["periods"][-1])], [1, 1])
+
     def test_a_lone_surrogate_in_a_log_still_previews(self):
         self.write_events([*self.keyed(time.time() - 600, time.time() - 60), self.hook(
             time.time() - 300, "UserPromptSubmit", "s\ud800", "bot\ud800", cwd="/w/x\ud800y")])

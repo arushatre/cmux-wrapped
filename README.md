@@ -70,7 +70,7 @@ uv tool uninstall cmux-wrapped
 - Nothing leaves your Mac unless you choose to share. There is no account, telemetry or CDN, and the deck's own security policy blocks network requests. Only `share` and `unshare` use the internet.
 - cmux's and Claude's files are only read. They are never written, locked or moved.
 - Prompt text, previews, command arguments, notification text, question answers and file contents are dropped before anything is saved. [`sanitize.py`](src/cmux_wrapped/sanitize.py) is a short allowlist you can check.
-- What is saved: event names and times, folder names, agent, model and tool names, and counts. In Automation mode, also the names you or your agents gave workspaces. It lives in `~/.cmux-wrapped`, readable only by you.
+- What is saved: event names and times, folder names, agent, model and tool names, counts, and whether a message was typed or automatic (a yes or no, worked out from its first characters). In Automation mode, also the names you or your agents gave workspaces. It lives in `~/.cmux-wrapped`, readable only by you.
 - A normal deck shows project names and one workspace name. Use `--hide-names` for one that contains none.
 
 If you run `share` and say yes, this is everything in the upload. It is built from [one short list](src/cmux_wrapped/online.py), and printed before you are asked:
@@ -103,7 +103,7 @@ Every card shows the dates its own data covers. A card without enough data is le
 | Heatmap | Focus time per hour and weekday, or prompts if there is under an hour of focus |
 | Busiest day | The day with the most prompts, or the most focus if there are none |
 | Switches | Selections of a different workspace |
-| Prompts | Prompts sent to any agent cmux reports. The same prompt in two logs counts once. |
+| Prompts | Prompts sent to any agent cmux reports. The same prompt in two logs counts once. Messages nobody typed (agent reports, background task notices and messages from other sessions) don't count, here or as a sign that you were there. |
 | Streak | The most days in a row with at least one prompt. The card needs 3. |
 | Requests | Permissions, plans and questions from agents. The response time is the median wait for those answered in cmux's feed. Approvals and denials are counted only where cmux logged the decision. A plan sent back with feedback is a denial. |
 | Time agents waited on you | From each request to its logged answer. If no answer was logged, the wait ends at the first tool call, tool result, prompt, finish or session end from the same agent session. Notifications and finished subagents don't end it. Overlapping waits in one session count once. Requests with no known end, or cut off by the agent restarting, are left out. The card needs 2 requests and a minute of waiting. |
@@ -137,6 +137,7 @@ The numbers are also saved to `~/.cmux-wrapped/stats.json`. Its format is versio
 
 - Without the collector, focus, switches and workspaces go back only as far as cmux's event log. Prompts, sessions and requests go back further.
 - Reading without touching anything for over 15 minutes isn't counted as focus.
+- A prompt that an agent types into a terminal with `cmux send` looks like one of yours, so it counts.
 - Answers you type in the terminal, rather than in cmux's feed, aren't logged by cmux. They count as requests, but not towards the response time, approvals or denials.
 - When an answer isn't logged, other tool calls running in the same session can make a wait look shorter than it was.
 - Token counts exist only for Claude Code, which deletes old transcripts after about 30 days unless the collector has saved the counts.

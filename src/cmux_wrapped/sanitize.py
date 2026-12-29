@@ -17,6 +17,9 @@ PAYLOAD = ("hook_event_name", "phase", "_source", "session_id", "tool_name", "cw
            "tab_count", "workspace_count", "previous_workspace_id",
            "message_length", "prompt_length", "_opencode_request_id")
 
+# How messages that nobody typed begin: agent reports, background task notices and messages from other sessions.
+AUTOMATIC = ("<agent-message", "<task-notification", "<cross-session", "[Cross-session")
+
 NUMBERS = {"seq", "tab_count", "workspace_count", "message_length", "prompt_length"}  # every other field is text
 
 
@@ -34,6 +37,10 @@ def _pick(source, keys):
     return {key: value for key, value in picked if value is not None}
 
 
+def is_automatic(text: str) -> bool:
+    return text.lstrip().startswith(AUTOMATIC)
+
+
 def pick_decision(source, keys):
     """A plan sent back with typed feedback was turned down, whatever its mode says. The words are dropped."""
     out = _pick(source, keys)
@@ -47,6 +54,12 @@ def clean_event(event: dict) -> dict:
     payload = event.get("payload")
     kept = _pick(payload, PAYLOAD)
     if isinstance(payload, dict):
+        # The preview itself is dropped. A log we saved ourselves has the answer already.
+        automatic, preview = payload.get("automatic"), payload.get("message_preview")
+        if isinstance(preview, str):
+            automatic = is_automatic(preview)
+        if isinstance(automatic, bool):
+            kept["automatic"] = automatic
         result = _pick(payload.get("result"), ("status", "item_id"))
         if isinstance(payload.get("result"), dict):
             decision = pick_decision(payload["result"].get("decision"), ("kind", "mode"))

@@ -38,7 +38,7 @@ A key is missing when there wasn't enough data. Every entry except `personality`
 | `longest_run` | `seconds`, `start`, `end`, `agent` (`unknown` if not named) |
 | `unattended` | `seconds` (agent time with no cmux window as the key window), `of` (all agent time); only if there are window events |
 | `tools` | `count` (tool calls), `subagents` (finished), `list` of up to 5 `{name, count}`; names outside a built-in list are `Custom tools` |
-| `prompts` | `count`, `active_days`, `by_day` `{day: count}`, `longest_characters` (if known) |
+| `prompts` | Typed ones only, without automatic messages: `count`, `active_days`, `by_day` `{day: count}`, `longest_characters` (if known) |
 | `requests` | `count`, `answered` (in cmux's feed), `kinds` `{permission, plan, question}`, `median_seconds` (if any were answered), `approved` and `denied` (if cmux logged any decision) |
 | `waited` | `seconds` (overlaps in one session count once), `requests` (how many it rests on), `unknown` (requests with no known end, left out), `longest_seconds` |
 | `neglected` | `seconds`, `start` (last visit), `end` (next visit or close), `closed` (`true` if it ended by closing), `name` (if known) |

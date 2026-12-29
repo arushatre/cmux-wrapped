@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Iterator, Optional
 
 from . import paths
-from .sanitize import clean_event, pick_decision
+from .sanitize import clean_event, is_automatic, pick_decision
 
 # Agent types cmux knows. Any other name can be the user's own words, so `doctor` and uploads leave it out.
 AGENTS = {"claude", "codex", "pi", "amp", "cursor", "opencode", "gemini", "grok", "hermes-agent", "copilot",
@@ -164,6 +164,7 @@ def read_workstream(warnings: Warnings) -> list[dict]:
                                                      ("mode",)).get("mode")
         elif kind == "userPrompt" and isinstance(body, dict) and isinstance(body.get("text"), str):
             item["length"] = len(body["text"])
+            item["automatic"] = is_automatic(body["text"])
         key = raw.get("id")
         items[key if isinstance(key, str) and key else (t, kind, session)] = item
     return sorted(items.values(), key=lambda i: i["t"])

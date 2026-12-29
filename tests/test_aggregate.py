@@ -246,6 +246,91 @@ class AggregateTest(Home):
         self.assertEqual(out["stats"]["workspaces"]["from"], "2026-03-02")
         self.assertNotIn("keep me", json.dumps(out))
 
+    # Messages nobody typed
+
+    AUTOMATIC = ("<agent-message from=x>", "<task-notification>", "<cross-session-message>", "[Cross-session idle notification]")
+
+    def sent(self, when, text, ws="W1", session="s1", **kw):
+        """What cmux logs for one message: the workspace event, with the start of its text, then the hook without any."""
+        return [self.event(when, "workspace.prompt.submitted", ws=ws, message_preview=text, message_length=len(text)),
+                self.hook(when, "UserPromptSubmit", session, ws=ws, prompt_length=len(text), **kw)]
+
+    def test_automatic_messages_are_neither_prompts_nor_presence(self):
+        # Key 09:00-10:00. Typed: 09:05, with a pasted block. Automatic: every 10 minutes from 09:10, and on 3 March.
+        # Focus is 09:00-09:05. The messages at 09:10-09:50 would have bridged the rest of the hour.
+        typed = self.sent("2026-03-02 09:05:00", "<pasted_content>secret")
+        auto = [r for i, text in enumerate(self.AUTOMATIC + self.AUTOMATIC[:1])
+                for r in self.sent("2026-03-02 09:%d:00" % (10 * i + 10), " " * i + text + "secret", cwd="/work/robot")]
+        self.write_events(self.keyed("2026-03-02 09:00:00", "2026-03-02 10:00:00") + typed + auto
+                          + self.sent("2026-03-03 09:00:00", self.AUTOMATIC[0] * 9, cwd="/work/robot")
+                          + [self.hook("2026-03-03 09:02:00", "Stop")])
+        out = self.build()
+        s = out["stats"]
+        self.assertEqual(s["prompts"]["by_day"], {"2026-03-02": 1})
+        self.assertEqual(s["prompts"]["longest_characters"], len("<pasted_content>secret"))
+        self.assertEqual((s["streak"]["days"], s["busiest_day"]["prompts"], s["focus"]["seconds"]), (1, 1, 300))
+        self.assertEqual(s["projects"]["list"], [{"name": "alpha", "count": 1}])
+        self.assertEqual([a["prompts"] for a in s["agents"]["list"]], [1])
+        # An agent that such a message woke still worked: 3 March, 2 minutes.
+        self.assertEqual(s["agent_time"]["by_day"]["2026-03-03"], 120)
+        self.assertNotIn("secret", json.dumps(out))
+
+    def test_an_automatic_message_is_not_a_visit(self):
+        self.write_events([self.visit("2026-03-02 09:00:00", "W1"), *self.sent("2026-03-03 09:00:00", self.AUTOMATIC[0]),
+                           self.visit("2026-03-05 09:00:00", "W1")])
+        self.assertEqual(self.build()["stats"]["neglected"]["seconds"], 72 * 3600)
+
+    def test_a_typed_prompt_and_an_automatic_message_seconds_apart_stay_apart(self):
+        # Both hooks come after both workspace events, in the other order, so only the lengths tell them apart.
+        for first, second in ((self.AUTOMATIC[0], "typed"), ("typed", self.AUTOMATIC[0])):
+            a, b = self.sent("2026-03-02 09:00:00", first), self.sent("2026-03-02 09:00:01", second, session="s2")
+            a[1]["occurred_at"], b[1]["occurred_at"] = b[0]["occurred_at"], a[1]["occurred_at"]
+            self.write_events([a[0], b[0], b[1], a[1]])
+            s = self.build()["stats"]
+            self.assertEqual((s["prompts"]["count"], s["prompts"]["longest_characters"]), (1, 5))
+            who = "s2" if second == "typed" else "s1"
+            hooks = aggregate._prompts(sorted(((at("2026-03-02 09:00:00"), clean_event(e)) for e in (a[0], b[0], b[1], a[1])),
+                                              key=lambda p: p[0]), [], None)[0]
+            self.assertEqual([p["session"] for p in hooks], [who])
+
+    def test_an_automatic_message_without_a_hook_leaves_a_typed_prompts_hook_alone(self):
+        self.write_events([self.sent("2026-03-02 09:00:00", self.AUTOMATIC[0])[0],
+                           self.sent("2026-03-02 09:00:02", "typed")[1]])
+        s = self.build()["stats"]
+        self.assertEqual((s["prompts"]["count"], s["prompts"]["longest_characters"]), (1, 5))
+
+    def saved_before(self, records):
+        """As an older collector saved them: no text, and no word on whether anyone typed it."""
+        out = [clean_event(r) for r in records]
+        for r in out:
+            r["payload"].pop("automatic", None)
+        self.write(self.home / ".cmux-wrapped" / "events.jsonl", out)
+
+    def test_logs_saved_without_the_flag_ask_the_workstream(self):
+        # In one session: an automatic message at 09:05:00.2 and a typed one at 09:05:00.8, the same second in the
+        # workstream. In another session, a typed one that second. Then one message the workstream doesn't have.
+        # Two typed on 2 March, and the unknown one counts.
+        t = at("2026-03-02 09:05:00")
+        self.saved_before(self.keyed("2026-03-02 09:00:00", "2026-03-02 09:30:00")
+                          + self.sent(t + .2, self.AUTOMATIC[0], cwd="/work/robot") + self.sent(t + .8, "typed")
+                          + self.sent(t + .5, "typed too", "W2", "s2") + self.sent("2026-03-03 09:00:00", "unknown")
+                          + self.sent("2026-03-04 09:00:00", self.AUTOMATIC[1]))
+        self.write(self.cmux / "workstream.jsonl", [
+            self.item("2026-03-02 09:05:00", "userPrompt", "i1", {"text": self.AUTOMATIC[0]}),
+            self.item("2026-03-02 09:05:00", "userPrompt", "i2", {"text": "typed"}),
+            self.item("2026-03-02 09:05:00", "userPrompt", "i3", {"text": "typed too"}, session="s2"),
+            self.item("2026-03-04 08:59:59", "userPrompt", "i4", {"text": self.AUTOMATIC[1]})])
+        s = self.build()["stats"]
+        self.assertEqual(s["prompts"]["by_day"], {"2026-03-02": 2, "2026-03-03": 1})
+        self.assertEqual(s["projects"]["list"], [{"name": "alpha", "count": 3}])
+
+    def test_automatic_history_from_before_the_event_log_is_left_out(self):
+        self.write_events([self.event("2026-03-02 09:00:00", "workspace.prompt.submitted", ws="W1")])
+        self.write(self.cmux / "workstream.jsonl", [
+            self.item("2026-02-01 09:00:00", "userPrompt", "i%d" % i, {"text": text})
+            for i, text in enumerate(self.AUTOMATIC + ("<pasted_content>", "typed"))])
+        self.assertEqual(self.build()["stats"]["prompts"]["count"], 3)
+
     def test_requests_pair_with_their_answers(self):
         # Waits: 10 s (events), 30 s (reply event), 50 s (workstream). Median 30 s.
         # One more timed out: a request, but not an answer.

@@ -215,35 +215,65 @@ def _peak(events, snapshots):
     return best, when
 
 
+def _take(rows, times, t, reach, fits=lambda row: True):
+    """The row closest to t, within `reach` seconds, that nothing has taken yet. `times` are the rows' times, in order."""
+    near = rows[bisect.bisect_left(times, t - reach):bisect.bisect_right(times, t + reach)]
+    row = min((r for r in near if "taken" not in r and fits(r)), key=lambda r: abs(r["t"] - t), default=None)
+    if row:
+        row["taken"] = True
+    return row
+
+
 def _prompts(events, workstream, log_start):
-    """One entry per prompt: hook events, plus workspace events no hook explains."""
+    """(one entry per prompt someone typed, ids of the workspace events that nobody typed).
+
+    Prompts are hook events, plus workspace events no hook explains. Only a workspace event knows whether
+    its message was automatic. In logs saved before that was noted, the workstream still does.
+    """
     hooks: dict = {}
     plain = []
     for t, e in events:
         p = e["payload"]
         if e["name"] == "workspace.prompt.submitted":
-            plain.append({"t": t, "ws": e.get("workspace_id"), "length": p.get("message_length")})
+            plain.append({"t": t, "ws": e.get("workspace_id"), "length": p.get("message_length"),
+                          "automatic": p.get("automatic"), "event": id(e)})
         elif p.get("hook_event_name") == "UserPromptSubmit" and p.get("phase", "received") == "received":
             agent, session = sources.decode_session(p.get("session_id"), p.get("_source") or "")
             hooks.setdefault(p.get("_opencode_request_id") or e.get("id"), {
                 "t": t, "ws": e.get("workspace_id"), "agent": agent, "session": session,
                 "cwd": p.get("cwd"), "length": p.get("prompt_length")})
-    out = list(hooks.values())
+    out = sorted(hooks.values(), key=lambda h: h["t"])
     waiting = defaultdict(list)
-    for h in sorted(out, key=lambda h: h["t"]):
+    for h in out:
         waiting[h["ws"]].append(h)
-    for p in plain:
-        queue = waiting[p["ws"]]
-        match = next((h for h in queue if abs(h["t"] - p["t"]) <= 5), None)
-        if match:
-            queue.remove(match)
-        else:
-            out.append(p)
-    # workstream times are whole seconds, so compare whole seconds.
-    out += [{"t": i["t"], "ws": None, "agent": i["agent"], "session": i["session"], "cwd": i["cwd"],
-             "length": i.get("length")}
-            for i in workstream if i["kind"] == "userPrompt" and (log_start is None or i["t"] < int(log_start))]
-    return sorted(out, key=lambda p: p["t"])
+    times = {ws: [h["t"] for h in rows] for ws, rows in waiting.items()}
+
+    def explained(p, fits):
+        hook = _take(waiting[p["ws"]], times.get(p["ws"], []), p["t"], 5, fits)
+        if hook:
+            hook.update(automatic=p["automatic"], event=p["event"])
+        return hook
+
+    # Both logs give the length, so equal lengths pair first. An automatic message never takes a hook of another length.
+    plain = [p for p in plain if not explained(p, lambda h: p["length"] is not None and h["length"] == p["length"])]
+    out += [p for p in plain
+            if not explained(p, lambda h: not p["automatic"] or p["length"] is None or h["length"] is None)]
+
+    typed = defaultdict(list)
+    for i in workstream:
+        if i["kind"] == "userPrompt":
+            typed[i["session"]].append({"t": i["t"], "ws": None, "agent": i["agent"], "session": i["session"],
+                                        "cwd": i["cwd"], "length": i.get("length"), "automatic": i.get("automatic")})
+    times = {session: [i["t"] for i in rows] for session, rows in typed.items()}
+    for p in out:
+        if p.get("session"):
+            # workstream times are whole seconds, and can be two seconds off.
+            item = _take(typed[p["session"]], times.get(p["session"], []), int(p["t"]), 2)
+            if item and p.get("automatic") is None:
+                p["automatic"] = item["automatic"]
+    out += [i for rows in typed.values() for i in rows if log_start is None or i["t"] < int(log_start)]
+    return (sorted((p for p in out if not p.get("automatic")), key=lambda p: p["t"]),
+            {p["event"] for p in out if p.get("automatic") and "event" in p})
 
 
 def _requests(events, workstream):
@@ -460,6 +490,11 @@ def build(year: Optional[int] = None, month: Optional[int] = None, hide_names: b
     def dated(key, first, last, **values):
         stats[key] = dict(values, **{"from": local_day(first), "to": local_day(last)})
 
+    prompts, automatic = _prompts(events, workstream, log_start)
+    prompts = [p for p in prompts if inside(p["t"])]
+    # From here on, a message nobody typed is no sign of anyone being there.
+    events = [(t, {**e, "name": ""} if id(e) in automatic else e) for t, e in events]
+
     # Workspaces, peak, switches
     for t, r in snapshots:
         if inside(t):
@@ -530,7 +565,6 @@ def build(year: Optional[int] = None, month: Optional[int] = None, hide_names: b
               list=[{"name": n, "count": c} for n, c in sorted(tools.items(), key=lambda kv: (-kv[1], kv[0]))[:5]])
 
     # Prompts and requests
-    prompts = [p for p in _prompts(events, workstream, log_start) if inside(p["t"])]
     prompt_days = Counter(local_day(p["t"]) for p in prompts)
     history = [i["t"] for i in workstream if inside(i["t"])]
     known = times + history

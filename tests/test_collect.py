@@ -63,6 +63,19 @@ class CollectTest(Home):
         for path in self.data.iterdir():
             self.assertEqual(path.stat().st_mode & 0o777, 0o600, path.name)
 
+    def test_only_a_yes_or_no_is_saved_about_who_wrote_a_message(self):
+        texts = ("<task-notification>secret", "typed secret", "<pasted_content>secret")
+        self.write_events([self.event("2026-03-02 09:00:00", "workspace.prompt.submitted", ws="W1", message_preview=t)
+                           for t in texts])
+        store = collect.EventStore()
+        collect.DiskTail().sync(store)
+        store.close()
+        rows = [json.loads(line) for line in (self.data / "events.jsonl").read_text().splitlines()]
+        self.assertEqual([r["payload"] for r in rows], [{"automatic": True}, {"automatic": False}, {"automatic": False}])
+        # And it is still known when our own file is read back.
+        read = sources.read_events(sources.own_logs("events"), sources.Warnings())
+        self.assertEqual([e["payload"]["automatic"] for _, e in read], [True, False, False])
+
     def test_half_written_line_of_our_own_is_repaired(self):
         events = [self.prompt() for _ in range(3)]
         self.write_events(events)
