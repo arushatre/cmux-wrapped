@@ -3,7 +3,7 @@ import { type KeyboardEvent, type PointerEvent, type RefObject, useEffect, useId
 import { type Card, coverage, forImage, makeCards, offersNames } from "./cards.ts";
 import { GLOW, GRADIENT, GRADIENT_TEXT } from "./charts.ts";
 import { type Data, readData } from "./data.ts";
-import { bigFont, deep, dots, fit, FONT, MONO } from "./fit.ts";
+import { bigFont, deep, fit, FONT, MONO, pieces } from "./fit.ts";
 import { paint } from "./image.ts";
 import { range } from "./words.ts";
 import "./tokens.css";
@@ -46,19 +46,18 @@ function Graph({ card }: { card: Card }) {
 }
 
 function CardView({ card, sample, className, leaving }: { card: Card; sample?: boolean; className: string; leaving?: boolean }) {
-  const ref = useRef<HTMLDivElement>(null), { w } = useSize(ref), tall = innerHeight >= innerWidth;
-  const big = w > 0 ? fit(card.big, w * .98, innerHeight * (tall ? .16 : innerHeight < 700 ? .24 : .32), tall ? 130 : 190, card.named) : { size: 40, lines: [card.big] };
+  const ref = useRef<HTMLDivElement>(null), { w } = useSize(ref), tall = innerHeight >= innerWidth, mono = bigFont(card.big, card.named).endsWith(MONO);
+  const big = w > 0 ? fit(card.big, w * .98, innerHeight * (tall ? .16 : innerHeight < 500 ? .17 : innerHeight < 700 ? .24 : .32), tall ? 130 : 190, card.named) : { size: 40, lines: [card.big] };
   return (
     <section className={["card", className, card.gradient && "gradient", card.ring && "ring"].filter(Boolean).join(" ")} aria-hidden={leaving}>
       <div className="pane words" ref={ref}>
-        {sample && <span className="sample">Sample data</span>}
         <h1>
           <span className="lead">{card.lead} </span>
-          <span className={["big", bigFont(card.big, card.named).endsWith(MONO) && "mono", deep(big.lines) && "deep"].filter(Boolean).join(" ")} style={{ fontSize: big.size }}>{big.lines.map((line, i) => <span key={i}>{dots(line).map((part, k) => k % 2 ? <i key={k}>{part}</i> : part)} </span>)}</span>
+          <span className={["big", mono && "mono", deep(big.lines) && "deep"].filter(Boolean).join(" ")} style={{ fontSize: big.size }}>{big.lines.map((line, i) => <span key={i}>{pieces(line, mono).map(({ text, pull }, k) => pull ? <i key={k} style={{ margin: `0 -${pull / 2}em` }}>{text}</i> : text)} </span>)}</span>
           {card.tail && <span className="tail">{card.tail}</span>}
         </h1>
         {card.quip && <p className="quip">{card.quip}</p>}
-        <p className="fine">{card.when && <b>{range(card.when)}</b>}{card.fine}</p>
+        <p className="fine">{(sample || card.when) && <b>{[sample && "Sample data", card.when && range(card.when)].filter(Boolean).join(", ")}</b>}{card.fine}</p>
       </div>
       <div className="pane graph"><p className="unit">{card.unit}</p><Graph card={card} /></div>
     </section>

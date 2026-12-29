@@ -32,7 +32,8 @@
 .chart { flex: 1; min-height: 0; position: relative; }
 .chart svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; }
 .chart text { font-family: var(--sans); font-weight: 500; pointer-events: none; }
-.chart .mono { font-family: var(--mono); } .chart .bold { font-weight: 600; }
+.chart .mono { font-family: var(--mono); word-spacing: -.3em; } /* TIGHT in fit.ts */
+ .chart .bold { font-weight: 600; }
 .chart .ringed { stroke: var(--accent); stroke-width: 1.5; filter: drop-shadow(0 0 10px rgb(0 145 255 / .35)); }
 .chart .lit { filter: drop-shadow(0 0 14px rgb(45 140 255 / .6)); }
 
@@ -43,16 +44,15 @@
 .big.mono { font-family: var(--mono); letter-spacing: -.05em; }
 .big:not(.deep) { margin-bottom: -.12em; }
 .big span { display: block; white-space: nowrap; }
-.big i { font-style: normal; margin: 0 -.12em; } /* Half of DOT in fit.ts on each side. */
+.big i { font-style: normal; white-space: pre; }
 .quip { margin-top: 24px; font-size: clamp(17px, 1.35vw, 21px); line-height: 1.4; max-width: 34ch; text-wrap: pretty; }
 .fine { margin-top: 24px; font-size: 14px; line-height: 1.55; max-width: 52ch; color: var(--muted); text-wrap: pretty; }
 .fine b { display: block; font: 13px/1.6 var(--mono); }
-.sample { align-self: flex-start; margin-bottom: 20px; padding: 4px 9px; border: 1px solid var(--border); border-radius: 6px; font: 12px/1.4 var(--mono); color: var(--muted); }
 
 /* The first and last cards are lit all over. */
 .card.gradient { background: linear-gradient(115deg, var(--gradient)); border-radius: 12px; color: var(--on-accent); }
 .gradient .pane { background: none; border-color: transparent; }
-.gradient :is(.fine, .unit, .sample) { color: inherit; } .gradient .sample { border-color: currentColor; }
+.gradient :is(.fine, .unit) { color: inherit; }
 .gradient .big { background: none; color: inherit; filter: none; }
 .gradient ::selection { background: #000; color: #fff; }
 /* cmux rings a pane that needs you. So does this, where somebody was kept waiting. */
@@ -99,11 +99,16 @@
   .lead, .tail { font-size: clamp(19px, 5.2vw, 32px); }
   .quip { margin-top: 10px; font-size: clamp(16px, 4vw, 21px); }
   .fine { margin-top: 10px; font-size: 13px; line-height: 1.45; } .fine b { font-size: 12px; }
-  .sample { margin-bottom: 10px; font-size: 11px; }
   .graph { padding: 14px; gap: 12px; } .unit { font-size: 12px; }
   .deck-bar :is(button, a) { padding: 0 13px; flex: none; } .deck-bar label { font-size: 13px; } .deck-bar .count { display: none; } /* The segments say the same. */
   .deck { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
 }
-@media (max-height: 620px) and (min-aspect-ratio: 1/1) { .words { padding: 16px 24px; } .quip, .fine { margin-top: 10px; } .fine { font-size: 13px; } .sample { margin-bottom: 10px; } .graph { padding: 14px; gap: 10px; } }
+@media (max-height: 620px) and (min-aspect-ratio: 1/1) { .words { padding: 16px 24px; } .quip, .fine { margin-top: 10px; } .fine { font-size: 13px; } .graph { padding: 14px; gap: 10px; } }
+/* A phone on its side, or a small one. */
+@media (max-height: 460px), (max-aspect-ratio: 1/1) and (max-height: 700px) {
+  .deck { gap: 6px; padding: 4px 8px 8px; }
+  .words { padding: 10px 16px; } .lead, .tail { font-size: 18px; line-height: 1.15; } .quip { margin-top: 6px; font-size: 15px; line-height: 1.3; } .fine { margin-top: 6px; font-size: 12px; line-height: 1.35; } .fine b { font-size: 11.5px; line-height: 1.4; }
+  .graph { padding: 10px; gap: 8px; } .unit { font-size: 11.5px; line-height: 1.35; }
+}
 @media (prefers-reduced-motion: reduce) { .deck *, .deck *::before { animation: none !important; transition: none !important; } }
 @media (forced-colors: active) { .big { color: CanvasText; background: none; } .chart rect { forced-color-adjust: none; } }

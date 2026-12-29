@@ -1,7 +1,7 @@
 // The saved images, drawn directly on a canvas, so that they work offline in every browser.
 import type { Card } from "./cards.ts";
 import { BG, BLACK, BORDER, GLOW, GRADIENT, GRADIENT_TEXT, MUTED, SURFACE, TEXT } from "./charts.ts";
-import { balance, bigFont, deep, DOT, dots, fit, FONT, MONO } from "./fit.ts";
+import { balance, bigFont, deep, fit, FONT, MONO, write } from "./fit.ts";
 import { range } from "./words.ts";
 
 const HALO = "rgba(45, 140, 255, .3)";
@@ -22,10 +22,7 @@ export function paint(card: Card, { height: H = 1920, sample, coverage }: { heig
   const big = fit(card.big, W - M * 2, 430, 300, card.named), top0 = y;
   x.font = bigFont(card.big, card.named).replace("100px", big.size + "px");
   x.fillStyle = card.gradient ? BLACK : sweep(GRADIENT_TEXT, M, top0, M + Math.max(...big.lines.map((l) => x.measureText(l).width)), top0 + big.lines.length * big.size); glow(!card.gradient, 70);
-  for (const line of big.lines) {
-    y += big.size; let at = M - big.size * .03;
-    dots(line).forEach((part, i) => { if (i % 2) at -= big.size * DOT / 2; x.fillText(part, at, y - big.size * .16); at += x.measureText(part).width - (i % 2 ? big.size * DOT / 2 : 0); });
-  }
+  for (const line of big.lines) { y += big.size; write(x, line, M - big.size * .03, y - big.size * .16, big.size, x.font.includes("Mono")); }
   glow(false);
   y += deep(big.lines) ? 20 : 0; para(card.tail, 50, 62, 0); y += 24; para(card.quip, 38, 52, 0, 400);
   // The chart sits in a pane of its own. On the gradient, its panes are the chart.
@@ -39,8 +36,8 @@ export function paint(card: Card, { height: H = 1920, sample, coverage }: { heig
     const lit = it.fill === GLOW, ring = it.text === undefined && it.ring; glow(lit || !!ring || it.text === undefined && !!it.lit);
     if (it.text === undefined) { x.fillStyle = lit ? sweep(GRADIENT, it.x, it.y, it.x + it.w, it.y + it.h) : it.fill; box(it.x, it.y, it.w, it.h, it.r); x.fill(); if (ring) { glow(false); x.lineWidth = 4; x.strokeStyle = "#0091FF"; x.stroke(); } }
     else {
-      x.font = (it.bold ? "600 " : "500 ") + it.size + "px " + (it.mono ? MONO : FONT); x.textAlign = it.anchor === "end" ? "right" : it.anchor === "middle" ? "center" : "left";
-      x.fillStyle = lit ? sweep(GRADIENT_TEXT, it.x, it.y - it.size, it.x + x.measureText(it.text).width, it.y) : it.fill; x.fillText(it.text, it.x, it.y);
+      x.font = (it.bold ? "600 " : "500 ") + it.size + "px " + (it.mono ? MONO : FONT);
+      x.fillStyle = lit ? sweep(GRADIENT_TEXT, it.x, it.y - it.size, it.x + x.measureText(it.text).width, it.y) : it.fill; write(x, it.text, it.x, it.y, it.size, !!it.mono, it.anchor);
     }
   }
   x.restore(); glow(false); x.textAlign = "left"; x.fillStyle = soft; x.font = "400 26px " + FONT;

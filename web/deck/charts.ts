@@ -80,8 +80,6 @@ export function waffle(count: number, w: number, h: number, fill: (i: number, pl
 const field = (_: number, place: number) => shade(place);
 /** Blocks that change shade with each new `turn`. */
 export const turns = (turn: (i: number) => number) => (i: number, place: number) => turn(i) % 2 ? mix(shade(place), SURFACE, .42) : shade(place);
-/** Blocks that fade from bright to quiet over the turns. */
-export const fading = (turn: (i: number) => number, count: number) => (i: number) => mix(GRADIENT[0], QUIET, count > 1 ? Math.min(1, turn(i) / (count - 1)) : 0);
 /** The first few blocks lit, the rest quiet. */
 export const lit = (count: number) => (i: number) => i < count ? GRADIENT[0] : QUIET;
 /** Which day block `i` belongs to. */
@@ -146,38 +144,47 @@ export function heatmap(H: { cells: number[][]; unit: string }, w: number, h: nu
   for (let hr = 0; hr < 24; hr += 3) out.push(label(left - fs * .8, top + (hr + .5) * ch + fs * .35, fs, clock(hr), MUTED, { anchor: "end", mono: 1 }));
   return out;
 }
-/** A calendar with one square per day. Bigger square, bigger day. The days in `best` glow. */
+/** A calendar with one block per day, which fills the space it is given. Bigger block, bigger day. The days in `best` glow. */
 export function calendar(values: Record<string, number>, r: Dates, w: number, h: number, best: string[], fmt: (n: number) => string) {
-  const a = dayNo(r.from) - weekday(r.from), weeks = Math.ceil((dayNo(r.to) - a + 1) / 7), wide = Math.min(w / weeks, h / 7) > Math.min(w / 7, h / (weeks + 1));
-  const fs = Math.max(12, Math.min(28, w * .03)), cols = wide ? weeks : 7, rows = wide ? 7 : weeks;
-  const head = wide ? 0 : fs * 2, side0 = wide ? fs * 3.2 : 0, c = Math.min((w - side0) / cols, (h - head) / rows, 110), x0 = side0 + (w - side0 - c * cols) / 2, y0 = head + Math.max(0, (h - head - c * rows) / 2), max = Math.max(...Object.values(values)), out: (Mark | Label)[] = [];
-  DAYS.forEach((d, i) => out.push(wide ? label(x0 - fs * .8, y0 + (i + .5) * c + fs * .35, fs, d.slice(0, 3), MUTED, { anchor: "end", mono: 1 }) : label(x0 + (i + .5) * c, y0 - fs * .6, fs, d.slice(0, 3), MUTED, { anchor: "middle", mono: 1 })));
+  const a = dayNo(r.from) - weekday(r.from), weeks = Math.ceil((dayNo(r.to) - a + 1) / 7), fs = Math.max(12, Math.min(28, w * .03));
+  // The weeks go across or down, whichever makes the blocks more nearly square.
+  const [across, down] = [{ cols: weeks, rows: 7, side: fs * 3.2, head: 0 }, { cols: 7, rows: weeks, side: 0, head: fs * 2 }].map((g) => ({ ...g, cw: Math.min((w - g.side) / g.cols, 150), ch: Math.min((h - g.head) / g.rows, 150) }));
+  const long = (g: { cw: number; ch: number }) => Math.max(g.cw / g.ch, g.ch / g.cw), wide = long(across) < long(down), { cols, rows, side: side0, head, cw, ch } = wide ? across : down;
+  const x0 = side0 + (w - side0 - cw * cols) / 2, y0 = head + Math.max(0, (h - head - ch * rows) / 2), max = Math.max(...Object.values(values)), out: (Mark | Label)[] = [];
+  DAYS.forEach((d, i) => out.push(wide ? label(x0 - fs * .8, y0 + (i + .5) * ch + fs * .35, fs, d.slice(0, 3), MUTED, { anchor: "end", mono: 1 }) : label(x0 + (i + .5) * cw, y0 - fs * .6, fs, d.slice(0, 3), MUTED, { anchor: "middle", mono: 1 })));
   for (let n = dayNo(r.from); n <= dayNo(r.to); n++) {
     const s = fromNo(n), i = n - a, col = wide ? Math.floor(i / 7) : i % 7, row = wide ? i % 7 : Math.floor(i / 7), v = values[s] || 0;
-    const side = v ? c * (.24 + .66 * Math.sqrt(v / max)) : c * .12, x = x0 + (col + .5) * c - side / 2, y = y0 + (row + .5) * c - side / 2;
-    out.push(rect(x, y, side, side, best.includes(s) ? GRADIENT[0] : v ? QUIET : "#3A3A40", { r: side * .2, lit: best.includes(s) ? 1 : undefined, mid: 1, tip: date(s) + ": " + fmt(v) }));
+    const size = v ? .3 + .6 * Math.sqrt(v / max) : 0, bw = v ? cw * size : Math.min(cw, ch) * .16, bh = v ? ch * size : bw;
+    out.push(rect(x0 + (col + .5) * cw - bw / 2, y0 + (row + .5) * ch - bh / 2, bw, bh, best.includes(s) ? GRADIENT[0] : v ? QUIET : "#3A3A40", { r: Math.min(bw, bh) * .2, lit: best.includes(s) ? 1 : undefined, mid: 1, tip: date(s) + ": " + fmt(v) }));
   }
   return out;
 }
 
+const cut = (name: string, room: number) => name.length > room ? name.slice(0, Math.floor(room) - 1) + "…" : name;
 export type Share = { name: string; value: number; text: string };
 export function rows(list: Share[], w: number, h: number) {
   const c = Math.min(h / list.length, 190), y0 = (h - c * list.length) / 2, max = Math.max(...list.map((l) => l.value));
+  if (c < 40) { // Too little room for a name above each bar, so they share a line.
+    const fs = Math.max(11, Math.min(14, c * .7)), left = Math.min(w * .42, Math.max(...list.map((l) => l.name.length)) * fs * .58 + 10), right = Math.max(...list.map((l) => l.text.length)) * fs * .62 + 10, W = w - left - right, bar = Math.min(10, c * .5);
+    return list.flatMap((l, i) => { const y = y0 + (i + .5) * c;
+      return [label(0, y + fs * .35, fs, cut(l.name, (left - 10) / (fs * .58)), TEXT), label(w, y + fs * .35, fs, l.text, TEXT, { anchor: "end", mono: 1 }), rect(left, y - bar / 2, W, bar, EMPTY, { r: bar / 2, flat: 1 }),
+        rect(left, y - bar / 2, Math.max(bar, W * l.value / max), bar, i ? QUIET : GLOW, { r: bar / 2, side: 1, tip: l.name + ": " + l.text })]; });
+  }
   const fs = Math.max(14, Math.min(34, c * .24, w * .05)), bar = Math.max(8, Math.min(c * .3, fs * 1.1));
   return list.flatMap((l, i) => {
-    const y = y0 + i * c + (c - fs * 1.5 - bar) / 2, room = Math.floor((w - l.text.length * fs * .62 - fs) / (fs * .58));
-    const name = l.name.length > room ? l.name.slice(0, room - 1) + "…" : l.name;
+    const y = y0 + i * c + (c - fs * 1.5 - bar) / 2, name = cut(l.name, (w - l.text.length * fs * .62 - fs) / (fs * .58));
     return [label(0, y + fs * .85, fs, name, TEXT), label(w, y + fs * .85, fs, l.text, TEXT, { anchor: "end", mono: 1 }), rect(0, y + fs * 1.5, w, bar, EMPTY, { r: bar / 2, flat: 1 }),
       rect(0, y + fs * 1.5, Math.max(bar, w * l.value / max), bar, i ? QUIET : GLOW, { r: bar / 2, side: 1, tip: l.name + ": " + l.text })];
   });
 }
-/** Panes whose areas are the shares, biggest first, each naming itself. */
+/** Panes whose areas are the shares, biggest first, each naming itself. Bars instead, if one would be too thin for its name. */
 export function shares(list: Share[], w: number, h: number) {
   const total = list.reduce((a, l) => a + l.value, 0), gap = 8, H = h - gap * (list.length - 1), out: (Mark | Label)[] = []; let y = 0;
+  if (list.some((l) => H * l.value / total < 24)) return rows(list, w, h);
   list.forEach((l, i) => {
-    const ph = H * l.value / total, fill = i ? mix(QUIET, "#5A4FE0", (i - 1) / Math.max(1, list.length - 2)) : GLOW, fs = Math.min(w * .055, ph * .5, 40);
+    const ph = H * l.value / total, fill = i ? QUIET : GLOW, fs = Math.min(w * .055, ph * .5, 40);
     out.push(rect(0, y, w, ph, fill, { r: Math.min(12, ph / 4), side: 1, tip: l.name + (l.text && ": " + l.text) }));
-    if (fs >= 11) out.push(label(w * .05, y + ph / 2 + fs * .35, fs, l.name, on(fill), { bold: 1 }), label(w * .95, y + ph / 2 + fs * .35, fs, l.text, on(fill), { anchor: "end", mono: 1 }));
+    out.push(label(w * .05, y + ph / 2 + fs * .35, fs, l.name, on(fill), { bold: 1 }), label(w * .95, y + ph / 2 + fs * .35, fs, l.text, on(fill), { anchor: "end", mono: 1 }));
     y += ph + gap;
   });
   return out;

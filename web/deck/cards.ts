@@ -1,5 +1,5 @@
 // The cards, in order: their words, and which chart each has. Null means there wasn't enough data, so the card is left out.
-import { blocks, busyPanes, calendar, type Chart, dayBars, dayOf, dayStrip, dwindle, each, fading, heatmap, lit, minutes, mosaic, per, rows, type Share, shares, stripes, tiles, turns, waffle } from "./charts.ts";
+import { blocks, busyPanes, calendar, type Chart, dayBars, dayOf, dayStrip, dwindle, each, heatmap, lit, minutes, mosaic, per, rows, type Share, shares, stripes, tiles, turns, waffle } from "./charts.ts";
 import { COMMAND, type Data, type Dates, type Stats } from "./data.ts";
 import { agentName, clock, custom, date, DAYS, dayNo, fromNo, isoDay, known, modelName, num, own, pick, plural, short, span, time, topDay, wait, weekday } from "./words.ts";
 
@@ -29,7 +29,7 @@ function make(DATA: Data, S: Stats): Card[] {
       alt: "A field of panes for " + s.count + plural(s.count, " workspace"), chart: (w, h) => mosaic(Math.max(1, Math.round(s.count / per(s.count, 240))), w, h) })],
     ["At the peak", (s = S.peak_open) => s && s.count > 1 && ({ lead: "At your peak you had", big: num(s.count), tail: "workspaces open at once",
       quip: pick(s.count, [[4, "Restraint. We’ve read about it."], [9, "Enough to lose one. Not enough to lose the one that matters."], [16, "Somewhere in there, an agent was waiting for a yes."], [ALL, "Your Mac would like a word. It will have to queue."]]),
-      unit: "Each new pane splits the last one in half.", fine: s.at ? "Reached on " + date(isoDay(s.at)) + " at " + time(s.at) + "." : "", when: s,
+      unit: "Each new pane splits the last one in half." + (s.count > 40 ? " These are the first 40." : ""), fine: s.at ? "Reached on " + date(isoDay(s.at)) + " at " + time(s.at) + "." : "", when: s,
       alt: s.count + " panes, shrinking", chart: (w, h) => dwindle(Math.min(s.count, 40), w, h) })],
     ["Focus", (s = S.focus) => s && ({ lead: "cmux had your attention for", big: span(s.seconds), tail: "across " + s.days + plural(s.days, " day"),
       quip: pick(s.seconds, [[3600, "Short and sweet. The agents barely noticed you were gone."], [36e3, "The agents did the rest while you got a snack."], [36e4, "Enough time to learn the oboe. You chose panes."], [ALL, "At this point cmux should be paying you rent."]]),
@@ -49,7 +49,7 @@ function make(DATA: Data, S: Stats): Card[] {
     ["Busiest day", (s = S.busiest_day) => s && s.from !== s.to && ({ lead: "Your busiest day was", big: date(s.day, false),
       tail: s.prompts ? num(s.prompts) + plural(s.prompts, " prompt") + (s.focus_seconds >= 60 ? " and " + span(s.focus_seconds) + " of focus" : "") : span(s.focus_seconds) + " of focus",
       quip: "It was a " + DAYS[weekday(s.day)] + ". " + (weekday(s.day) > 4 ? "Weekends are a social construct." : "You had other plans that day. Allegedly."),
-      unit: "Each square is a day. A bigger square means more " + (s.prompts ? "prompts." : "focus time."), fine: "", when: s, alt: "Calendar with " + date(s.day) + " highlighted",
+      unit: "Each block is a day. A bigger block means more " + (s.prompts ? "prompts." : "focus time."), fine: "", when: s, alt: "Calendar with " + date(s.day) + " highlighted",
       chart: (w, h) => calendar(s.prompts ? S.prompts.by_day : S.focus.by_day, s, w, h, [s.day], s.prompts ? (v) => num(v) + plural(v, " prompt") : (v) => v ? span(v) : "nothing") })],
     ["Switching", (s = S.switches) => s && s.count > 4 && ({ lead: "You switched workspace", big: num(s.count), tail: "times",
       quip: pick(s.count, [[50, "Calm. Deliberate. Slightly suspicious."], [300, "Checking on the agents. Then checking on the agents you just checked on."], [2000, "What you call multitasking, the panes call being haunted."], [ALL, "The sidebar has applied for hazard pay."]]),
@@ -61,7 +61,7 @@ function make(DATA: Data, S: Stats): Card[] {
       alt: "A field of blocks", chart: (w, h) => blocks(s.count, "prompt", s.by_day && turns(dayOf(s.by_day, per(s.count, 1500)))).chart(w, h) })],
     ["Streak", (s = S.streak) => s && s.days >= 3 && ({ lead: "You prompted for", big: num(s.days) + " days", tail: "in a row",
       quip: pick(s.days, [[7, "A habit is forming. We saw nothing."], [15, "Weekends were mentioned. You did not take the hint."], [30, "Duolingo has asked for your details."], [ALL, "At this point the agents would call someone if you missed a day."]]),
-      when: s, ...(s.start ? { unit: "Each square is a day. A bigger square means more prompts.", fine: "From " + date(s.start, false) + " to " + date(s.end) + ".", alt: "Calendar with the streak highlighted",
+      when: s, ...(s.start ? { unit: "Each block is a day. A bigger block means more prompts.", fine: "From " + date(s.start, false) + " to " + date(s.end) + ".", alt: "Calendar with the streak highlighted",
       chart: (w, h) => calendar(S.prompts.by_day, s, w, h, Array.from({ length: s.days }, (_, i) => fromNo(dayNo(s.start) + i)), (v) => num(v) + plural(v, " prompt")) }
         : { unit: each("pane", s.days, 240, "day"), alt: "A field of panes", chart: (w, h) => mosaic(Math.round(s.days / per(s.days, 240)), w, h) }) })],
     ["Requests", (s = S.requests) => { if (!s) return null;
@@ -90,8 +90,8 @@ function make(DATA: Data, S: Stats): Card[] {
       ...(s.by_day ? { unit: "Each bar is one " + (dayNo(s.to) - dayNo(s.from) > 62 ? "week." : "day."), alt: "Bars of agent time. The top day was " + topDay(s.by_day, span), chart: (w, h) => dayBars(s.by_day, s, w, h, span) } : minutes(s.seconds)) })],
     ["At once", (s = S.agents_at_once) => s && s.count > 1 && ({ lead: "At one point you had", big: num(s.count), tail: "agents working at once",
       quip: pick(s.count, [[3, "One to do the work. One to undo it."], [5, "You weren’t coding. You were chairing a meeting."], [9, "That isn’t a workflow. That’s a kitchen on a Saturday night."], [ALL, "Legally, this may be a small company."]]),
-      unit: "Each pane is one agent session.", fine: (s.at ? "Reached on " + date(isoDay(s.at)) + " at " + time(s.at) + ". " : "") + "Subagents aren’t counted here.", when: s,
-      alt: s.count + " panes side by side", chart: (w, h) => busyPanes(Math.min(s.count, 60), w, h, 1) })],
+      unit: each("pane", s.count, 60, "agent session"), fine: (s.at ? "Reached on " + date(isoDay(s.at)) + " at " + time(s.at) + ". " : "") + "Subagents aren’t counted here.", when: s,
+      alt: s.count + " panes side by side", chart: (w, h) => busyPanes(Math.round(s.count / per(s.count, 60)), w, h, 1) })],
     ["Longest run", (s = S.longest_run) => s && s.seconds >= 300 && ({ lead: "The longest an agent kept going was", big: span(s.seconds), names: custom([s.agent]), tail: s.agent === "unknown" ? "" : "That was " + (s.agent === "other" ? "one of your other agents" : agentName(s.agent)) + ".",
       quip: pick(s.seconds, [[1200, "Long enough to make coffee. You made coffee, didn’t you?"], [3600, "You said “quick fix”. It heard “quest”."], [10800, "Entire films are shorter, and have fewer edits."], [ALL, "It has seen things in that repository. It won’t talk about them."]]),
       fine: "One session, with no quiet stretch over 10 minutes.", when: s,
@@ -120,7 +120,7 @@ function make(DATA: Data, S: Stats): Card[] {
       return { named: !!s.name, ring: true, lead: "Left alone the longest:", big: s.name || (SHARED ? "One of them" : "A workspace"), tail: num(d) + plural(d, " day") + " without a visit",
         quip: s.closed ? "Then you closed it. No goodbye, no explanation." : pick(d, [[3, "It told the other panes you were just busy."], [8, "It has started seeing other terminals."], [ALL, s.start ? "Then you walked back in as if nothing had happened." : "It has stopped asking when you’re coming back."]]),
         unit: each("block", hours, 1500, "hour") + " The colour changes every 24 hours.", fine: (s.start ? "From " + date(isoDay(s.start)) + " to " + date(isoDay(s.end)) + ", when you " + (s.closed ? "closed it" : "came back") + ". " : "") + "Workspaces you never returned to or closed aren’t counted.", when: s,
-        alt: "A field of blocks", chart: (w, h) => waffle(Math.round(hours / k), w, h, fading((i) => Math.floor(i * k / 24), Math.ceil(hours / 24))) }; }],
+        alt: "A field of blocks", chart: (w, h) => waffle(Math.round(hours / k), w, h, turns((i) => Math.floor(i * k / 24))) }; }],
     ["Agents", (s = S.agents) => { if (!s) return null;
       const t = s.tokens, one = s.list.length === 1 && s.list[0].agent !== "other", mine = (s.list.find((a: any) => a.agent === "claude") || s).sessions, books = t ? t.output * .75 / 587287 : 0;
       const list = s.list.map((a: any) => ({ name: agentName(a.agent), value: a.sessions, text: num(a.sessions || 0) + plural(a.sessions, " session") })).slice(0, 7);
