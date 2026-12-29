@@ -1,4 +1,4 @@
-/* The look of docs/index.html, for every page except the deck itself. */
+/* The look of every page except the deck itself. */
 @font-face { font-family: "Pane Display"; src: url(/display.woff2) format("woff2"); font-display: swap; }
 @font-face { font-family: "Pane Text"; src: url(/text.woff2) format("woff2"); font-display: swap; }
 :root { --ink: #1A1026; --chalk: #F1EDFA; --ver: #F2553D; --mar: #F8B62D; --orc: #F4A3C7; --vir: #0A6654; --ult: #2B3DC4; --gap: 6px; }
@@ -127,3 +127,50 @@ footer { color: var(--chalk); padding: 24px calc(clamp(24px, 3.4vw, 52px) + var(
   .ranks th > div { gap: 10px; }
   .ranks img { width: 36px; height: 36px; }
 }
+
+/* Landing and privacy pages. Text starts at the top of a pane here, like output in a terminal. */
+.hero { grid-template-columns: minmax(0, 45fr) minmax(0, 55fr); min-height: min(92vh, 860px); }
+.run { align-self: stretch; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 32px; padding: 8px 8px 8px 20px; background: var(--ink); color: var(--chalk); border-radius: 10px; max-width: 640px; }
+.run code { font-size: 17px; line-height: 1.4; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.run button { flex: none; font-size: 16px; min-width: 88px; min-height: 44px; padding: 8px 14px; border-radius: 6px; background: var(--mar); color: var(--ink); transition: background .15s; }
+.run button:hover { background: var(--chalk); text-decoration: none; }
+.run button:focus-visible { outline-color: var(--chalk); }
+.hero .small { margin-top: 16px; }
+.sampler { display: flex; flex-direction: column; min-height: 560px; }
+.sampler iframe { flex: 1; width: 100%; border: 0; display: block; }
+.sampler p { padding: 12px 20px; font-size: 16px; max-width: none; }
+:is(.promise, .keep, .policy) > .pane { justify-content: flex-start; }
+:is(.promise, .keep, .policy) p + p { margin-top: 12px; }
+
+/* Panes that halve, like real splits */
+.promise { grid-template: "a b b" minmax(210px, auto) "a c d" minmax(170px, auto) / 2fr 1fr 1fr; }
+.promise > .a { grid-area: a; justify-content: flex-end; } .promise .a h2 { font-size: clamp(32px, 4.6vw, 72px); }
+.b { grid-area: b; } .c { grid-area: c; } .d { grid-area: d; }
+.promise :is(.c, .d) h2 { font-size: clamp(20px, 1.6vw, 26px); }
+.promise :is(.c, .d) p { font-size: 17px; margin-top: 12px; }
+.invite { display: grid; gap: 24px clamp(24px, 3.4vw, 52px); }
+.invite h2 { font-size: clamp(22px, 7vw, 40px); } /* "leaderboards." must fit on a line. */
+.keep { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.keep .small { margin-top: 16px; }
+pre { align-self: stretch; margin-top: 24px; padding: 18px 20px; border-radius: 10px; background: var(--ink); color: var(--chalk); font: 16px/1.7 ui-monospace, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+dl { display: grid; gap: 18px; margin-top: 24px; } dt { font-size: 20px; line-height: 1.3; } dd { margin: 4px 0 0; max-width: 54ch; }
+.policy code { white-space: normal; overflow-wrap: anywhere; }
+.policy dl + p { margin-top: 24px; }
+.policy .tall dl { gap: 12px; } .policy .tall dt { font-size: 18px; } .policy .tall dd { font-size: 17px; line-height: 1.4; margin: 0; }
+
+@media (min-width: 861px) {
+  .invite { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; }
+  .invite h2 { font-size: clamp(30px, 3.6vw, 56px); }
+  .policy { grid-template-columns: minmax(0, 45fr) minmax(0, 55fr); }
+  .policy .tall { grid-area: 1 / 2 / span 2; }
+  .policy .tall dl > div { display: grid; grid-template-columns: 9em minmax(0, 1fr); gap: 16px; }
+}
+@media (max-width: 860px) {
+  .hero, .keep { grid-template-columns: minmax(0, 1fr); }
+  .hero { min-height: 0; } .pitch { padding-block: 48px; }
+  .sampler { min-height: 0; } .sampler iframe { flex: none; height: clamp(560px, 82vh, 720px); }
+  .promise { grid-template: "a a" auto "b b" auto "c d" auto / 1fr 1fr; }
+}
+@media (max-width: 480px) { .promise { grid-template: "a" auto "b" auto "c" auto "d" auto / minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .run button { transition: none; } }
+/* End of landing and privacy pages */

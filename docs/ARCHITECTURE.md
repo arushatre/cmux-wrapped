@@ -2,7 +2,7 @@
 
 cmux Wrapped is a local command-line tool with an optional website. The tool builds a recap deck from logs cmux already keeps, and works fully offline. The website exists only for people who run `cmux-wrapped share` and say yes.
 
-**Status.** Part 1 (local app) is built, except where marked *planned*. Part 2 (online) is partly built: the share API, share pages, preview images, caching, rate limits, health check, sign-in, claims, the account page and the public leaderboards in `web/` are built and tested locally, against a stand-in for Supabase and GitHub. Friend boards are not built yet, and nothing in `web/` is deployed. Statements about Vercel, Supabase and GitHub limits come from the pages in [Sources](#sources), looked up on 28 December 2026. Items marked *to prove* must be shown by a test before release.
+**Status.** Part 1 (local app) is built, except where marked *planned*. Part 2 (online) is partly built: the share API, share pages, preview images, caching, rate limits, health check, sign-in, claims, the account page, the public leaderboards, and the landing, sample deck and privacy pages in `web/` are built and tested locally, against a stand-in for Supabase and GitHub. Friend boards are not built yet, and nothing in `web/` is deployed. Statements about Vercel, Supabase and GitHub limits come from the pages in [Sources](#sources), looked up on 28 December 2026. Items marked *to prove* must be shown by a test before release.
 
 ## Contents
 
@@ -128,9 +128,11 @@ One Next.js app in `web/`, on Vercel's free plan, with one Supabase project on i
 
 - The browser never talks to Supabase's database, and never receives a Supabase key.
 - The Python package contains no keys. It knows only the website's address.
-- The share page reuses `src/cmux_wrapped/template.html`, so there is one deck to maintain. A build step copies it and its fonts into `web/`, and a test fails if the copies differ. The copy reads from outside `web/`, so on Vercel the setting "Include source files outside of the Root Directory in the Build Step" must be on. `web/fonts/*.ttf` are committed copies of the fonts, used for the preview image.
+- The share page reuses `src/cmux_wrapped/template.html`, so there is one deck to maintain. A build step copies it and its fonts into `web/`, and a test fails if the copies differ. The copy reads from outside `web/`, so on Vercel the setting "Include source files outside of the Root Directory in the Build Step" must be on. The sample deck and its picture come from `docs/` the same way. `web/fonts/*.ttf` are committed copies of the fonts, used for the preview image.
 - The boards sit behind a `BOARDS_ENABLED` setting, so a problem there can be switched off without touching share links. While it is off, `PUT /api/shares/{id}` leaves out `claim_url`, and the claim, join and board pages and their API answer 404. Signing in and out and `/account` always work, so nobody is locked out of deleting their data.
-- Every page except the share page is plain HTML from a route handler, with its styles and scripts in fixed files in `web/public/`. React pages need inline scripts, which the security policy forbids.
+- Every page except the share page and the sample deck is plain HTML from a route handler, with its styles and scripts in fixed files in `web/public/`. React pages need inline scripts, which the security policy forbids.
+- The share page and `/demo` carry the deck's own script and styles, so each has a policy that allows exactly those, by hash. `/demo` is also the only page that may be framed, and only by this site: the landing page shows it.
+- The landing page is made at build and offers the leaderboards only if `BOARDS_ENABLED` is on then. Vercel needs a new deployment for a changed setting anyway.
 
 ### Three kinds of secret link
 
@@ -477,7 +479,7 @@ A link nobody has visited can't be shown during an outage. It gets a short "try 
 | The email address and profile details GitHub gives Supabase at sign-in | Supabase Auth stores them. We never show or use them | Deleting the account |
 | A daily-changing hash of the IP address | Rate limits | Automatically, after a day or two |
 
-The privacy page must mention the email address, although nothing displays it. It must also say that Vercel and Supabase keep their own request logs.
+The privacy page mentions the email address, although nothing displays it, and says that Vercel and Supabase keep their own request logs. A test fails if the API accepts an upload field that the page doesn't name.
 
 ## 10. Failure cases
 

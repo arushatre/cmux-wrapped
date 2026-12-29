@@ -9,8 +9,8 @@ import { checkUpload } from "../lib/upload.ts";
 
 const web = path.resolve(import.meta.dirname, ".."), source = path.resolve(web, "../src/cmux_wrapped");
 
-test("the website's template and fonts are the Python package's", () => {
-  const files = { "display.woff2": "assets/display.woff2", "template.html": "template.html", "text.woff2": "assets/text.woff2" };
+test("the website's template, fonts and sample deck are the project's own", () => {
+  const files = { "demo.html": "../../docs/demo.html", "display.woff2": "assets/display.woff2", "template.html": "template.html", "text.woff2": "assets/text.woff2" };
   assert.deepEqual(readdirSync(`${web}/deck`).sort(), Object.keys(files));
   for (const [copy, original] of Object.entries(files)) assert(readFileSync(`${web}/deck/${copy}`).equals(readFileSync(`${source}/${original}`)), copy);
 });

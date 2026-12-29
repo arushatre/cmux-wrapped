@@ -24,6 +24,9 @@ const GROUPS = {
 };
 export const NUMBERS = Object.values(GROUPS).flat();
 
+/** The fields around those numbers. The privacy page describes every one, and tests/landing.test.ts checks that it does. */
+export const FIELDS = { upload: ["schema_version", "deck", "periods"], deck: ["range", "ranges", "personality", "agents", "stats"], optional: ["heatmap"] };
+
 const PROMPTS_A_DAY = 5000, MOST_AT_ONCE = 1000, COUNT_A_DAY = 100_000, TOOL_CALLS_A_DAY = 1_000_000;
 const OUTPUT_A_DAY = 1e10, CACHE_READ_A_DAY = 1e12;
 // The Mac works out the weeks just after the year, from logs still being written, so a week can be slightly ahead.
@@ -134,7 +137,7 @@ function limits(stats: Record<string, any>, ranges: Record<string, Span>, now: n
 }
 
 function checkDeck(value: unknown, now: number) {
-  const deck = fields(value, "deck", ["range", "ranges", "personality", "agents", "stats"], ["heatmap"]);
+  const deck = fields(value, "deck", FIELDS.deck, FIELDS.optional);
   const range = span(fields(deck.range, "deck.range", ["from", "to"]), "deck.range", now), year = yearKey(range.from);
   if (yearKey(range.to) !== year || !openKeys(now).includes(year))
     throw no("deck.range must be within this year, or within last year until 31 January.");
@@ -202,7 +205,7 @@ function checkPeriod(value: unknown, path: string, now: number, { range, year, d
 export function checkUpload(data: Record<string, unknown>, now = Date.now()) {
   // First, because a newer version may well have fields this one doesn't know.
   if (data.schema_version !== 1) throw no("schema_version isn't one this site knows. Update cmux-wrapped and try again.");
-  const upload = fields(data, "", ["schema_version", "deck", "periods"]);
+  const upload = fields(data, "", FIELDS.upload);
   const checked = checkDeck(upload.deck, now);
   const periods = list(upload.periods, "periods", 3).map((period, i) => checkPeriod(period, `periods[${i}]`, now, checked));
   if (new Set(periods.map((period) => period.key)).size < periods.length) throw no("periods has the same key twice.");

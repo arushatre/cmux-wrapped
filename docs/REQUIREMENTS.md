@@ -84,7 +84,7 @@ One line per requirement. When two conflict, the newest one wins.
 | D9 | Every field validated; upload size capped; oversized, fake and extra fields rejected | verified | 16 KB cap counted while reading; every field checked. Independent review: 94 deliberate breaks, 91 caught, 2 changed nothing, 1 test gap now closed |
 | D10 | Rate limit by IP without storing raw IPs | built | Stores a keyed daily hash of the address; tests. The share API uses it: 30 writes an hour. Vercel's address header still to prove |
 | D11 | Website users can delete their account and all their data | built | Through the built site: the sign-in, profile, link, entries, owned boards and memberships all go, the page and image are 404 at once, and nobody else's data changes. With the database failing at any step, nothing is half-done. 29 deliberate breaks caught. Both delete steps viewed at both sizes. The live site is still to prove |
-| D12 | Plain-language privacy page | missing | |
+| D12 | Plain-language privacy page | built | Page read in full against the code; viewed at 1440x900 and 390x844. A test fails if the API takes an upload field that the page does not name. Friend boards still need a sentence. The live site is still to prove |
 | D13 | Daily health check queries the database and alerts the owner on failure | built | `/api/health` runs several real queries and returns 200 or 503 (tests). Both schedules are written (`web/vercel.json`, `health.yml`), and the alert's command fails on a 503 and passes on a 200. The schedules running, and the email, are to prove live |
 | D14 | With the database unreachable, the local app works and visited links load | built | Local app: no internet used. Visited links: see B11 |
 | D15 | No prompts, commands, project names or secrets in uploads, logs, the repo or git history | built | Searched every commit on `main` for home paths, email and key patterns: none. Repeat before release |
@@ -101,11 +101,11 @@ One line per requirement. When two conflict, the newest one wins.
 | E6 | Changelog | verified | `CHANGELOG.md` read in full against the CLI. Add the date at release |
 | E7 | CI on macOS with the oldest and newest supported Python | verified | Green on 3.9 and 3.15 for the first commit |
 | E8 | PyPI release from a version tag with Trusted Publishing; name is free | built | Workflow written, never run. The name returned 404 on PyPI on 2026-12-28 |
-| E9 | Landing page: sample deck, command, leaderboard, GitHub link | built | Live without the leaderboard |
+| E9 | Landing page: sample deck, command, leaderboard, GitHub link | built | Now part of the website: sample deck, command, leaderboards, privacy and GitHub link. Viewed at both sizes with no overflow or console errors; only the sample deck can be framed, and only by this site (tests). The live site is still the old page |
 | E10 | `docs/LAUNCH.md`: 20-second shot list, 3 X posts, LinkedIn, Show HN; casual, no invented numbers | verified | Read in full: shot list, 3 X posts, LinkedIn, Show HN; no invented numbers. Lines that depend on sharing or the boards are tagged, to cut if those are not live |
 | E11 | Homebrew tap as another way to install | missing | After PyPI, because it installs that release |
 | E12 | `SECURITY.md` with a working private report route | built | GitHub private vulnerability reporting is reported off, so the route may not work yet |
-| E13 | Unofficial community project; no cmux or Spotify logos | built | Said in the README and CLI. Recheck on the website |
+| E13 | Unofficial community project; no cmux or Spotify logos | built | Said in the README, the CLI and the footer of the website pages. Recheck on the live site |
 | E14 | Stay on free plans | built | No backend exists yet. Check each service when it is created |
 | E15 | One release checklist, then the owner's yes, before anything more goes public | building | `docs/RELEASE.md` is drafted. Pushing `main` deploys the site, so Vercel's settings come first. `main` is ahead of GitHub and not pushed |
 | E16 | Order after the yes: repo, site, PyPI, then test the published version | needs owner | Written as steps in `docs/RELEASE.md`. Waits for the yes |

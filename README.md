@@ -88,7 +88,7 @@ If you run `share` and say yes, this is everything in the upload. It is built fr
 - **The heatmap,** only with `--heatmap`: focus time or prompts for each hour of each weekday.
 - **A version number** for the upload's format.
 
-Names of workspaces, projects, folders, commands, models and custom tools are never sent, nor are prompts or raw events. The request also carries your link's id and its key, and like any website, the site sees your IP address.
+Names of workspaces, projects, folders, commands, models and custom tools are never sent, nor are prompts or raw events. The request also carries your link's id and its key, and like any website, the site sees your IP address. The [privacy page](https://cmux-wrapped.vercel.app/privacy) covers the rest: signing in, leaderboards, cookies and deleting things.
 
 ## How each stat is calculated
 

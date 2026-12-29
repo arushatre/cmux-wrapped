@@ -26,7 +26,7 @@ Nothing below happens until the owner says yes to this list. **Owner** marks a s
 ## 3. Repo and site
 
 - [ ] Push `main` over HTTPS. This starts the CI and the first deployment
-- [ ] **Owner.** GitHub repo > Settings > Advanced Security > Private vulnerability reporting > Enable. [SECURITY.md](../SECURITY.md) relies on it
+- [ ] **Owner.** GitHub repo > Settings > Advanced Security > Private vulnerability reporting > Enable. [SECURITY.md](../SECURITY.md) relies on it, and so does the privacy page, for people who lost the key to their link
 - [ ] CI is green, `web` job included. The README's GIF shows on GitHub
 - [ ] Compare the live site with a local build. `/api/health` answers 200. The Vercel cron is listed. Run the `health` workflow by hand once and see it pass
 - [ ] Make the `health` workflow fail once, and confirm that GitHub's email arrives (**Owner** checks the inbox)

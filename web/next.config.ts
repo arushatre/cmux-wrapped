@@ -1,5 +1,5 @@
 import type { NextConfig } from "next";
-import { SHARE_CSP } from "./lib/deck.ts";
+import { DEMO_CSP, SHARE_CSP } from "./lib/deck.ts";
 
 // No inline scripts or styles. A page that needs one adds its own exception, for itself only.
 const csp = [
@@ -23,6 +23,8 @@ export default {
     }) },
     // The last rule for a header wins, so a share page gets this one and never both.
     { source: "/s/:id", headers: headers({ "Content-Security-Policy": SHARE_CSP }) },
+    // The only page that may be framed, and only by this site: the landing page shows it.
+    { source: "/demo", headers: headers({ "Content-Security-Policy": DEMO_CSP, "X-Frame-Options": "SAMEORIGIN" }) },
     ...["/s/:path*", "/claim", "/join", "/boards/:path*", "/account", "/api/:path*", "/auth/:path*"].map((source) => (
       { source, headers: headers({ "X-Robots-Tag": "noindex" }) })),
   ],

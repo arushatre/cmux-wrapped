@@ -3,5 +3,7 @@ node_modules/
 .probe/
 /deck/
 /public/*.woff2
+/public/OFL.txt
+/public/sample.png
 next-env.d.ts
 *.tsbuildinfo
