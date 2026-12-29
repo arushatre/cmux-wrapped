@@ -202,7 +202,7 @@ class OnlineTest(Home):
     def test_3_january_is_in_an_old_week_and_a_new_month(self):
         self.write_events([self.prompt("2027-01-03 12:00:00")])
         self.assertEqual([p["key"] for p in self.payload("2027-01-03 13:00:00")["periods"]], ["week:2026-W53", "year:2027"])
-        self.assertEqual(aggregate.build(2027, 1)["stats"]["prompts"]["count"], 1)
+        self.assertEqual(aggregate.build(2027, 1, now=at("2027-01-03 13:00:00"))["stats"]["prompts"]["count"], 1)
 
     def test_no_this_year_in_january_without_logs_from_it(self):
         self.write_events([self.prompt("2026-12-31 23:59:59")])

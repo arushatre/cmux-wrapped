@@ -439,7 +439,9 @@ def build(year: Optional[int] = None, month: Optional[int] = None, hide_names: b
 
     # One pass over the events. Tool calls are most of the volume, so only their effect is kept.
     events, workspaces, sessions = [], {}, {}
-    log_start = log_end = None
+    log_start = log_end = before = None
+    # A collector that was turned off can't note the hole between its last event and cmux's oldest one.
+    cmux_start = next((t for t in map(sources.first_time, sources.cmux_logs()) if t is not None), None)
     hooks, steps, tools, made = [], defaultdict(list), Counter(), Counter()
     seen_from = seen_to = None
 
@@ -455,6 +457,8 @@ def build(year: Optional[int] = None, month: Optional[int] = None, hide_names: b
             continue
         log_start = t if log_start is None else min(log_start, t)
         log_end = t if log_end is None else max(log_end, t)
+        if cmux_start is not None and t < cmux_start:
+            before = t if before is None else max(before, t)
         # A day either side keeps spans that cross the edge whole until they are clipped.
         if not start - 86400 <= t < end + 86400:
             continue
@@ -509,7 +513,8 @@ def build(year: Optional[int] = None, month: Optional[int] = None, hide_names: b
     def dated(key, first, last, **values):
         stats[key] = dict(values, **{"from": local_day(first), "to": local_day(last)})
 
-    prompts, automatic = _prompts(events, workstream, log_start, [(a, b) for a, b, _ in holes])
+    prompts, automatic = _prompts(events, workstream, log_start, [(a, b) for a, b, _ in holes]
+                                 + ([(before, cmux_start)] if before is not None else []))
     prompts = [p for p in prompts if inside(p["t"])]
     # From here on, a message nobody typed is no sign of anyone being there.
     events = [(t, {**e, "name": ""} if id(e) in automatic else e) for t, e in events]

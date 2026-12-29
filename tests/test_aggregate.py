@@ -348,6 +348,15 @@ class AggregateTest(Home):
         self.write(self.cmux / "workstream.jsonl", [self.item("2026-01-10 09:00:00", "userPrompt", "i", {"text": "in"})])
         self.assertEqual(self.build()["stats"]["prompts"]["count"], 2)
 
+    def test_a_hole_left_by_a_collector_that_was_turned_off_is_found(self):
+        # Our log ends on 2 March and cmux's starts on the 7th. One prompt a day from the 1st to the 7th.
+        self.write(self.home / ".cmux-wrapped" / "events.jsonl", [self.hook("2026-03-02 09:00:00", "UserPromptSubmit", "s2")])
+        self.write_events([self.hook("2026-03-07 09:00:00", "UserPromptSubmit", "s7")])
+        self.write(self.cmux / "workstream.jsonl", [
+            self.item("2026-03-0%d 09:00:00" % d, "userPrompt", "i%d" % d, {"text": "x"}, session="s%d" % d)
+            for d in range(1, 8)])
+        self.assertEqual(self.build()["stats"]["prompts"]["count"], 7)
+
     def test_a_prompt_with_no_hook_takes_no_word_from_another_session(self):
         # Saved without the flag, and nothing says which session it belongs to, so it counts.
         self.saved_before([self.event("2026-03-02 09:00:00", "workspace.prompt.submitted", ws="W1")])
