@@ -99,6 +99,8 @@ test("IPv6 addresses count by their first half", () => {
   assert.equal(network("::1"), "0:0:0:0");
   assert.equal(network("::ffff:203.0.113.9"), "203.0.113.9");
   assert.equal(network("203.0.113.9"), "203.0.113.9");
+  assert.equal(network("2001:db8:0:7:1:2:3:4", 3), "2001:db8:0");
+  for (const ip of ["203.0.113.9", "::ffff:203.0.113.9", ""]) assert.equal(network(ip, 3), network(ip));
 });
 
 test("the limit holds per address and per kind, and stores no address", async () => {
@@ -109,6 +111,21 @@ test("the limit holds per address and per kind, and stores no address", async ()
   await limit(from(ip), `${kind}b`, 3);
   const stored = JSON.stringify(await db("GET", "rate_limits?select=key"));
   assert(stored.includes(addressKey(from(ip))) && !stored.includes(ip));
+});
+
+test("moving between the blocks of one IPv6 network runs into a limit of ten times as many", async () => {
+  const kind = `t${randomBytes(6).toString("hex").replace(/\d/g, "x")}`, block = (i: number, site = "77") => from(`2001:db8:${site}:${i.toString(16)}::1`);
+  // One block that is refused uses up nothing of the others'.
+  for (let i = 0; i < 2; i++) await limit(block(0), kind, 2);
+  for (let i = 0; i < 5; i++) await assert.rejects(limit(block(0), kind, 2), refusal(429));
+  for (let i = 1; i <= 18; i++) await limit(block(i), kind, 2);
+  await assert.rejects(limit(block(19), kind, 2), refusal(429));
+  await limit(block(19, "78"), kind, 2);
+  for (let i = 0; i < 25; i++) await limit(from(`198.51.100.${i}`), kind, 2);
+
+  const stored: { key: string }[] = await db("GET", `rate_limits?select=key`), mine = stored.filter(({ key }) => key.startsWith(`${kind}:`));
+  assert.equal(mine.length, 20 + 1 + 2 + 25);
+  assert(mine.every(({ key }) => /^t[a-z]+:[0-9a-f]{64}$/.test(key)));
 });
 
 test("a refusal by the database carries a code, never the values", async () => {
