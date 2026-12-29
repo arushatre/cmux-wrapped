@@ -227,11 +227,12 @@ def _take(rows, times, t, reach, fits=lambda row: True):
     return row
 
 
-def _prompts(events, workstream, log_start):
+def _prompts(events, workstream, log_start, holes=()):
     """(one entry per prompt someone typed, ids of the workspace events that nobody typed).
 
     Prompts are hook events, plus workspace events no hook explains. Only a workspace event knows whether
     its message was automatic. In logs saved before that was noted, the workstream still does.
+    Before the event log, and in the holes in it, there is only the workstream.
     """
     hooks: dict = {}
     plain = []
@@ -262,19 +263,22 @@ def _prompts(events, workstream, log_start):
     out += [p for p in plain
             if not explained(p, lambda h: not p["automatic"] or p["length"] is None or h["length"] is None)]
 
-    typed = defaultdict(list)
-    for i in workstream:
-        if i["kind"] == "userPrompt":
-            typed[i["session"]].append({"t": i["t"], "ws": None, "agent": i["agent"], "session": i["session"],
-                                        "cwd": i["cwd"], "length": i.get("length"), "automatic": i.get("automatic")})
-    times = {session: [i["t"] for i in rows] for session, rows in typed.items()}
+    items = [{"t": i["t"], "ws": None, "agent": i["agent"], "session": i["session"], "cwd": i["cwd"],
+              "length": i.get("length"), "automatic": i.get("automatic")} for i in workstream if i["kind"] == "userPrompt"]
+    by_session = defaultdict(list)
+    for i in items:
+        by_session[i["session"]].append(i)
+    times = {session: [i["t"] for i in rows] for session, rows in by_session.items()}
+    every = [i["t"] for i in items]
     for p in out:
-        if p.get("session"):
-            # workstream times are whole seconds, and can be two seconds off.
-            item = _take(typed[p["session"]], times.get(p["session"], []), int(p["t"]), 2)
-            if item and p.get("automatic") is None:
-                p["automatic"] = item["automatic"]
-    out += [i for rows in typed.values() for i in rows if log_start is None or i["t"] < int(log_start)]
+        # workstream times are whole seconds, and can be two seconds off. A prompt no hook explains has no session,
+        # but it still must not count again as history. Those come last in `out`, so they only get what is left.
+        session = p.get("session")
+        item = _take(*((by_session[session], times.get(session, [])) if session else (items, every)), int(p["t"]), 2)
+        if item and session and p.get("automatic") is None:
+            p["automatic"] = item["automatic"]
+    out += [i for i in items if "taken" not in i and
+            (log_start is None or i["t"] < int(log_start) or any(int(a) < i["t"] < int(b) for a, b in holes))]
     return (sorted((p for p in out if not p.get("automatic")), key=lambda p: p["t"]),
             {p["event"] for p in out if p.get("automatic") and "event" in p})
 
@@ -485,15 +489,17 @@ def build(year: Optional[int] = None, month: Optional[int] = None, hide_names: b
     last_tick = sources.parse_ts(paths.read_json(paths.data_dir() / "poller-state.json").get("last_tick"))
     inside = lambda t: t is not None and start <= t < end
     stats: dict = {}
-    gaps = [{"from": r["from"], "to": r["to"]} for r in sources.read_jsonl(paths.data_dir() / "gaps.jsonl", warnings)
-            if inside(sources.parse_ts(r.get("from"))) and isinstance(r.get("to"), str)]
+    holes = [(sources.parse_ts(r.get("from")), sources.parse_ts(r.get("to")), r)
+             for r in sources.read_jsonl(paths.data_dir() / "gaps.jsonl", warnings)]
+    holes = [hole for hole in holes if None not in hole]
+    gaps = [{"from": r["from"], "to": r["to"]} for a, _, r in holes if inside(a)]
     gap_starts = [sources.parse_ts(g["from"]) for g in gaps]
     lost = lambda a, b: any(a <= g < b for g in gap_starts)
 
     def dated(key, first, last, **values):
         stats[key] = dict(values, **{"from": local_day(first), "to": local_day(last)})
 
-    prompts, automatic = _prompts(events, workstream, log_start)
+    prompts, automatic = _prompts(events, workstream, log_start, [(a, b) for a, b, _ in holes])
     prompts = [p for p in prompts if inside(p["t"])]
     # From here on, a message nobody typed is no sign of anyone being there.
     events = [(t, {**e, "name": ""} if id(e) in automatic else e) for t, e in events]

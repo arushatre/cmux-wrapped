@@ -324,6 +324,37 @@ class AggregateTest(Home):
         self.assertEqual(s["prompts"]["by_day"], {"2026-03-02": 2, "2026-03-03": 1})
         self.assertEqual(s["projects"]["list"], [{"name": "alpha", "count": 3}])
 
+    def test_prompts_from_a_hole_in_the_event_log_come_from_the_workstream(self):
+        # The log has the prompts at both edges of the hole, one with a session and one without. The workstream has
+        # those (one a second early), two from inside the hole, an automatic one, and one the log should have had.
+        a, b = at("2026-03-02 09:00:00") + .4, at("2026-03-06 09:00:00") + .1
+        self.write_events([self.hook(a, "UserPromptSubmit"), self.event(b, "workspace.prompt.submitted", ws="W1")])
+        self.write(self.home / ".cmux-wrapped" / "gaps.jsonl", [
+            {"from": "damaged", "to": utc(b)}, {"from": utc(a)}, {"from": utc(a), "to": utc(b)}])
+        self.write(self.cmux / "workstream.jsonl", [
+            self.item(when, "userPrompt", "i%d" % i, {"text": text}) for i, (when, text) in enumerate((
+                ("2026-03-02 09:00:01", "first edge"), ("2026-03-03 09:00:00", "in"), ("2026-03-05 09:00:00", "in"),
+                ("2026-03-05 10:00:00", self.AUTOMATIC[0]), ("2026-03-06 08:59:59", "last edge"),
+                ("2026-03-07 09:00:00", "after")))])
+        by_day = {"2026-03-02": 1, "2026-03-03": 1, "2026-03-05": 1, "2026-03-06": 1}
+        self.assertEqual(self.build()["stats"]["prompts"]["by_day"], by_day)
+        self.write(self.home / ".cmux-wrapped" / "gaps.jsonl", [])
+        self.assertEqual(self.build()["stats"]["prompts"]["count"], 2)
+
+    def test_a_hole_that_began_last_year_still_uses_the_workstream(self):
+        self.write_events([self.hook("2025-12-20 09:00:00", "UserPromptSubmit"), self.hook("2026-01-20 09:00:00", "UserPromptSubmit")])
+        self.write(self.home / ".cmux-wrapped" / "gaps.jsonl", [
+            {"from": utc(at("2025-12-20 09:00:00")), "to": utc(at("2026-01-20 09:00:00"))}])
+        self.write(self.cmux / "workstream.jsonl", [self.item("2026-01-10 09:00:00", "userPrompt", "i", {"text": "in"})])
+        self.assertEqual(self.build()["stats"]["prompts"]["count"], 2)
+
+    def test_a_prompt_with_no_hook_takes_no_word_from_another_session(self):
+        # Saved without the flag, and nothing says which session it belongs to, so it counts.
+        self.saved_before([self.event("2026-03-02 09:00:00", "workspace.prompt.submitted", ws="W1")])
+        self.write(self.cmux / "workstream.jsonl", [
+            self.item("2026-03-02 09:00:00", "userPrompt", "i", {"text": self.AUTOMATIC[0]}, session="s2")])
+        self.assertEqual(self.build()["stats"]["prompts"]["count"], 1)
+
     def test_automatic_history_from_before_the_event_log_is_left_out(self):
         self.write_events([self.event("2026-03-02 09:00:00", "workspace.prompt.submitted", ws="W1")])
         self.write(self.cmux / "workstream.jsonl", [
