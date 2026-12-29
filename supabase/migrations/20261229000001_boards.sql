@@ -10,12 +10,12 @@ alter table public.shares drop constraint shares_payload_check, add constraint s
 -- Returns false, and changes nothing, if the profile belongs to another GitHub account.
 create function public.save_profile(p_id uuid, p_github_id bigint, p_username text) returns boolean
 language sql set search_path = '' as $$
+  -- Any conflict, because two first sign-ins at once can meet on the id or on the GitHub id.
+  insert into public.profiles (id, github_id, username) values (p_id, p_github_id, p_username) on conflict do nothing;
   with saved as (
-    insert into public.profiles as p (id, github_id, username) values (p_id, p_github_id, p_username)
-    on conflict (id) do update set username = excluded.username
-      -- A name never goes with another account's id, and so with another person's picture.
-      where p.github_id = excluded.github_id
-    returning p.id)
+    -- A name never goes with another account's id, and so with another person's picture.
+    update public.profiles set username = p_username where id = p_id and github_id = p_github_id
+    returning id)
   select exists (select from saved);
 $$;
 

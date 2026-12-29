@@ -60,7 +60,10 @@ const refused = (method, path, body) => call(method, path, { body }).then((r) =>
 
 let ann, bob, jwt;
 before(async () => {
-  [ann, bob] = await Promise.all([person(), person()]);
+  // Waits for both, so that `after` knows every user that was made.
+  const made = await Promise.allSettled([person(), person()]);
+  for (const { reason } of made) if (reason) throw reason;
+  [ann, bob] = made.map(({ value }) => value);
   const reply = await call("POST", "/auth/v1/token?grant_type=password", { key: PUBLISHABLE, body: { email: ann.email, password: ann.password } });
   assert.equal(reply.status, 200, "the test user can't sign in");
   jwt = reply.data.access_token;
@@ -145,6 +148,21 @@ test("signing in creates a profile once, then only refreshes its username", asyn
   await refused("POST", "/rest/v1/rpc/save_profile", save({ p_username: "<b>" }));
   assert.equal((await call("POST", "/rest/v1/rpc/save_profile", { body: save({ p_id: ann.id }) })).status < 300, true);
   assert.notEqual((await rows(`profiles?id=eq.${ann.id}`))[0].username, "renamed", "one account took another's GitHub id");
+
+  // Without a profile yet: a GitHub id somebody else has is refused, not an error.
+  await ok("DELETE", `/rest/v1/profiles?id=eq.${cat.id}`);
+  const [{ github_id: taken }] = await rows(`profiles?id=eq.${ann.id}`);
+  assert.equal(await rpc("save_profile", save({ p_github_id: taken })), false);
+  assert.deepEqual(await rows(`profiles?id=eq.${cat.id}`), []);
+});
+
+test("several first sign-ins at once by one person all work", async () => {
+  const cat = await person(), [{ github_id, username }] = await rows(`profiles?id=eq.${cat.id}`);
+  for (let round = 0; round < 10; round++) {
+    await ok("DELETE", `/rest/v1/profiles?id=eq.${cat.id}`);
+    const saves = Array.from({ length: 8 }, () => rpc("save_profile", { p_id: cat.id, p_github_id: github_id, p_username: username }));
+    assert.deepEqual(await Promise.all(saves), Array(8).fill(true));
+  }
 });
 
 test("looking at a claim shows its numbers and changes nothing", async () => {
