@@ -34,7 +34,7 @@ const Ranks = () => <div aria-hidden="true" className="flex flex-col justify-cen
 
 export default () => <>
   <div className="grid gap-2 lg:h-[min(100dvh-72px,880px)] lg:min-h-[640px] lg:grid-cols-[46fr_54fr]">
-    <section className="sweep flex min-w-0 flex-col justify-center rounded-xl p-6 py-12 text-on-accent sm:p-10 xl:p-14 [&_:focus-visible]:outline-black">
+    <section className="sweep flex min-w-0 flex-col justify-center rounded-xl p-6 py-12 text-on-accent sm:p-10 xl:p-14 [&_a:focus-visible]:outline-on-accent">
       <h1 className="text-[clamp(44px,5.7vw,86px)] leading-[.98] font-semibold tracking-[-.045em]">Find out what you did in all those panes.</h1>
       <p className="mt-7 mb-8 max-w-[44ch] text-lg/7 xl:text-xl/8">cmux Wrapped turns the logs cmux already keeps into a recap deck. It takes one command, and nothing leaves your Mac unless you choose to share.</p>
       <Command command={COMMAND} />
