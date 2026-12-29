@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>cmux Wrapped: find out what you did in all those panes</title>
-<meta name="description" content="An unofficial recap deck for cmux. One command, built from logs you already have. Nothing leaves your Mac.">
+<meta name="description" content="An unofficial recap deck for cmux. One command, built from logs you already have. Nothing leaves your Mac unless you choose to share.">
 <meta property="og:title" content="cmux Wrapped">
-<meta property="og:description" content="Find out what you did in all those panes. One command, and nothing leaves your Mac.">
+<meta property="og:description" content="Find out what you did in all those panes. One command, and nothing leaves your Mac unless you choose to share.">
 <meta property="og:image" content="sample.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%231A1026' d='M0 0h16v16H0z'/%3E%3Cpath fill='%23F8B62D' d='M1 1h7v14H1z'/%3E%3Cpath fill='%23F4A3C7' d='M9 1h6v7H9z'/%3E%3Cpath fill='%23F2553D' d='M9 9h6v6H9z'/%3E%3C/svg%3E">
 <style>
@@ -72,7 +72,7 @@ footer { color: var(--chalk); padding: 28px clamp(24px, 3.4vw, 52px) 40px; font-
   <section class="row hero">
     <div class="pane pitch">
       <h1>Find out what you did in all those panes.</h1>
-      <p>cmux Wrapped turns the logs cmux already keeps into a recap deck. It takes one command, and nothing leaves your Mac.</p>
+      <p>cmux Wrapped turns the logs cmux already keeps into a recap deck. It takes one command, and nothing leaves your Mac unless you choose to share.</p>
       <div class="run"><code id="cmd">uvx git+https://github.com/arushatre/cmux-wrapped</code><button id="copy" type="button">Copy</button></div>
       <p class="small">Needs macOS, cmux and <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a>. No cmux? Add <code>--demo</code> to see the sample.</p>
     </div>
@@ -83,7 +83,7 @@ footer { color: var(--chalk); padding: 28px clamp(24px, 3.4vw, 52px) 40px; font-
   </section>
 
   <section class="row privacy" aria-label="Privacy">
-    <div class="pane a"><h2>Nothing leaves your Mac.</h2><p>The deck is one HTML file on your disk. It has no account, server or telemetry behind it, and it loads nothing from the internet.</p></div>
+    <div class="pane a"><h2>Nothing leaves your Mac unless you choose to share.</h2><p>The deck is one HTML file on your disk. It has no account, server or telemetry behind it, and it loads nothing from the internet.</p></div>
     <div class="pane b"><h2>It counts. It doesn&rsquo;t quote.</h2><p>Prompt text, command arguments and file contents are dropped before anything is saved. What&rsquo;s left is times, counts and names.</p></div>
     <div class="pane c"><h2>Images hide names</h2><p>Saved images say &ldquo;Project A&rdquo; unless you choose otherwise.</p></div>
     <div class="pane d"><h2>Hands off cmux</h2><p>Its files are only ever read, never changed.</p></div>
@@ -102,7 +102,7 @@ cmux-wrapped install</pre>
       <dl>
         <div><dt>I don&rsquo;t use Claude Code.</dt><dd>You still get a deck. Every agent cmux reports is counted. Only the token card needs Claude Code.</dd></div>
         <div><dt>Will it cover my whole year?</dt><dd>Only if it was collecting all year. Every card shows the dates it really covers.</dd></div>
-        <div><dt>Can my team see mine?</dt><dd>Only what you send them. <code>--hide-names</code> makes a deck with no project or workspace names in it.</dd></div>
+        <div><dt>Can my team see mine?</dt><dd>Only what you send them. <code>cmux-wrapped share</code> makes a link with numbers and no names, after showing you all of it. <code>--hide-names</code> makes a deck with no project or workspace names in it.</dd></div>
       </dl>
     </div>
   </section>

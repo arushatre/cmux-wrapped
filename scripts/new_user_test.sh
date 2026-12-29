@@ -13,7 +13,7 @@ mkdir -p "$NEW_HOME/.cmuxterm"
 
 clean() { env -i HOME="$NEW_HOME" PATH="$NEW_HOME/.local/bin:$(dirname "$UV"):/usr/bin:/bin:/usr/sbin:/sbin" \
   TERM=dumb CMUX_WRAPPED_LABEL_PREFIX="$LABELS" ${PYTHON_VERSION:+UV_PYTHON="$PYTHON_VERSION"} "$@"; }
-finish() { clean cmux-wrapped uninstall >/dev/null 2>&1 || true; }
+finish() { kill ${SITE_PID:-} 2>/dev/null || true; clean cmux-wrapped uninstall >/dev/null 2>&1 || true; }
 trap finish EXIT
 fail() { echo "FAIL: $1"; exit 1; }
 has() { grep -qF -- "$2" <<<"$1" || { echo "$1"; fail "expected: $2"; }; }
@@ -55,6 +55,15 @@ if [ "${1:-}" != "--no-launchd" ]; then
   [ -z "$(ls "$NEW_HOME/Library/LaunchAgents")" ] || fail "a plist was left behind"
   [ -s "$NEW_HOME/.cmux-wrapped/events.jsonl" ] || fail "uninstall removed data"
 fi
+python3 tests/fake_site.py >"$WORK/site" & SITE_PID=$!
+for _ in $(seq 50); do [ -s "$WORK/site" ] && break; sleep 0.1; done
+online() { clean env CMUX_WRAPPED_SITE="$(cat "$WORK/site")" cmux-wrapped "$@"; }
+echo "share";     OUT="$(online share --yes 2>&1)"; has "$OUT" "Your link: http://127.0.0.1"
+LINK="$(sed -n 's/^Your link: //p' <<<"$OUT")"
+has "$(online share --yes 2>&1)" "Your link: $LINK"; has "$(online status)" "$LINK"
+if grep -qF "${LINK##*/}" <<<"$(online doctor || true)"; then fail "doctor printed the link"; fi
+has "$(online uninstall --purge --yes 2>&1 || true)" "cmux-wrapped unshare"
+echo "unshare";   has "$(online unshare 2>&1)" "Deleted."
 if grep -rq "PRIVATE-PROMPT" "$NEW_HOME/.cmux-wrapped"; then fail "prompt text was saved"; fi
 [ "$BEFORE" = "$(shasum "$NEW_HOME/.cmuxterm/events.jsonl")" ] || fail "cmux's log was changed"
 echo "purge";     has "$(clean cmux-wrapped uninstall --purge --yes)" "Deleted ~/.cmux-wrapped."

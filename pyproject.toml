@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "cmux-wrapped"
 version = "0.1.0"
-description = "An unofficial, local-only recap deck for people who live in cmux."
+description = "An unofficial recap deck for people who live in cmux. Nothing leaves your Mac unless you choose to share."
 readme = "README.md"
 requires-python = ">=3.9"
 license = "MIT"

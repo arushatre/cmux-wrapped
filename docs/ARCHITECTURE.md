@@ -82,7 +82,7 @@ Python 3.9 or newer, standard library only.
 | `aggregate.py` | Turns logs into `stats.json` ([format](stats-schema.md)) |
 | `deck.py`, `template.html` | Puts `stats.json` into one self-contained HTML file |
 | `demo.py`, `zsh.py`, `paths.py` | Sample data, optional zsh commands, private file handling |
-| `online.py` | Builds the upload for `share`. The commands, *planned*, will make it the only module that opens an internet connection |
+| `online.py` | Builds the upload, and sends it for `share` and `unshare`. The only module that opens an internet connection |
 
 ### Collecting
 
@@ -120,7 +120,7 @@ The folder is readable only by its owner.
 | `sessions*.jsonl` | Agent sessions and token counts |
 | `gaps.jsonl`, `cursor.json`, `poller-state.json` | Bookkeeping |
 | `stats.json`, `deck*.html` | The latest output |
-| `share.json` *(planned)* | The edit token for the user's link |
+| `share.json` | The edit token for the user's link |
 
 ### Local work still to do
 
@@ -472,6 +472,7 @@ The privacy page must mention the email address, although nothing displays it. I
 | The database is down or paused | Visited links load (see the [limit](#8-caching)). New links, boards and sign-in say to try later. `/api/health` returns 503 and the owner is alerted |
 | `unshare` deletes the row but can't clear the cache | An error, not "Deleted". Retrying clears it; otherwise the hourly recheck does |
 | A page is being built while its link is deleted | The old page could be cached just after the clear. The hourly recheck removes it |
+| `unshare` gets a 404 | It counts as a failure and the key is kept. Our API says yes for a link that is already gone, so a 404 means the API itself isn't there |
 | `share.json` is lost, link claimed | Sign in and delete it from `/account` |
 | `share.json` is lost, link not claimed | It can't be proven to be theirs. The privacy page explains how to ask the site owner to remove it |
 | `uninstall --purge` while a link is online | It says the link will stay online with no way to delete it from this Mac, suggests `unshare` first, and asks again. With `--yes` it stops instead. Someone offline can still purge |

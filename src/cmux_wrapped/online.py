@@ -1,12 +1,21 @@
-"""What `share` would upload. Nothing here uses the network."""
+"""What `share` uploads, and the only code that uses the internet. Only `share` and `unshare` run that part."""
 
 from __future__ import annotations
 
+import base64
+import hashlib
+import json
+import os
+import re
+import secrets
 from datetime import datetime, timedelta
 from typing import Optional
 
-from . import aggregate, sources
+from . import aggregate, paths, sources
 
+SITE = "https://cmux-wrapped.vercel.app"
+TIMEOUT = 20  # seconds
+MAX_REPLY = 64 * 1024
 SCHEMA_VERSION = 1
 # (name online, stat, field). Only what is listed here can leave the Mac.
 NUMBERS = (
@@ -83,3 +92,104 @@ def payload(now: float, heatmap: bool = False) -> dict:
                for monday in mondays]
     periods.append(_period("year:%d" % year, stats))
     return {"schema_version": SCHEMA_VERSION, "deck": deck, "periods": [p for p in periods if p]}
+
+
+# Sending it
+
+class Failed(Exception):
+    """The site said no or couldn't be reached, or share.json is unusable. The message is fit to show."""
+
+
+def site() -> str:
+    address = os.environ.get("CMUX_WRAPPED_SITE") or SITE
+    if not re.fullmatch(r"(https://[A-Za-z0-9.-]+|http://(127\.0\.0\.1|localhost))(:[0-9]+)?", address):
+        raise Failed("CMUX_WRAPPED_SITE must be an https address with nothing after the host name. "
+                     "Correct it, or unset it to use %s." % SITE)
+    return address
+
+
+def saved() -> dict:
+    """{} if nothing was shared, or the edit token and whether the site confirmed the link."""
+    path = paths.data_dir() / "share.json"
+    if not path.exists():
+        return {}
+    state = paths.read_json(path)
+    if not re.fullmatch(r"[A-Za-z0-9_-]{43}", str(state.get("token"))):
+        raise Failed("~/.cmux-wrapped/share.json is damaged or can't be read. It holds the only key that can change or "
+                     "delete your link, so it was left alone.\nRestore the file from a backup if you have one. If you "
+                     "move it away, `cmux-wrapped share` makes a new link, but the old one stays online.")
+    return state
+
+
+def _save(token: str, online: bool) -> None:
+    paths.write_atomic(paths.ensure_data_dir() / "share.json", json.dumps({"token": token, "online": online}) + "\n")
+
+
+def _id(token: str) -> str:
+    return base64.urlsafe_b64encode(hashlib.sha256(("cmux-wrapped-id:" + token).encode()).digest()).decode()[:12]
+
+
+def link(token: str) -> str:
+    return "%s/s/%s" % (site(), _id(token))
+
+
+def _call(method: str, token: str, body: Optional[bytes] = None) -> dict:
+    """The site's reply. http.client never follows a redirect, which would carry the token elsewhere."""
+    # shortcut: proxy settings are ignored, use urllib.request if someone can only get out through one
+    import http.client
+    import ssl
+    scheme, host = site().split("://")
+    if scheme == "http":
+        connection = http.client.HTTPConnection(host, timeout=TIMEOUT)
+    else:
+        context = ssl.create_default_context()
+        if not context.cert_store_stats()["x509_ca"] and os.path.exists("/etc/ssl/cert.pem"):
+            context.load_verify_locations("/etc/ssl/cert.pem")  # python.org builds ship without certificates
+        connection = http.client.HTTPSConnection(host, timeout=TIMEOUT, context=context)
+    try:
+        connection.request(method, "/api/shares/" + _id(token), body, {
+            "Authorization": "Bearer " + token, "Content-Type": "application/json", "User-Agent": "cmux-wrapped"})
+        response = connection.getresponse()
+        status, text = response.status, response.read(MAX_REPLY)
+    except ssl.SSLCertVerificationError:
+        raise Failed("Couldn't confirm that %s is the real site, so nothing was sent. Check this Mac's date and time, "
+                     "or try another network." % site()) from None
+    except (OSError, http.client.HTTPException):
+        raise Failed("Couldn't reach %s, or its reply was lost. Check your connection and try again." % site()) from None
+    finally:
+        connection.close()
+    try:
+        reply = json.loads(text)
+    except (ValueError, RecursionError):
+        reply = None
+    reply = reply if isinstance(reply, dict) else {}
+    if 200 <= status < 300:
+        return reply
+    if 300 <= status < 400:
+        raise Failed("The site tried to send this on to another address, so it was stopped. "
+                     "Update cmux-wrapped and try again.")
+    reason = reply.get("error")
+    if isinstance(reason, str) and reason.strip():
+        raise Failed("The site said no: " + "".join(c for c in reason[:300] if c.isprintable()))
+    raise Failed("The site had a problem (error %d). Try again in a few minutes. "
+                 "If it keeps happening, update cmux-wrapped." % status)
+
+
+def publish(body: str) -> tuple:
+    """Send body. Returns the link, and a claim link or None."""
+    token = saved().get("token")
+    if not token:
+        token = secrets.token_urlsafe(32)
+        _save(token, False)  # before sending, so a lost reply can't leave a link nobody can delete
+    reply = _call("PUT", token, body.encode())
+    if reply.get("url") != link(token):
+        raise Failed("The site's reply made no sense, so the link isn't confirmed. Try again in a few minutes. "
+                     "If it keeps happening, update cmux-wrapped.")
+    _save(token, True)
+    claim = str(reply.get("claim_url"))
+    return link(token), claim if re.fullmatch(re.escape(site()) + r"/claim#[A-Za-z0-9_=-]{1,200}", claim) else None
+
+
+def remove() -> None:
+    _call("DELETE", saved()["token"])
+    (paths.data_dir() / "share.json").unlink()

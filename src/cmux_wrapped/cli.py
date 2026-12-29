@@ -40,7 +40,7 @@ def _month(text: str) -> tuple:
 def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="cmux-wrapped", description="Build a recap deck from the logs cmux already keeps. "
-        "Everything stays on this Mac.", epilog="An unofficial community project, not affiliated with cmux.")
+        "Everything stays on this Mac unless you choose to share.", epilog="An unofficial community project, not affiliated with cmux.")
     p.add_argument("--version", action="version", version=__version__)
     p.add_argument("--year", type=_year, help="the year to show (default: this year, or last year in January)")
     p.add_argument("--month", type=_month, metavar="[YYYY-]MM", help="show one month")
@@ -50,6 +50,10 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--output", type=Path, metavar="FILE", help="write the deck here instead of ~/.cmux-wrapped")
     p.add_argument("--no-open", action="store_true", help="don't open the deck in a browser")
     sub = p.add_subparsers(dest="command", metavar="command")
+    s = sub.add_parser("share", help="put your numbers online and get a link, after showing them and asking")
+    s.add_argument("--heatmap", action="store_true", help="also send the heatmap, which reveals your daily schedule")
+    s.add_argument("--yes", action="store_true", help="don't ask first")
+    sub.add_parser("unshare", help="delete your link")
     i = sub.add_parser("install", help="turn on background collection, for fuller stats")
     i.add_argument("--yes", action="store_true", help="don't ask first")
     u = sub.add_parser("uninstall", help="turn background collection off")
@@ -133,6 +137,56 @@ def deck(args) -> int:
     return 0
 
 
+# Sharing
+
+def share(args) -> int:
+    from . import online
+    try:
+        old = online.saved()
+        print("Reading your cmux logs. A long history can take a minute.")
+        data = online.payload(time.time(), args.heatmap)
+        if not data:
+            raise Stop("There is nothing to share yet, so nothing was sent. `share` covers the same year as your deck.\n"
+                       "Use cmux for a while and try again, or see what is there with: cmux-wrapped")
+        body = json.dumps(data, indent=2)
+        print("\nThis is exactly what will be sent to %s:\n\n%s\n" % (online.site(), body))
+        if "heatmap" in data["deck"]:
+            print("It includes the heatmap, which reveals your daily schedule: the hours you usually work, and when you don't.")
+        print("Anyone with the link can see it. To delete it, run: cmux-wrapped unshare\n"
+              "Chat apps and social sites may keep their own copy of the preview image.\n")
+        if not _confirm("Update your link with this?" if old else "Put this online?", args.yes):
+            print("Nothing was sent.")
+            return 0
+        try:
+            url, claim = online.publish(body)
+        except online.Failed as failed:
+            raise Stop("%s\nRunning `cmux-wrapped share` again is safe: it always uses the same link." % failed)
+    except online.Failed as failed:
+        raise Stop(failed)
+    print("Your link: %s" % url)
+    if claim:
+        print("\nOptional, for the leaderboard: %s\n"
+              "That one works once and lasts an hour. Don't pass it on: it ties these numbers to whoever opens it." % claim)
+    return 0
+
+
+def unshare(_args) -> int:
+    from . import online
+    try:
+        if not online.saved():
+            print("Nothing from this Mac is online.")
+            return 0
+    except online.Failed as failed:
+        raise Stop(failed)
+    try:
+        online.remove()
+    except online.Failed as failed:
+        raise Stop("%s\nYour link may still be online. The key to it was kept, so you can try again: cmux-wrapped unshare"
+                   % failed)
+    print("Deleted. Your link no longer works.")
+    return 0
+
+
 # Background collection
 
 def install(args) -> int:
@@ -183,6 +237,15 @@ def uninstall(args) -> int:
     from . import agents
     _need_mac()
     folder = paths.data_dir()
+    if args.purge and (folder / "share.json").exists():
+        warning = ("You have shared a link, and the only key to it is in ~/.cmux-wrapped. If you delete that, the link "
+                   "stays online and this Mac can't delete it.\nTo delete the link first: cmux-wrapped unshare")
+        if args.yes:
+            raise Stop(warning + "\nNothing was changed. To purge anyway, run this again without --yes.")
+        print(warning)
+        if not _confirm("Leave the link online and purge anyway?", False):
+            print("Nothing was changed.")
+            return 0
     if args.purge and folder.is_dir() and not args.yes:
         names = sorted(p.name for p in folder.iterdir())
         print("This deletes ~/.cmux-wrapped and these files:\n  " + "\n  ".join(names or ["(empty)"]))
@@ -244,6 +307,18 @@ def _mode(agents) -> str:
     return "starting"
 
 
+def _shared() -> str:
+    from . import online
+    try:
+        state = online.saved()
+        if not state:
+            return "none"
+        url = online.link(state["token"])
+    except online.Failed as failed:
+        return str(failed)
+    return url if state.get("online") else "may be online, because the last `share` didn't finish: " + url
+
+
 def status(_args) -> int:
     from . import agents
     _need_mac()
@@ -265,6 +340,7 @@ def status(_args) -> int:
         print("%-13s %.1f MB in ~/.cmux-wrapped" % ("Stored:", size / 1e6))
         if c["gaps"]:
             print("%-13s %d. cmux's log rotated while the copier was off." % ("Gaps:", c["gaps"]))
+    print("%-13s %s" % ("Shared link:", _shared()))
     return 0
 
 
@@ -363,7 +439,8 @@ def main(argv=None) -> int:
         return collect.run_stream() if argv == ["_stream"] else collect.run_poller()
     args = parser().parse_args(argv)
     try:
-        return {None: deck, "install": install, "uninstall": uninstall, "status": status, "doctor": doctor}[args.command](args)
+        return {None: deck, "share": share, "unshare": unshare, "install": install, "uninstall": uninstall,
+                "status": status, "doctor": doctor}[args.command](args)
     except Stop as stop:
         print(stop, file=sys.stderr)
         return 1

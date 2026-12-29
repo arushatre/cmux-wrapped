@@ -30,7 +30,7 @@ One line per requirement. When two conflict, the newest one wins.
 | A19 | `status`, `doctor` (no personal data), `uninstall`, `uninstall --purge` | verified | New-user test |
 | A20 | Every card saves as a 1080x1920 PNG, names hidden by default | verified | All 22 cards exported in Chrome and WebKit; both cards with names hide them by default and show them only when ticked |
 | A21 | One 1080x1350 summary image | verified | Exported in both engines |
-| A22 | Works offline; the deck makes no network request; no telemetry | verified | Browser recorded no request; the only socket in the code is cmux's local one. Recheck once `share` exists |
+| A22 | Works offline; the deck makes no network request; no telemetry | verified | Browser recorded no request; only `share` and `unshare` may use the internet, proven by a test that runs every other command under a watch |
 | A23 | Never writes to `~/.cmuxterm` or a Claude folder, or changes the socket mode | built | New-user test compares the log's checksum. Claude folder is opened read-only in code |
 | A24 | No prompt text, command arguments or file contents are saved | verified | Allowlist in `sanitize.py`; new-user test searches for a planted prompt; mutation caught |
 | A25 | Data folder 700, files 600 | verified | New-user test; tests |
@@ -43,13 +43,13 @@ One line per requirement. When two conflict, the newest one wins.
 
 | ID | Requirement | Status | Proof |
 | --- | --- | --- | --- |
-| B1 | `share` prints the exact JSON, asks, uploads, returns a short link; no account | building | Command-line half |
-| B2 | Nothing uploads without `share` and a yes | building | Command-line half |
+| B1 | `share` prints the exact JSON, asks, uploads, returns a short link; no account | built | Command-line half passes against a fake local site, from the built package too. Not yet run against the real API. The bytes sent equal the JSON printed (test) |
+| B2 | Nothing uploads without `share` and a yes | built | Any answer but yes sends nothing; every other command is run in a Python that stops at any internet use (tests) |
 | B3 | Upload is built from an allowlist: numbers, date range, agent types, personality, schema version | built | `online.payload()` is built from one list of allowed numbers. Tests; a real upload held no text outside the allowed words. Not sent anywhere yet |
 | B4 | Never sends workspace, project or folder names, prompts, commands or raw events | built | A test plants a secret in every free-text place in the logs and finds none in the upload. Recheck on the wire |
-| B5 | Heatmap is off by default, because it reveals a daily schedule | built | Off unless asked (test). The command that asks is being built |
-| B6 | Sharing again updates the same link | building | Command-line half |
-| B7 | `unshare` deletes it, and the link stops working | building | Command-line half |
+| B5 | Heatmap is off by default, because it reveals a daily schedule | built | Only with `share --heatmap`, which warns that it reveals a daily schedule (tests) |
+| B6 | Sharing again updates the same link | built | Command-line half passes against a fake local site, from the built package too. Not yet run against the real API. The key is saved before sending, so a lost reply can't orphan a link |
+| B7 | `unshare` deletes it, and the link stops working | built | Command-line half passes against a fake local site, from the built package too. Not yet run against the real API. Any failure, including a 404, keeps the key |
 | B8 | Share page is a web version of the deck, with a "Get yours" command | missing | |
 | B9 | Each share has its own preview image for X, iMessage and Discord | missing | |
 | B10 | Share pages are noindex | missing | |
@@ -96,8 +96,8 @@ One line per requirement. When two conflict, the newest one wins.
 | E1 | `docs/ARCHITECTURE.md`: diagrams, data flows, schema, threat model, failure cases, decisions; council on the online part only | verified | Read in full; all 6 diagrams rendered; cache and purge rules corrected in review. Items marked *to prove* are tracked in B, C and D |
 | E2 | Public GitHub repo, MIT license | verified | Public since the first commit, at the owner's request. Newer commits wait for the release checklist |
 | E3 | README opens with a demo GIF and the one-line command; has a privacy section | built | It opens with a still image. The GIF is missing |
-| E4 | README and landing wording say "unless you choose to share" once `share` exists | missing | |
-| E5 | CONTRIBUTING and an issue template | built | CONTRIBUTING says "no network requests"; update it with `share` |
+| E4 | README and landing wording say "unless you choose to share" once `share` exists | verified | README, landing page, CONTRIBUTING, CLI help and package description read in full. Publish them only with the API live, because they describe `share` |
+| E5 | CONTRIBUTING and an issue template | verified | Both present; the network and upload rules were updated for `share` |
 | E6 | Changelog | missing | |
 | E7 | CI on macOS with the oldest and newest supported Python | verified | Green on 3.9 and 3.15 for the first commit |
 | E8 | PyPI release from a version tag with Trusted Publishing; name is free | built | Workflow written, never run. The name returned 404 on PyPI on 2026-12-28 |
@@ -114,7 +114,7 @@ One line per requirement. When two conflict, the newest one wins.
 
 | ID | Requirement | Status | Proof |
 | --- | --- | --- | --- |
-| F1 | Built package works from try to uninstall in a clean environment | verified | `scripts/new_user_test.sh`, including launchd |
+| F1 | Built package works from try to uninstall in a clean environment | verified | `scripts/new_user_test.sh`, including launchd, `share` and `unshare` against a fake local site |
 | F2 | Live: share, open signed out, preview image, claim, join a board, join a friend board from a second account, update, unshare, delete the account | missing | Needs a second GitHub account from the owner |
 | F3 | Security tests for D5, D6, D8 and D9 | missing | |
 | F4 | Every page and card viewed at laptop and phone sizes, no overflow or console errors | building | Deck done. Website pages don't exist yet |

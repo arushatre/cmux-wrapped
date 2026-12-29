@@ -6,7 +6,7 @@
 uvx git+https://github.com/arushatre/cmux-wrapped
 ```
 
-A recap deck for people who live in [cmux](https://cmux.com). It reads the logs cmux already keeps, counts things, and opens a deck of full-screen cards you can click through and save as images. Everything runs on your Mac.
+A recap deck for people who live in [cmux](https://cmux.com). It reads the logs cmux already keeps, counts things, and opens a deck of full-screen cards you can click through and save as images. Everything runs on your Mac, and nothing leaves it unless you choose to share.
 
 You need macOS, cmux and [uv](https://docs.astral.sh/uv/getting-started/installation/). Python 3.9 or newer is used, and there are no other dependencies. To look first, `uvx git+https://github.com/arushatre/cmux-wrapped --demo` shows a deck of sample data.
 
@@ -22,7 +22,8 @@ This is an unofficial community project. It is not affiliated with or endorsed b
 | `--with-zsh` | Add your top commands from zsh history, in all terminals |
 | `--demo` | Show the sample deck |
 | `--output FILE`, `--no-open` | Choose where the deck goes; don't open it |
-| `cmux-wrapped status` | Show what is being collected |
+| `cmux-wrapped share`, `cmux-wrapped unshare` | Put your numbers online and get a link; delete it. See [Share a link](#share-a-link). |
+| `cmux-wrapped status` | Show what is being collected, and your link if you shared one |
 | `cmux-wrapped doctor` | Check the setup. The report has no personal data, so it's safe to paste into an issue. |
 
 In the deck, use the arrow keys, click, or swipe. **Save image** exports a 1080x1920 PNG, and on the last card **Save summary** exports a 1080x1350 image with the main numbers. Images show "Project A" and "Workspace A" instead of real names unless you tick **Names in image**.
@@ -45,6 +46,17 @@ By default cmux only answers programs started inside cmux, so the background job
 
 After upgrading, run `cmux-wrapped install` again so the background jobs use the new version.
 
+## Share a link
+
+```
+cmux-wrapped share      # shows exactly what it will send, asks, then prints a link
+cmux-wrapped unshare    # deletes the link
+```
+
+There is no account. `share` sends numbers and dates, never names or prompts; [Privacy](#privacy) has the full list. Anyone with the link can see them. Sharing again replaces what is there and keeps the same link. `--heatmap` adds the heatmap, which is off by default because it reveals your daily schedule.
+
+The only key to your link is in `~/.cmux-wrapped/share.json`. Run `unshare` before you delete that folder, or the link stays online. Chat apps and social sites may keep their own copy of a link's preview image after you delete it.
+
 ## Uninstall
 
 ```
@@ -55,11 +67,28 @@ uv tool uninstall cmux-wrapped
 
 ## Privacy
 
-- Nothing leaves your Mac. There is no account, server, telemetry or CDN, and the deck's own security policy blocks network requests.
+- Nothing leaves your Mac unless you choose to share. There is no account, telemetry or CDN, and the deck's own security policy blocks network requests. Only `share` and `unshare` use the internet.
 - cmux's and Claude's files are only read. They are never written, locked or moved.
 - Prompt text, previews, command arguments, notification text, question answers and file contents are dropped before anything is saved. [`sanitize.py`](src/cmux_wrapped/sanitize.py) is a short allowlist you can check.
 - What is saved: event names and times, folder names, agent, model and tool names, and counts. In Automation mode, also the names you or your agents gave workspaces. It lives in `~/.cmux-wrapped`, readable only by you.
 - A normal deck shows project names and one workspace name. Use `--hide-names` for one that contains none.
+
+If you run `share` and say yes, this is everything in the upload. It is built from [one short list](src/cmux_wrapped/online.py), and printed before you are asked:
+
+- **Dates:** the first and last day covered by the whole deck, and by the events, prompts and tokens in it.
+- **Personality:** which one you got.
+- **Agents:** which known agents you used, most used first. Any other agent is sent as "other".
+- **Workspaces:** how many, tabs and split panes opened, the most open at once, switches, and the longest time one was neglected.
+- **Focus:** total time, days with any, and the longest block.
+- **Prompts:** how many, days with any, and the longest streak.
+- **Requests from agents:** how many, answered, approved and denied, the median response time, and the time agents waited on you.
+- **Agent work:** total time, runs, the most at once, the longest run, time while you were elsewhere, tool calls, and finished subagents.
+- **Totals:** projects, sessions, output tokens, and tokens read from cache.
+- **This week, last week and the deck's year:** for each, the days covered, focus time, prompts, the most workspaces open at once and the most agents at once.
+- **The heatmap,** only with `--heatmap`: focus time or prompts for each hour of each weekday.
+- **A version number** for the upload's format.
+
+Names of workspaces, projects, folders, commands, models and custom tools are never sent, nor are prompts or raw events. The request also carries your link's id and its key, and like any website, the site sees your IP address.
 
 ## How each stat is calculated
 

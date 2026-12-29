@@ -3,20 +3,28 @@ import io
 import json
 import os
 import re
+import ssl
+import subprocess
+import sys
+import threading
+import time
 from pathlib import Path
 from unittest import mock
 
-from cmux_wrapped import agents, cli, demo, zsh
+from cmux_wrapped import agents, cli, demo, online, zsh
+from tests.fake_site import FakeSite, id_for
 from tests.helpers import Home, at
 
 
-class CliTest(Home):
+class Cli(Home):
     def run_cli(self, *args):
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
             code = cli.main([*args, "--no-open"] if not args or args[0].startswith("-") else list(args))
         return code, out.getvalue()
 
+
+class CliTest(Cli):
     def stats(self, name):
         html = (self.home / ".cmux-wrapped" / name).read_text()
         return json.loads(re.search(r'<script id="stats"[^>]*>(.*?)</script>', html, re.S).group(1))
@@ -136,6 +144,318 @@ class CliTest(Home):
             self.run_cli("uninstall", "--purge", "--yes")
         self.assertFalse((self.home / ".cmux-wrapped").exists())
         self.assertTrue(self.cmux.exists())
+
+
+class ShareTest(Cli):
+    def setUp(self):
+        super().setUp()
+        self.site = self.fake()
+        os.environ["CMUX_WRAPPED_SITE"] = self.site.url
+        os.environ["CMUX_WRAPPED_LABEL_PREFIX"] = "cmux-wrapped-test-%d" % os.getpid()
+        self.file = self.home / ".cmux-wrapped" / "share.json"
+        self.write_events(self.keyed(time.time() - 600, time.time() - 60, count=3))
+
+    def fake(self, *args):
+        site = FakeSite(*args)
+        self.addCleanup(site.close)
+        return site
+
+    def answer(self, reply, *args):
+        """Run a command in a terminal, with one reply for every question. Returns the questions too."""
+        with mock.patch("sys.stdin.isatty", return_value=True), mock.patch("builtins.input", return_value=reply) as asked:
+            code, out = self.run_cli(*args)
+        return code, out, [call[0][0] for call in asked.call_args_list]
+
+    def share(self):
+        code, out = self.run_cli("share", "--yes")
+        self.assertEqual(code, 0, out)
+        return out
+
+    def token(self):
+        return json.loads(self.file.read_text())["token"]
+
+    def fails(self, *args):
+        """A failure is one clear message: exit code 1, no stack trace, no token, nothing a terminal would act on."""
+        code, out = self.run_cli(*args)
+        self.assertEqual(code, 1, out)
+        for bad in ("Traceback", "Something went wrong", "Your link:", "Deleted", "\x1b"):
+            self.assertNotIn(bad, out)
+        for token in re.findall('"token": "([^"]+)"', self.file.read_text() if self.file.exists() else ""):
+            self.assertNotIn(token, out)
+        return out
+
+    # Asking
+
+    def test_only_a_yes_sends_anything(self):
+        for reply in ("", "n", "no", "yess"):
+            code, out, asked = self.answer(reply, "share")
+            self.assertEqual((code, len(asked)), (0, 1))
+            self.assertIn("[y/N]", asked[0])
+            self.assertIn("Nothing was sent.", out)
+        with mock.patch("sys.stdin.isatty", return_value=False):
+            self.assertIn("--yes", self.fails("share"))
+        self.assertEqual(self.site.requests, [])
+        self.assertFalse(self.file.exists())
+        self.assertIn("Your link: ", self.answer("y", "share")[1])
+        self.assertEqual(len(self.site.requests), 1)
+
+    def test_what_is_printed_is_what_is_sent(self):
+        out = self.share()
+        method, path, headers, body = self.site.requests[0]
+        self.assertIn("\n\n%s\n\n" % body.decode(), out)
+        self.assertEqual(json.loads(body)["deck"]["stats"]["peak_workspaces"], 3)
+        self.assertEqual((method, path), ("PUT", "/api/shares/" + id_for(self.token())))
+        self.assertEqual(headers["Authorization"], "Bearer " + self.token())
+        for words in ("Anyone with the link can see it", "cmux-wrapped unshare", "own copy of the preview image"):
+            self.assertIn(words, out)
+        self.assertIn("Your link: %s/s/%s\n" % (self.site.url, id_for(self.token())), out)
+        for words in (self.site.url + "/claim#" + "c" * 43, "Optional", "leaderboard", "works once", "an hour", "Don't pass it on"):
+            self.assertIn(words, out)
+
+    def test_heatmap_only_when_asked_and_with_a_warning(self):
+        out = self.share()
+        self.assertNotIn("heatmap", out)
+        out = self.run_cli("share", "--heatmap", "--yes")[1]
+        self.assertIn("reveals your daily schedule", out)
+        self.assertEqual(["heatmap" in json.loads(r[3])["deck"] for r in self.site.requests], [False, True])
+
+    def test_nothing_to_share(self):
+        (self.cmux / "events.jsonl").unlink()
+        self.assertIn("nothing to share yet", self.fails("share", "--yes"))
+        self.assertEqual(self.site.requests, [])
+
+    # The key
+
+    def test_the_token_is_saved_before_the_request(self):
+        seen = []
+        self.site.arrived = lambda: seen.append((self.token(), self.file.stat().st_mode & 0o777))
+        self.site.lose_reply = True
+        out = self.fails("share", "--yes")
+        self.assertIn("again is safe", out)
+        self.assertEqual(seen, [(self.token(), 0o600)])
+        self.assertRegex(self.token(), r"\A[A-Za-z0-9_-]{43}\Z")
+        self.assertIn("may be online", self.run_cli("status")[1])
+        # The site did store it. A second try reaches the same link.
+        self.site.lose_reply = False
+        self.share()
+        self.assertEqual(len(self.site.shares), 1)
+        self.assertEqual(seen[0], seen[1])
+
+    def test_sharing_again_updates_the_same_link(self):
+        first, token = self.share(), self.token()
+        self.write_events(self.keyed(time.time() - 600, time.time() - 60, count=7))
+        code, out, asked = self.answer("y", "share")
+        self.assertEqual((code, self.token()), (0, token))
+        self.assertIn("Update", asked[0])
+        link = re.search("Your link: .*", first).group()
+        self.assertIn(link, out)
+        self.assertEqual([json.loads(b)["deck"]["stats"]["peak_workspaces"] for b in self.site.shares.values()], [7])
+
+    def test_two_first_shares_at_once_use_one_token(self):
+        # The other one finishes while this one is still asking.
+        def slow_yes(_question):
+            online.publish("{}")
+            return "y"
+
+        with mock.patch("sys.stdin.isatty", return_value=True), mock.patch("builtins.input", slow_yes):
+            self.assertEqual(self.run_cli("share")[0], 0)
+        self.assertEqual(len(self.site.shares), 1)
+
+    def test_link_ids_follow_the_same_rule_as_the_website(self):
+        self.assertEqual(online._id("A" * 43), "A_6CPJlJrKU_")  # web/tests/lib.test.ts pins the same value
+
+    def test_private_files(self):
+        self.share()
+        self.assertEqual((self.file.stat().st_mode & 0o777, self.file.parent.stat().st_mode & 0o777), (0o600, 0o700))
+
+    def test_a_damaged_file_is_left_alone(self):
+        self.file.parent.mkdir()
+        for text in ("", "{", "[]", "{}", '{"token": 5}', '{"token": "short"}', '{"token": "%s\\r\\nX: y"}' % ("a" * 43)):
+            self.file.write_text(text)
+            for command in (("share", "--yes"), ("unshare",)):
+                self.assertIn("damaged", self.fails(*command))
+            self.assertIn("damaged", self.run_cli("status")[1])
+            self.assertEqual(self.file.read_text(), text)
+        self.assertEqual(self.site.requests, [])
+
+    def test_the_token_is_never_printed(self):
+        out = self.share()
+        token, share = self.token(), id_for(self.token())
+        out += self.share()
+        status = self.run_cli("status")[1]
+        self.assertIn("%s/s/%s\n" % (self.site.url, share), status)
+        self.assertNotIn("may be online", status)
+        doctor = self.run_cli("doctor")[1]
+        for private in (share, self.site.url, "share.json"):
+            self.assertNotIn(private, doctor)
+        out += status + doctor + self.run_cli()[1] + self.run_cli("--demo")[1] + self.run_cli("uninstall")[1]
+        out += self.run_cli("uninstall", "--purge", "--yes")[1] + self.answer("n", "uninstall", "--purge")[1]
+        out += self.run_cli("unshare")[1]
+        self.assertNotIn(token, out)
+        for page in self.file.parent.glob("*"):
+            self.assertNotIn(token, page.read_text())
+        self.assertIn("Shared link:  none", self.run_cli("status")[1])
+
+    # Failures
+
+    def test_what_the_site_can_answer(self):
+        def error(status, text):
+            return status, {}, json.dumps({"error": text}).encode()
+
+        self.share()
+        token = self.token()
+        url = "%s/s/%s" % (self.site.url, id_for(token))
+        for answer, words in (
+                (error(400, "Update cmux-wrapped."), "The site said no: Update cmux-wrapped."),
+                (error(403, "Wrong key."), "Wrong key."), (error(409, "Taken."), "Taken."),
+                (error(429, "Try again in an hour."), "Try again in an hour."),
+                (error(400, "a\x1b]0;b\x07\r\u202e\u2028c\ud800"), "said no: a]0;bc\n"),
+                (error(400, "x" * 5000), "no: " + "x" * 300 + "\n"),
+                (error(400, {"a": 1}), "error 400"), ((404, {}, b""), "error 404"),
+                ((500, {}, b"<html>oops"), "error 500"), ((503, {}, b"[]"), "error 503")):
+            self.site.answer = answer
+            # A 404 is no proof that a link is gone: a site without the API answers that too, and the key is the only one.
+            for command in (("share", "--yes"), ("unshare",)):
+                with self.subTest(answer=answer, command=command):
+                    self.assertIn(words, self.fails(*command))
+                    self.assertEqual(self.token(), token)
+        for reply in (b"", b"<html>", b"[]", b"\xff", b"[" * 60000, b"{}", b'{"url": 5}',
+                      json.dumps({"url": "https://evil.example/s/" + id_for(token)}).encode(),
+                      json.dumps({"url": url + "\x1b[2J"}).encode(), json.dumps({"url": url + "x"}).encode(),
+                      json.dumps({"url": url, "pad": "x" * online.MAX_REPLY}).encode()):
+            self.site.answer = (200, {}, reply)
+            with self.subTest(reply=reply[:60]):
+                out = self.fails("share", "--yes")
+                self.assertIn("made no sense", out)
+                self.assertNotIn("evil", out)
+                self.assertEqual(self.token(), token)
+
+    def test_only_a_claim_link_on_the_same_site_is_printed(self):
+        self.share()
+        reply = {"url": "%s/s/%s" % (self.site.url, id_for(self.token()))}
+        for claim in (None, "https://evil.example/claim#abc", self.site.url + "/claim#a\x1b[2J", self.site.url + ".evil/claim#a",
+                      self.site.url + "/other#abc", 7):
+            self.site.answer = (200, {}, json.dumps(dict(reply, claim_url=claim)).encode())
+            self.assertTrue(self.share().endswith("Your link: %s\n" % reply["url"]), claim)
+        self.site.answer = (200, {}, json.dumps(reply).encode())  # already claimed
+        self.assertNotIn("leaderboard", self.share())
+
+    def test_a_redirect_never_carries_the_token(self):
+        other = self.fake()
+        self.share()
+        for status in (301, 302, 303, 307, 308):
+            self.site.answer = (status, {"Location": other.url + "/api/shares/x"}, b"")
+            for command in (("share", "--yes"), ("unshare",)):
+                self.assertIn("another address", self.fails(*command))
+        self.assertEqual(other.requests, [])
+
+    def test_timeout_and_offline(self):
+        self.site.hang = threading.Event()
+        with mock.patch.object(online, "TIMEOUT", 0.2):
+            started = time.time()
+            self.assertIn("Couldn't reach", self.fails("share", "--yes"))
+            self.assertIn("may still be online", self.fails("unshare"))
+            self.assertLess(time.time() - started, 5)
+        self.site.hang.set()
+        self.site.close()
+        self.assertIn("Check your connection", self.fails("share", "--yes"))
+        self.assertIn("may still be online", self.fails("unshare"))
+
+    def test_a_certificate_must_be_trusted(self):
+        pem = self.home / "cert.pem"
+        subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", "/CN=localhost",
+                        "-addext", "subjectAltName=DNS:localhost", "-keyout", str(pem) + ".key", "-out", str(pem)],
+                       check=True, capture_output=True)
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.load_cert_chain(str(pem), str(pem) + ".key")
+        site = self.fake(context)
+        os.environ["CMUX_WRAPPED_SITE"] = site.url
+        self.assertIn("real site, so nothing was sent", self.fails("share", "--yes"))
+        self.assertEqual(site.requests, [])
+        trusting = ssl.create_default_context(cafile=str(pem))
+        with mock.patch("ssl.create_default_context", return_value=trusting):
+            self.share()
+        self.assertEqual(len(site.shares), 1)
+
+    def test_only_https_or_this_mac(self):
+        with mock.patch("socket.create_connection", side_effect=AssertionError("connected")) as connect:
+            for address in ("http://example.com", "http://127.0.0.1.example.com", "http://localhost@example.com",
+                            "http://localhost:1@example.com", "ftp://localhost", "https://example.com/path",
+                            "https://user@example.com", "https://example.com\n", "HTTP://example.com", "example.com"):
+                os.environ["CMUX_WRAPPED_SITE"] = address
+                self.assertIn("https", self.fails("share", "--yes"), address)
+                self.assertFalse(self.file.exists())
+        connect.assert_not_called()
+        del os.environ["CMUX_WRAPPED_SITE"]
+        self.assertEqual(online.site(), "https://cmux-wrapped.vercel.app")
+
+    # Taking it down
+
+    def test_unshare(self):
+        self.assertIn("Nothing from this Mac is online", self.run_cli("unshare")[1])
+        self.assertEqual(self.site.requests, [])
+        self.share()
+        self.site.answer = (503, {}, b'{"error": "Try later."}')
+        self.assertIn("may still be online", self.fails("unshare"))
+        self.site.answer = None
+        for _ in range(2):  # the second time, the site has already forgotten it
+            kept = self.file.read_text()
+            code, out = self.run_cli("unshare")
+            self.assertEqual((code, self.site.shares, self.file.exists()), (0, {}, False))
+            self.assertIn("Deleted", out)
+            self.assertEqual(self.site.requests[-1][:2], ("DELETE", "/api/shares/" + id_for(json.loads(kept)["token"])))
+            self.file.write_text(kept)
+
+    def test_purge_with_a_link_online(self):
+        self.share()
+        with mock.patch("sys.platform", "darwin"), mock.patch.object(agents, "remove", return_value=True) as remove:
+            out = self.fails("uninstall", "--purge", "--yes")
+            self.assertIn("cmux-wrapped unshare", out)
+            self.assertIn("again without --yes", out)
+            code, out, asked = self.answer("n", "uninstall", "--purge")
+            self.assertIn("cmux-wrapped unshare", out)
+            self.assertEqual((code, len(asked)), (0, 1))
+            remove.assert_not_called()
+            self.assertTrue(self.file.exists())
+            _, out, asked = self.answer("y", "uninstall", "--purge")  # still possible, for someone offline
+            self.assertEqual(len(asked), 2)
+            self.assertIn("Deleted ~/.cmux-wrapped.", out)
+        self.assertFalse(self.file.parent.exists())
+
+    def test_nothing_else_uses_the_internet(self):
+        # A fresh Python, which stops at the first import or connection that only `share` and `unshare` may make.
+        watch = """if 1:
+            import sys
+            def watch(event, args):
+                if event == "import" and args[0] in ("urllib.request", "http.client", "ssl"):
+                    raise AssertionError("imported " + args[0])
+                if event == "socket.getaddrinfo" or event == "socket.connect" and not isinstance(args[1], (str, bytes)):
+                    raise AssertionError(event)
+            sys.addaudithook(watch)
+            import importlib, pkgutil, time, cmux_wrapped
+            for module in pkgutil.iter_modules(cmux_wrapped.__path__):
+                if module.name != "__main__":
+                    importlib.import_module("cmux_wrapped." + module.name)
+            from cmux_wrapped import cli
+            def stop(_): raise SystemExit(0)
+            if sys.argv[1] in ("_poll", "_stream"): time.sleep = stop
+            sys.exit(cli.main(sys.argv[1:]))"""
+        self.share()
+        before = len(self.site.requests)
+        env = dict(os.environ, CMUX_WRAPPED_DEBUG="1", CMUX_SOCKET_PATH=str(self.home / "none"),
+                   PYTHONPATH=os.pathsep.join(p for p in sys.path if p))
+
+        def run(*args):
+            return subprocess.run([sys.executable, "-c", watch, *args], env=env, capture_output=True, text=True,
+                                  stdin=subprocess.DEVNULL, timeout=60)
+
+        for args in (["--no-open"], ["--demo", "--no-open"], ["status"], ["doctor"], ["install"], ["_poll"], ["_stream"],
+                     ["uninstall"], ["uninstall", "--purge", "--yes"], ["share"]):
+            done = run(*args)
+            self.assertNotIn("AssertionError", done.stderr, args)
+            self.assertNotIn("Traceback", done.stderr, args)
+        self.assertEqual(len(self.site.requests), before)
+        self.assertIn("AssertionError: imported", run("unshare").stderr)  # the watch does work
 
 
 class ZshTest(Home):
