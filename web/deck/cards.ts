@@ -69,14 +69,14 @@ function make(DATA: Data, S: Stats): Card[] {
       const m = s.median_seconds;
       return { ring: true, lead: "Your agents stopped to ask you", big: num(s.count), tail: plural(s.count, "time"),
         quip: m == null ? "They asked in cmux’s feed. The feed is still waiting to hear back." : m < 10 ? "You answered in " + wait(m) + ". Nobody reads that fast. We won’t tell." : m < 120 ? "You answered in " + wait(m) + ". For an agent, that’s an eternity." : "You answered in " + wait(m) + ". The agent has taken up knitting.",
-        unit: s.approved || s.denied ? "You approved " + num(s.approved) + " and denied " + num(s.denied) + "." : "",
+        unit: (s.kinds ? "Requests by kind." : "Requests by outcome.") + (s.approved || s.denied ? " You approved " + num(s.approved) + " and denied " + num(s.denied) + "." : ""),
         fine: s.answered ? num(s.answered) + " answered in cmux’s feed, with a median wait of " + wait(m) + ". Answers typed in the terminal aren’t logged." : "None were answered in cmux’s feed. Answers typed in the terminal aren’t logged, so there is no response time.", when: s,
         alt: list.map((l: Share) => l.name + " " + l.text).join(", "), chart: (w, h) => shares(list, w, h) }; }],
     ["Waiting", (s = S.waited) => { if (!s || s.requests < 2 || s.seconds < 60) return null;
       const minutes = Math.round(s.seconds / 60), k = per(minutes, 1500), longest = s.longest_seconds === undefined ? 0 : Math.max(1, Math.round(s.longest_seconds / 60 / k));
       return { ring: true, lead: "Your agents waited on you for", big: span(s.seconds), tail: SHARED ? "" : "across " + num(s.requests) + " requests",
         quip: pick(s.seconds, [[600, "They have waited longer for npm install."], [7200, "They said to take your time. They were being polite."], [ALL, "They could have just done it. They were raised better than that."]]),
-        unit: each("block", minutes, 1500, "minute") + (longest ? " The brightest are the longest wait." : ""), fine: (longest ? "The longest was " + span(s.longest_seconds) + ". " : "") + "A wait ends when you answer, or at the agent’s next step if the answer wasn’t logged." + (s.unknown ? " Left out: " + num(s.unknown) + plural(s.unknown, " request") + " with no known end." : ""), when: s,
+        unit: each("block", minutes, 1500, "minute") + (longest ? " The brightest blocks are the longest wait." : ""), fine: (longest ? "The longest was " + span(s.longest_seconds) + ". " : "") + "A wait ends when you answer, or at the agent’s next step if the answer wasn’t logged." + (s.unknown ? " Left out: " + num(s.unknown) + plural(s.unknown, " request") + " with no known end." : ""), when: s,
         alt: "A field of blocks", chart: (w, h) => waffle(Math.max(1, Math.round(minutes / k)), w, h, lit(longest)) }; }],
     ["Models", (t = S.agents && S.agents.tokens) => { if (!t || t.models.length < 2) return null;
       const list = t.models.map((m: any) => ({ name: modelName(m.model), value: m.output, text: Math.round(m.output / t.output * 100) + "%" }));
@@ -109,7 +109,7 @@ function make(DATA: Data, S: Stats): Card[] {
         : blocks(s.count, "call")) })],
     ["Top project", (s = S.projects) => s && ({ named: true, lead: "Your top project was", big: s.list[0].name, tail: "with " + num(s.list[0].count) + plural(s.list[0].count, " " + s.unit.slice(0, -1)),
       quip: s.total === 1 ? "Your only project, in fact. Commitment looks good on you." : pick(s.total, [[4, "The others know they aren’t the favourite."], [10, "The rest were side projects. So was this one, once."], [ALL, "Out of " + s.total + ". Finishing one is also allowed."]]),
-      fine: "A project is a Git repository, or a folder if there isn’t one. Ranked by " + (s.unit === "prompts" ? "prompts sent there." : "visits."), when: s,
+      unit: (s.unit === "prompts" ? "Prompts" : "Visits") + " by project" + (s.total > s.list.length ? ", top " + s.list.length + "." : "."), fine: "A project is a Git repository, or a folder if there isn’t one. Ranked by " + (s.unit === "prompts" ? "prompts sent there." : "visits."), when: s,
       alt: s.list.map((l: Count) => l.name + " " + l.count).join(", "), chart: (w, h) => rows(s.list.map((l: Count) => ({ name: l.name, value: l.count, text: num(l.count) })), w, h) })],
     ["Projects", (s = S.project_count) => s && ({ lead: "You worked on", big: num(s.count), tail: plural(s.count, "project"),
       quip: pick(s.count, [[2, "Just the one. Commitment looks good on you."], [6, "A sensible number. So far."], [ALL, "Finishing one is also allowed."]]),
@@ -132,7 +132,7 @@ function make(DATA: Data, S: Stats): Card[] {
         chart: t && one && !SHARED ? (w, h) => rows([["Written to cache", t.cache_write], ["Output", t.output], ["Fresh input", t.input]].filter((k) => k[1]).sort((a, b) => b[1] - a[1]).map(([name, value]) => ({ name, value, text: short(value) })), w, h) : (w, h) => shares(list, w, h) }; }],
     ["Commands", (s = S.commands) => s && ({ lead: "Your most typed command was", big: s.list[0].name, tail: num(s.list[0].count) + plural(s.list[0].count, " time"),
       quip: own({ git: "Mostly “git status”, we assume. For comfort.", ls: "Still there. All of it. You checked.", cd: "You do get around.", claude: "Asking for help is a strength.", vim: "Did you ever get out?", nvim: "The config is nearly finished." }, s.list[0].name) ?? "Your fingers know it better than your PIN.",
-      fine: "From zsh history in all terminals, not just cmux. Command names only." + (s.dated ? "" : " This history has no timestamps, so it covers everything in the file."), when: s.from ? s : null,
+      unit: "Your top commands, by times typed.", fine: "From zsh history in all terminals, not just cmux. Command names only." + (s.dated ? "" : " This history has no timestamps, so it covers everything in the file."), when: s.from ? s : null,
       alt: s.list.map((l: Count) => l.name + " " + l.count).join(", "), chart: (w, h) => rows(s.list.map((l: Count) => ({ name: l.name, value: l.count, text: num(l.count) })), w, h) })],
     ["You", (s = S.personality) => { if (!s) return null;
       const facts = [S.agent_time && [span(S.agent_time.seconds), "of agent work"], S.agents_at_once && S.agents_at_once.count > 1 && [num(S.agents_at_once.count), "agents at once"], S.workspaces && [num(S.workspaces.count), plural(S.workspaces.count, "workspace")], S.focus && [span(S.focus.seconds), "in focus"], S.prompts && [num(S.prompts.count), plural(S.prompts.count, "prompt")], S.switches && [num(S.switches.count), plural(S.switches.count, "switch", "switches")], S.agents && S.agents.sessions && [num(S.agents.sessions), plural(S.agents.sessions, "agent session")], S.peak_open && [num(S.peak_open.count), "open at once"]].filter(Boolean) as [string, string][];

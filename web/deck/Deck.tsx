@@ -145,7 +145,6 @@ export function Deck({ given }: { given: unknown }) {
         {card?.finale && !data.shared && <button type="button" onClick={() => save("summary")}>{saved === "summary" ? "Saved" : "Save summary"}</button>}
         {data.shared && <a href="/">Get yours</a>}
         {card && offersNames(card, data) && <label><input type="checkbox" checked={named} onChange={(e) => setNamed(e.target.checked)} /> Names in image</label>}
-        <span className="count" aria-hidden="true">{at + 1} / {cards.length}</span>
       </div>
       {tip.text && <div className="tip" ref={tipBox}>{tip.text}</div>}
       <div className="sr" aria-live="polite">{saved ? "Image saved" : card && [card.lead, card.big, card.tail, card.quip].filter(Boolean).join(" ")}</div>
