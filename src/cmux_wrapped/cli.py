@@ -43,7 +43,7 @@ def parser() -> argparse.ArgumentParser:
         "Everything stays on this Mac unless you choose to share.", epilog="An unofficial community project, not affiliated with cmux.")
     p.add_argument("--version", action="version", version=__version__)
     p.add_argument("--year", type=_year, help="the year to show (default: this year, or last year in January)")
-    p.add_argument("--month", type=_month, metavar="[YYYY-]MM", help="show one month")
+    p.add_argument("--month", type=_month, metavar="[YYYY-]MM", help="show one month, by default the latest one")
     p.add_argument("--hide-names", action="store_true", help="hide project and workspace names in the whole deck")
     p.add_argument("--demo", action="store_true", help="show a deck of sample data; needs no cmux")
     p.add_argument("--with-zsh", action="store_true", help="add your top zsh commands, from all terminals")
@@ -100,7 +100,10 @@ def deck(args) -> int:
         year, month = args.month if args.month else (None, None)
         if year and args.year and year != args.year:
             raise Stop("--year %d and --month %d-%02d disagree. Use one of them." % (args.year, year, month))
-        year = year or args.year or (datetime.fromtimestamp(now).year if month else aggregate.default_year(now))
+        if not year and not args.year and month:
+            today = datetime.fromtimestamp(now)
+            year = today.year - (month > today.month)  # a month that hasn't started yet means last year's
+        year = year or args.year or aggregate.default_year(now)
         print("Reading your cmux logs. A long history can take a minute.")
         stats = aggregate.build(year, month, args.hide_names, now)
         if not stats["stats"]:
