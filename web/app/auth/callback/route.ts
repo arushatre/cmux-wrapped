@@ -1,6 +1,7 @@
 import { auth, cookie, readCookie } from "../../../lib/auth.ts";
 import { rpc } from "../../../lib/db.ts";
 import { report } from "../../../lib/http.ts";
+import { limit } from "../../../lib/limit.ts";
 
 /** Trades GitHub's code for a session. Returns the session's cookie, or throws. */
 async function session(code: string, verifier: string): Promise<string> {
@@ -21,6 +22,8 @@ export async function GET(request: Request): Promise<Response> {
   headers.append("Set-Cookie", cookie("signin", "", 0));
   if (code && verifier) {
     try {
+      // Supabase counts sign-ins by our server's address, so one visitor could use up everyone's.
+      await limit(request, "signin", 20);
       headers.append("Set-Cookie", await session(code, verifier));
       headers.set("Location", next);
     } catch (error) {

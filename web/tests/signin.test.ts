@@ -1,68 +1,23 @@
 // The built app: signing in with GitHub, claiming a link, and the pages around them.
 import assert from "node:assert/strict";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import http from "node:http";
 import { before, test } from "node:test";
 import { db } from "../lib/db.ts";
-import { hashToken, shareId } from "../lib/http.ts";
-import { address, freePort, newToken, sameHour, type Site, start, upload, web } from "./support/site.ts";
+import { hashToken } from "../lib/http.ts";
+import { browser, invented, refused, secrets, share, visit } from "./support/browser.ts";
+import { freePort, newToken, sameHour, type Site, start, upload, web } from "./support/site.ts";
 
 let site: Site, down: Site, closed: Site;
 before(async () => {
   [site, down, closed] = await Promise.all([start(), start({ SUPABASE_URL: `http://127.0.0.1:${await freePort()}` }), start({ BOARDS_ENABLED: "0" })]);
+  visit(site);
 });
 
-/** Everything that must never be in a log. The last test looks for it. */
-const secrets: string[] = [];
-const invented = () => ({ id: randomBytes(5).readUInt32BE() + 1, name: `test-${randomBytes(5).toString("hex")}` });
-type Init = { body?: unknown; headers?: Record<string, string>; on?: Site };
-
-/** A browser: it keeps cookies, says where it is, and has its own address. */
-function browser() {
-  const jar = new Map<string, string>(), ip = address();
-  const send = async (method: string, place: string, { body, headers = {}, on = site }: Init = {}) => {
-    const reply = await fetch(on.url + place, { method, redirect: "manual", body: body === undefined ? undefined : JSON.stringify(body), headers: {
-      "x-forwarded-for": ip, cookie: [...jar].map(([name, value]) => `${name}=${value}`).join("; "), ...(method !== "GET" && { origin: on.url }), ...headers } });
-    const set = reply.headers.getSetCookie();
-    for (const line of set) {
-      const [, name, value, age] = /^([^=]+)=([^;]*);.*Max-Age=(\d+)/.exec(line)!;
-      if (age === "0") jar.delete(name); else { jar.set(name, value); secrets.push(value); }
-    }
-    const text = await reply.text(), type = reply.headers.get("content-type") ?? "";
-    return { status: reply.status, text, data: type.includes("json") ? JSON.parse(text) : null, headers: reply.headers, set, to: reply.headers.get("location") };
-  };
-  const post = (place: string, body?: unknown, rest: Init = {}) => send("POST", place, { body, ...rest });
-  /** Presses "Sign in with GitHub", and says yes there as `who`. Returns where that leads on our site. */
-  const approve = async (who: { id: number; name: string }, { next = "/account", extra = "", on = site } = {}) => {
-    const { data } = await post("/auth/github", { next }, { on });
-    const back = new URL((await fetch(`${data.url}&as=${who.id}:${who.name}${extra}`, { redirect: "manual" })).headers.get("location")!);
-    secrets.push(back.searchParams.get("code")!, who.name);
-    return back.pathname + back.search;
-  };
-  const signIn = async (who = invented(), options = {}) => {
-    const reply = await send("GET", await approve(who, options), options);
-    assert(jar.has("__Host-session"), "not signed in");
-    return { ...who, to: reply.to };
-  };
-  return { jar, send, post, approve, signIn, get: (place: string, rest: Init = {}) => send("GET", place, rest) };
-}
-/** Uploads a link as the command-line tool does. Returns its id and claim token. */
-async function share(prompts = 5, { edit = newToken(), on = site } = {}) {
-  const reply = await fetch(`${on.url}/api/shares/${shareId(edit)}`, { method: "PUT", body: JSON.stringify(upload(prompts)),
-    headers: { "x-forwarded-for": address(), authorization: `Bearer ${edit}` } });
-  const data = await reply.json(), token: string = data.claim_url?.split("#")[1];
-  if (token) secrets.push(token);
-  return { id: shareId(edit), edit, token, data };
-}
 const profile = async (who: { id: number }) => (await db("GET", `profiles?github_id=eq.${who.id}&select=*`))[0];
 const entries = async (who: { id: number }) => db("GET", `leaderboard_entries?profile_id=eq.${(await profile(who)).id}&select=*`);
 const link = async (id: string) => (await db("GET", `shares?id=eq.${id}&select=*`))[0];
-const refused = (reply: { status: number; data: any }, status: number, what = "") => {
-  assert.equal(reply.status, status, `${what} ${JSON.stringify(reply.data)}`);
-  assert.deepEqual([Object.keys(reply.data), typeof reply.data.error], [["error"], "string"], what);
-};
-
 test("the whole path: share, sign in, look, claim, and be on the boards", async () => {
   const { id, token } = await share(7), me = browser();
   assert.match((await me.get("/claim")).text, /Sign in with GitHub/);

@@ -262,11 +262,11 @@ test("a missing link is a 404 with the command, and a badly formed one never rea
   for (const bad of ["short", `${id}x`, "abcdefghijk%20", "abcdefghijk.", "abc&id=neq.x", "-", "%2e%2e%2fshares1"]) assert.deepEqual(await statuses(bad, on), [404, 404], bad);
   assert.deepEqual(database.asked, []);
   assert.deepEqual(globSync(".next/server/route-cache/**/s/short*", { cwd: web }), [], "badly formed ids each stored a page");
-  const uploads = () => globSync(".next/cache/fetch-cache/*", { cwd: web }), before = uploads();
   assert.deepEqual(await statuses(id, on), [404, 404]);
   assert.equal(database.asked.length, 2);
   await new Promise((done) => setTimeout(done, 300));
-  assert.deepEqual(uploads(), before, "a missing row was stored");
+  // By id, because the other test files store uploads in this folder too.
+  assert(!globSync(".next/cache/fetch-cache/*", { cwd: web }).some((file) => readFileSync(path.join(web, file), "utf8").includes(id)), "a missing row was stored");
   for (const place of [`/s/${id}`, "/s/short"]) {
     const reply = await visit(place, on), page = reply.body.toString();
     assert(page.includes("There is no cmux Wrapped at this address.") && page.includes(COMMAND), place);
@@ -314,7 +314,7 @@ test("visited links load with the database down: after the recheck, and after a 
   }
 
   // Vercel empties the page cache with each deployment, and keeps the uploads.
-  rmSync(path.join(web, ".next/server/route-cache"), { recursive: true });
+  rmSync(path.join(web, ".next/server/route-cache"), { recursive: true, maxRetries: 3 }); // Other test files may be storing pages there.
   const deployed = await keeping(database);
   assert.deepEqual(await statuses(id, deployed), [200, 200]);
 

@@ -44,6 +44,7 @@ export async function standIn(database, keys) {
     const [id, user_name] = (query.get("as") ?? "583231:octo-tester").split(":");
     let [user] = [...github].find(([, identity]) => identity.id === id) ?? [];
     if (!user || !(await pool.query("select from auth.users where id = $1", [user])).rowCount) {
+      github.delete(user); // A deleted account's identity goes with it, so signing in again makes a new one.
       user = (await pool.query("insert into auth.users (email) values ('invented@example.com') returning id")).rows[0].id;
     }
     github.set(user, { id, provider: query.get("identity") === "none" ? "email" : "github", identity_data: { user_name } });

@@ -1,7 +1,8 @@
 // Sign-in with GitHub through Supabase Auth, on the server only. See docs/ARCHITECTURE.md, sections 4 and 9.
 import "server-only";
 import { db, DbError, supabase } from "./db.ts";
-import { Refusal } from "./http.ts";
+import { checkOrigin, Refusal } from "./http.ts";
+import { limit } from "./limit.ts";
 
 export type Person = { id: string; username: string; github_id: number; public: boolean };
 
@@ -36,6 +37,23 @@ export async function mustBeSignedIn(request: Request): Promise<Person> {
   const person = await signedIn(request);
   if (!person) throw new Refusal(401, "Sign in with GitHub first.");
   return person;
+}
+
+/** What every change to someone's own things starts with: a page of ours sent it, and this is who they are. */
+export async function mayWrite(request: Request): Promise<Person> {
+  checkOrigin(request);
+  const person = await mustBeSignedIn(request);
+  await limit(request, "write", 30);
+  return person;
+}
+
+/** Deletes the user, and through the database's cascade everything of theirs. Already gone counts as done. */
+export async function deleteUser(id: string): Promise<void> {
+  try {
+    await supabase("DELETE", `auth/v1/admin/users/${id}`, process.env.SUPABASE_SECRET_KEY);
+  } catch (error) {
+    if (!(error instanceof DbError && error.code === "http-404")) throw error;
+  }
 }
 
 /** Shown beside the username, which is why it needs no text of its own. */

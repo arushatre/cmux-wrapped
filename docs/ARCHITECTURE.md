@@ -2,7 +2,7 @@
 
 cmux Wrapped is a local command-line tool with an optional website. The tool builds a recap deck from logs cmux already keeps, and works fully offline. The website exists only for people who run `cmux-wrapped share` and say yes.
 
-**Status.** Part 1 (local app) is built, except where marked *planned*. Part 2 (online) is partly built: the share API, share pages, preview images, caching, rate limits, health check, sign-in and claims in `web/` are built and tested locally, against a stand-in for Supabase and GitHub. Boards and the rest of the account page are not built yet, and nothing in `web/` is deployed. Statements about Vercel, Supabase and GitHub limits come from the pages in [Sources](#sources), looked up on 28 December 2026. Items marked *to prove* must be shown by a test before release.
+**Status.** Part 1 (local app) is built, except where marked *planned*. Part 2 (online) is partly built: the share API, share pages, preview images, caching, rate limits, health check, sign-in, claims and the account page in `web/` are built and tested locally, against a stand-in for Supabase and GitHub. Boards are not built yet, and nothing in `web/` is deployed. Statements about Vercel, Supabase and GitHub limits come from the pages in [Sources](#sources), looked up on 28 December 2026. Items marked *to prove* must be shown by a test before release.
 
 ## Contents
 
@@ -240,7 +240,11 @@ A board has no custom name, because that would be free text to moderate. It is s
 
 ### Delete account
 
-A button on `/account` lists what goes, then asks. The API notes the user's link id, then deletes the auth user. Foreign keys remove the profile, link, entries, owned boards and memberships. Then it clears the cached page and image. Boards owned by other people simply lose that member.
+A button on `/account` lists what goes, then asks. The API notes the user's link id, then deletes the auth user. Foreign keys remove the profile, link, entries, owned boards and memberships. Then it clears the cached page, image and boards, and the session cookie. Boards owned by other people simply lose that member. A user who is already gone counts as deleted.
+
+"Delete my link" does the same for the link alone: the row first, then the cache. The profile and friend boards stay.
+
+If the change is saved but the cache can't be cleared, the API answers 424 with a sentence saying so, and the page shows what is done and what may linger. All of this works with `BOARDS_ENABLED` off.
 
 A link that was replaced by another Mac's is no longer attached to the account, so this doesn't delete it. The screen says so; `unshare` on that Mac does.
 
@@ -453,7 +457,7 @@ A link nobody has visited can't be shown during an outage. It gets a short "try 
 | Redirecting sign-in to a bad site | After sign-in, only a fixed list of our own paths is allowed |
 | Tokens leaking through logs or referrers | Claim and invite tokens are in the fragment; `Referrer-Policy: no-referrer`; our code never logs request bodies or `Authorization` headers |
 | Very large, fake or extra fields | Size limit, strict types, unknown fields refused |
-| Flooding | Limits per address: 30 writes and 20 claim or join attempts an hour. Badly formed ids do no database work, and all share one cached 404 page. Visits to made-up but well-formed ids can still use up quota; Vercel's firewall is the answer if that happens |
+| Flooding | Limits per address: 30 writes, 20 claim or join attempts and 20 finished sign-ins an hour. The last is counted before Supabase is asked, because Supabase counts sign-ins by our server's address, so one visitor could use up everyone's. Signing out has no limit. Badly formed ids do no database work, and all share one cached 404 page. Visits to made-up but well-formed ids can still use up quota; Vercel's firewall is the answer if that happens |
 | Storing IP addresses | The key is an HMAC of the address and the date, using a server secret, so it changes daily and can't be reversed without that secret. The address comes from Vercel's own header, not one a visitor can set (*to prove*) |
 | Offensive content | There is no free text. Usernames and avatars are GitHub's, and the site owner can hide anyone |
 | A session outliving its account | Every signed-in request asks Supabase whether the user still exists, rather than trusting the cookie alone |
@@ -477,6 +481,8 @@ The privacy page must mention the email address, although nothing displays it. I
 | The reply to `share` is lost | Running it again updates the same link |
 | The database is down or paused | Visited links load (see the [limit](#8-caching)). A link nobody has visited yet says to try later, and that reply is never stored. New links, boards and sign-in say to try later. `/api/health` returns 503 and the owner is alerted |
 | `unshare` deletes the row but can't clear the cache | An error, not "Deleted". Retrying clears it; otherwise the hourly recheck does |
+| Deleting from `/account` works but the cache can't be cleared | "Deleted, but your page may still show for up to an hour". Nothing is left that names the link, so it can't be retried; the hourly recheck removes the page |
+| Supabase is down during a delete from `/account` | An error, and nothing is deleted. If only the reply was lost, the account may be gone: trying again then says "not signed in any more" |
 | A page is being built while its link is deleted | The old page could be cached just after the clear. The hourly recheck removes it |
 | `unshare` gets a 404 | It counts as a failure and the key is kept. Our API says yes for a link that is already gone, so a 404 means the API itself isn't there |
 | `share.json` is lost, link claimed | Sign in and delete it from `/account` |
