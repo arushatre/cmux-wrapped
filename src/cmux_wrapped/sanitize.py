@@ -1,0 +1,50 @@
+"""The only door between cmux's logs and anything we keep.
+
+It is an allowlist: a field that is not named here is dropped, so new cmux
+fields can never leak by default. Prompt text, previews, tool input, command
+arguments, notification text and question answers are not on the list.
+
+Workspace titles are left out on purpose. Until someone renames a workspace, cmux
+can fill `title` with the running command line, and no stat needs `custom_title`.
+"""
+
+from __future__ import annotations
+
+ENVELOPE = ("boot_id", "id", "seq", "name", "category", "source", "occurred_at",
+            "workspace_id", "window_id", "surface_id")
+
+PAYLOAD = ("hook_event_name", "phase", "_source", "session_id", "tool_name", "cwd",
+           "tab_count", "workspace_count", "previous_workspace_id",
+           "message_length", "prompt_length", "_opencode_request_id")
+
+
+def _scalar(value):
+    if isinstance(value, str):
+        return value[:1024]
+    return value if isinstance(value, (int, float, bool)) else None
+
+
+def _pick(source, keys):
+    if not isinstance(source, dict):
+        return {}
+    picked = ((key, _scalar(source.get(key))) for key in keys)
+    return {key: value for key, value in picked if value is not None}
+
+
+def clean_event(event: dict) -> dict:
+    out = _pick(event, ENVELOPE)
+    payload = event.get("payload")
+    kept = _pick(payload, PAYLOAD)
+    if isinstance(payload, dict):
+        result = _pick(payload.get("result"), ("status", "item_id"))
+        if isinstance(payload.get("result"), dict):
+            decision = _pick(payload["result"].get("decision"), ("kind", "mode"))
+            if decision:
+                result["decision"] = decision
+        if result:
+            kept["result"] = result
+        params = _pick(payload.get("params"), ("request_id", "mode"))
+        if params:
+            kept["params"] = params
+    out["payload"] = kept
+    return out

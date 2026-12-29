@@ -1,0 +1,107 @@
+![Four cards from a sample deck, made from invented data](docs/sample.png)
+
+# cmux Wrapped
+
+```
+uvx git+https://github.com/arushatre/cmux-wrapped
+```
+
+A recap deck for people who live in [cmux](https://cmux.com). It reads the logs cmux already keeps, counts things, and opens a deck of full-screen cards you can click through and save as images. Everything runs on your Mac.
+
+You need macOS, cmux and [uv](https://docs.astral.sh/uv/getting-started/installation/). Python 3.9 or newer is used, and there are no other dependencies. To look first, `uvx git+https://github.com/arushatre/cmux-wrapped --demo` shows a deck of sample data.
+
+This is an unofficial community project. It is not affiliated with or endorsed by cmux.
+
+## Options
+
+| Command | What it does |
+| --- | --- |
+| `cmux-wrapped` | Build this year's deck and open it. In January, last year's. |
+| `--year 2026`, `--month 2026-12` | Show another year, or one month |
+| `--share` | Leave project names out of the whole deck |
+| `--with-zsh` | Add your top commands from zsh history, in all terminals |
+| `--demo` | Show the sample deck |
+| `--output FILE`, `--no-open` | Choose where the deck goes; don't open it |
+| `cmux-wrapped status` | Show what is being collected |
+| `cmux-wrapped doctor` | Check the setup. The report has no personal data, so it's safe to paste into an issue. |
+
+In the deck, use the arrow keys, click, or swipe. **Save image** exports a 1080x1920 PNG. Images show "Project A" instead of real names unless you tick **Names in image**.
+
+## Install, for a fuller deck
+
+cmux keeps about 32 MB of events, which can be a week for a busy user. To keep the counts for longer:
+
+```
+uv tool install git+https://github.com/arushatre/cmux-wrapped
+cmux-wrapped install
+```
+
+`install` shows what it will add and store, then asks. It adds two LaunchAgents that run independently:
+
+- **An event copier** saves cmux's events, minus any text.
+- **A poller** notes, every 45 seconds, which workspaces are open and whether you're away (no input for 15 minutes). Once a day it saves token counts per agent session.
+
+By default cmux only answers programs started inside cmux, so the background jobs read its log on disk instead. That covers everything except live workspace snapshots. To add those, choose **Automation mode** in cmux Settings > Automation. The trade is that any app running under your macOS account can then control cmux. This tool never changes that setting.
+
+After upgrading, run `cmux-wrapped install` again so the background jobs use the new version.
+
+## Uninstall
+
+```
+cmux-wrapped uninstall            # turn collection off, keep your data
+cmux-wrapped uninstall --purge    # also delete ~/.cmux-wrapped
+uv tool uninstall cmux-wrapped
+```
+
+## Privacy
+
+- Nothing leaves your Mac. There is no account, server, telemetry or CDN, and the deck's own security policy blocks network requests.
+- cmux's and Claude's files are only read. They are never written, locked or moved.
+- Prompt text, previews, command arguments, notification text, question answers and file contents are dropped before anything is saved. [`sanitize.py`](src/cmux_wrapped/sanitize.py) is a short allowlist you can check.
+- What is saved: event names and times, folder names, agent, model and tool names, and counts. In Automation mode, also the names you or your agents gave workspaces. It lives in `~/.cmux-wrapped`, readable only by you.
+- A normal deck shows project names. Use `--share` for one that contains none.
+
+## How each stat is calculated
+
+Every card shows the dates its own data covers. A card without enough data is left out. Days and hours are in your local time zone.
+
+| Card | Calculation |
+| --- | --- |
+| Workspaces | Distinct workspace ids with any activity |
+| Peak open | The most workspaces open at once, added up across windows |
+| Focus time | Time with a cmux window as the key window, while you were there. With the collector, "there" comes from macOS idle time. Without it, a stretch ends at your last action if the next one is over 15 minutes later. Agent activity never counts as you. |
+| Longest focus block | Focus joined across breaks of up to 2 minutes. The breaks don't count towards it. |
+| Heatmap | Focus time per hour and weekday, or prompts if there is under an hour of focus |
+| Busiest day | The day with the most prompts, or the most focus if there are none |
+| Switches | Selections of a different workspace |
+| Prompts | Prompts sent to any agent cmux reports. The same prompt in two logs counts once. |
+| Requests | Permissions, plans and questions from agents. The response time is the median wait for those answered in cmux's feed. |
+| Projects | Prompts per Git repository, or per folder outside one |
+| Agents and tokens | Sessions per agent. Tokens are Claude Code output tokens, including subagents, in sessions cmux saw. Each message counts once. |
+| Personality | The first rule below that fits |
+
+| Personality | Rule |
+| --- | --- |
+| The Night Shift | 30% or more of your prompts between 10 pm and 5 am (at least 20 prompts) |
+| The Air Traffic Controller | 10 or more workspaces open at once |
+| The Talent Agent | 3 or more different agents |
+| The Deep Diver | A focus block of 90 minutes or more |
+| The Channel Surfer | 20 or more switches per hour of focus (at least an hour) |
+| The Conversationalist | 25 or more prompts a day, on 3 or more days with prompts |
+| The Minimalist | Never more than 2 workspaces open at once |
+| The Regular | None of the above |
+
+The numbers are also saved to `~/.cmux-wrapped/stats.json`. Its format is versioned and [documented](docs/stats-schema.md).
+
+## Known limits
+
+- Without the collector, focus, switches and workspaces go back only as far as cmux's event log. Prompts, sessions and requests go back further.
+- Reading without touching anything for over 15 minutes isn't counted as focus.
+- Answers you type in the terminal, rather than in cmux's feed, aren't logged by cmux. They count as requests, but have no response time.
+- Token counts exist only for Claude Code, which deletes old transcripts after about 30 days unless the collector has saved the counts.
+- If the collector is off for so long that cmux's log rotates past it, those events are gone. The deck says so.
+- If cmux gives a workspace a new id, it counts as a new workspace.
+
+## Licence
+
+[MIT](LICENSE). The deck uses the [Anybody](https://github.com/Etcetera-Type-Co/Anybody) typeface under the [SIL Open Font License](src/cmux_wrapped/assets/OFL.txt). See [CONTRIBUTING](CONTRIBUTING.md) to help out.

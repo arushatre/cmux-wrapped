@@ -1,0 +1,325 @@
+import json
+import os
+import signal
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+from cmux_wrapped import collect
+from tests.fake_cmux import FakeCmux
+from tests.helpers import Home, at, utc
+
+
+class CollectTest(Home):
+    def setUp(self):
+        super().setUp()
+        self.data = self.home / ".cmux-wrapped"
+        os.environ["CMUX_SOCKET_PATH"] = "/nonexistent/socket"
+
+    def prompt(self, when="2026-03-02 09:00:00", boot="B1", **kw):
+        return self.event(when, "workspace.prompt.submitted", boot, "W1", message_length=6,
+                          message_preview="secret prompt", **kw)
+
+    def ids(self, name="events.jsonl"):
+        path = self.data / name
+        return [json.loads(line)["id"] for line in path.read_text().splitlines()] if path.exists() else []
+
+    def server(self, **kw):
+        fake = FakeCmux(**kw)
+        self.addCleanup(fake.close)
+        os.environ["CMUX_SOCKET_PATH"] = fake.path
+        return fake
+
+    def wait(self, check, seconds=10):
+        end = time.time() + seconds
+        while time.time() < end:
+            if check():
+                return
+            time.sleep(0.02)
+        self.fail("timed out; have %s" % self.ids())
+
+    def spawn(self, what="stream"):
+        env = dict(os.environ, PYTHONPATH=str(Path(__file__).parent.parent / "src"))
+        proc = subprocess.Popen([sys.executable, "-m", "cmux_wrapped", "_" + what], env=env,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.addCleanup(lambda: (proc.poll() is None and proc.kill(), proc.wait()))
+        return proc
+
+    # Store
+
+    def test_backfills_from_both_logs_once_and_strips_text(self):
+        events = [self.prompt() for _ in range(5)]
+        self.write(self.cmux / "events.jsonl.1", events[:3])
+        self.write_events(events[2:], tail='{"half":')
+        for _ in range(2):  # a second start must add nothing
+            store = collect.EventStore()
+            collect.DiskTail().sync(store)
+            store.close()
+        self.assertEqual(self.ids(), [e["id"] for e in events])
+        self.assertNotIn("secret", (self.data / "events.jsonl").read_text())
+        self.assertEqual(self.data.stat().st_mode & 0o777, 0o700)
+        for path in self.data.iterdir():
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600, path.name)
+
+    def test_half_written_line_of_our_own_is_repaired(self):
+        events = [self.prompt() for _ in range(3)]
+        self.write_events(events)
+        store = collect.EventStore()
+        collect.DiskTail().sync(store)
+        store.close()
+        path = self.data / "events.jsonl"
+        path.write_bytes(path.read_bytes()[:-20])  # killed mid-write
+        store = collect.EventStore()
+        collect.DiskTail().sync(store)
+        store.close()
+        self.assertEqual(self.ids(), [e["id"] for e in events])
+
+    def test_cursor_is_saved_after_the_line(self):
+        self.write_events([self.prompt()])
+        store = collect.EventStore()
+        seen = []
+        real = collect.paths.write_atomic
+        collect.paths.write_atomic = lambda p, text: (seen.append((p.name, self.ids())), real(p, text))
+        self.addCleanup(setattr, collect.paths, "write_atomic", real)
+        collect.DiskTail().sync(store)
+        store.close()
+        self.assertEqual(seen, [("cursor.json", ["B1-1"])])
+
+    def test_a_failed_write_is_retried_and_leaves_no_half_line(self):
+        events = [self.prompt() for _ in range(3)]
+        self.write_events(events)
+        store, tail = collect.EventStore(), collect.DiskTail()
+        real = os.fdopen
+
+        class Full:
+            def __init__(self, f):
+                self.f = f
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                self.f.close()
+
+            def __getattr__(self, name):
+                return getattr(self.f, name)
+
+            def write(self, data):
+                self.f.write(data[:40])
+                self.f.flush()
+                raise OSError(28, "No space left on device")
+
+        collect.os.fdopen = lambda *a, **k: Full(real(*a, **k))
+        try:
+            self.assertRaises(collect.NotSaved, tail.sync, store)
+        finally:
+            collect.os.fdopen = real
+        tail.poll(store)
+        store.close()
+        self.assertEqual(self.ids(), [e["id"] for e in events])
+
+    def test_tail_follows_rotation(self):
+        store, tail = collect.EventStore(), collect.DiskTail()
+        a, b, c, d = (self.prompt() for _ in range(4))
+        self.write_events([a])
+        tail.sync(store)
+        with open(self.cmux / "events.jsonl", "a") as f:
+            f.write(json.dumps(b) + "\n")
+        os.rename(self.cmux / "events.jsonl", self.cmux / "events.jsonl.1")
+        self.write_events([c])
+        tail.poll(store)
+        with open(self.cmux / "events.jsonl", "a") as f:
+            f.write(json.dumps(d)[:30])
+            f.flush()
+            tail.poll(store)
+            f.write(json.dumps(d)[30:] + "\n")
+        tail.poll(store)
+        store.close()
+        self.assertEqual(self.ids(), [e["id"] for e in (a, b, c, d)])
+
+    def test_reports_a_gap_only_when_the_log_rotated_past_us(self):
+        first, lost, last = (self.prompt("2026-03-0%d 09:00:00" % d) for d in (1, 2, 3))
+        self.write_events([first])
+        store = collect.EventStore()
+        collect.DiskTail().sync(store)
+        self.assertFalse((self.data / "gaps.jsonl").exists())
+        self.write_events([last])
+        collect.DiskTail().sync(store)
+        store.close()
+        gap = json.loads((self.data / "gaps.jsonl").read_text())
+        self.assertEqual((gap["from"], gap["to"]), (first["occurred_at"], last["occurred_at"]))
+
+    def test_new_year_archives_and_late_events_go_to_their_own_year(self):
+        old, late = self.prompt("2026-12-31 23:00:00"), self.prompt("2026-12-31 23:59:59")
+        new = self.prompt("2027-01-01 00:00:01")
+        store = collect.EventStore(now=lambda: at("2026-12-31 23:00:01"))
+        store.add([old])
+        store.now = lambda: at("2027-01-01 00:00:02")
+        store.add([late, new])
+        store.close()
+        self.assertEqual(self.ids("events-2026.jsonl"), [old["id"], late["id"]])
+        self.assertEqual(self.ids(), [new["id"]])
+
+    def test_only_one_collector_at_a_time(self):
+        store = collect.EventStore()
+        self.assertRaises(collect.Busy, collect.EventStore)
+        store.close()
+        collect.EventStore().close()
+
+    # Stream
+
+    def test_stream_gap_is_filled_from_disk(self):
+        fake = self.server(retained=2)
+        events = [self.prompt() for _ in range(6)]
+        self.write_events(events)
+        self.write(self.data / "events.jsonl", events[:1])
+        for e in events:
+            fake.emit(e)
+        self.spawn()
+        self.wait(lambda: len(self.ids()) == 6 and fake.conns)
+        live = self.prompt()
+        fake.emit(live)
+        self.wait(lambda: len(self.ids()) == 7)
+        self.assertEqual(sorted(self.ids()), sorted(e["id"] for e in events + [live]))
+        self.assertEqual(fake.asked[0], 1)  # resumed from the cursor
+
+    def test_restart_of_cmux_with_sequence_starting_over(self):
+        fake = self.server()
+        first = [self.prompt() for _ in range(3)]
+        for e in first:
+            fake.emit(e)
+        self.spawn()
+        self.wait(lambda: len(self.ids()) == 3 and fake.conns)
+        fake.boot, self.seq, fake.events = "B2", 0, []
+        second = [self.prompt(boot="B2") for _ in range(2)]
+        for e in second:
+            fake.events.append(e)
+        fake.drop()
+        self.wait(lambda: len(self.ids()) == 5)
+        self.assertEqual(self.ids(), [e["id"] for e in first + second])
+
+    def test_refused_socket_follows_the_disk_log(self):
+        self.server(refuse=True)
+        a, b = self.prompt(), self.prompt()
+        self.write_events([a])
+        self.spawn()
+        self.wait(lambda: len(self.ids()) == 1)
+        with open(self.cmux / "events.jsonl", "a") as f:
+            f.write(json.dumps(b) + "\n")
+        self.wait(lambda: len(self.ids()) == 2)
+
+    def test_killed_over_and_over_loses_and_duplicates_nothing(self):
+        fake = self.server(retained=50)
+        events = [self.prompt() for _ in range(3000)]
+        log = open(self.cmux / "events.jsonl", "a")
+        self.addCleanup(log.close)
+        done = threading.Event()
+
+        def produce():
+            for e in events:
+                log.write(json.dumps(e) + "\n")
+                log.flush()
+                fake.emit(e)
+                time.sleep(0.0005)
+            done.set()
+
+        threading.Thread(target=produce, daemon=True).start()
+        for delay in (0.15, 0.3, 0.2, 0.45, 0.25):
+            proc = self.spawn()
+            time.sleep(delay)
+            proc.send_signal(signal.SIGKILL)
+            proc.wait()
+        done.wait(20)
+        self.spawn()
+        self.wait(lambda: len(self.ids()) >= 3000, 20)
+        self.assertEqual(sorted(self.ids()), sorted(e["id"] for e in events))
+
+    # Poller
+
+    def poller(self, idle=0.0):
+        p = collect.Poller()
+        p.idle = lambda: idle
+        return p
+
+    def rows(self):
+        return [json.loads(line) for line in (self.data / "workspaces.jsonl").read_text().splitlines()]
+
+    def test_poller_writes_only_changes(self):
+        fake = self.server()
+        fake.windows = [("N1", True, "W1", [{"id": "W1", "title": "vim secret", "custom_title": None,
+                                             "current_directory": "/work/alpha", "latest_submitted_message": "secret"}]),
+                        ("N2", False, "W2", [{"id": "W2", "title": "x", "custom_title": "Beta",
+                                              "current_directory": "/work/beta"}])]
+        p = self.poller()
+        t = at("2026-03-02 09:00:00")
+        for i in range(4):
+            p.tick(t + 45 * i)
+        self.assertEqual(self.rows(), [{"t": utc(t), "state": "present", "active": "W1", "open": [
+            {"id": "W1", "name": "alpha", "folder": "/work/alpha"}, {"id": "W2", "name": "Beta", "folder": "/work/beta"}]}])
+
+    def test_poller_dates_away_from_the_last_touch(self):
+        p = self.poller()
+        t = at("2026-03-02 09:00:00")
+        p.tick(t)
+        p.idle = lambda: 901.0
+        p.last_tick = t + 1000
+        p.tick(t + 1001)
+        self.assertEqual([(r["t"], r["state"]) for r in self.rows()],
+                         [(utc(t), "present"), (utc(t + 100), "away")])
+
+    def test_poller_marks_a_missed_stretch_asleep(self):
+        t = at("2026-03-02 23:00:00")
+        self.poller().tick(t)
+        for _ in range(2):  # killed and restarted right after waking: still one asleep row
+            self.poller().tick(t + 8 * 3600)
+        self.assertEqual([(r["t"], r["state"]) for r in self.rows()],
+                         [(utc(t), "present"), (utc(t), "asleep"), (utc(t + 8 * 3600), "present")])
+
+    def test_poller_quiet_when_refused_but_still_knows_away(self):
+        self.server(refuse=True)
+        self.poller().tick(at("2026-03-02 09:00:00"))
+        self.assertEqual(self.rows()[0]["open"], None)
+
+    def test_sessions_saved_daily_and_only_when_changed(self):
+        t = at("2026-03-02 09:00:00")
+        self.write(self.cmux / "codex-hook-sessions.json", [
+            {"version": 1, "sessions": {"s1": {"sessionId": "s1", "workspaceId": "W1", "cwd": "/work/alpha",
+                                               "startedAt": t, "updatedAt": t + 60, "lastBody": "secret"}}}])
+        p = self.poller()
+        p.tick(t)
+        p.tick(t + 45)
+        p.tick(t + 86400)
+        lines = (self.data / "sessions.jsonl").read_text().splitlines()
+        self.assertEqual(len(lines), 1)
+        row = json.loads(lines[0])
+        self.assertEqual((row["agent"], row["workspace"], row["messages"]), ("codex", "W1", []))
+        self.assertNotIn("secret", lines[0])
+
+    def test_sessions_save_each_message_once(self):
+        t = at("2026-03-02 09:00:00")
+        self.write(self.cmux / "claude-hook-sessions.json", [
+            {"sessions": {"s1": {"sessionId": "s1", "startedAt": t, "updatedAt": t}}}])
+        message = lambda i: {"type": "assistant", "timestamp": utc(t), "message": {
+            "id": "m%d" % i, "model": "x", "usage": {"output_tokens": 100}, "content": "secret"}}
+        main = self.home / ".claude" / "projects" / "p" / "s1.jsonl"
+        self.write(main, [message(1)])
+        p = self.poller()
+        p.tick(t)
+        self.write(main, [message(2)])  # m1's lines are gone, m2 is new
+        p.tick(t + 86400)
+        rows = [json.loads(line) for line in (self.data / "sessions.jsonl").read_text().splitlines()]
+        self.assertEqual([[m[0] for m in r["messages"]] for r in rows], [["m1"], ["m2"]])
+        self.assertNotIn("secret", json.dumps(rows))
+
+    def test_a_slow_daily_scan_is_not_sleep(self):
+        t = at("2026-03-02 09:00:00")
+        p = self.poller()
+        clock = iter([0.0, 300.0])
+        real = collect.time.monotonic
+        collect.time.monotonic = lambda: next(clock, 300.0)
+        self.addCleanup(setattr, collect.time, "monotonic", real)
+        p.tick(t)
+        p.tick(t + 345)
+        self.assertEqual([r["state"] for r in self.rows()], ["present"])

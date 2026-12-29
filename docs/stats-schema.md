@@ -1,0 +1,41 @@
+# stats.json, schema version 1
+
+Written to `~/.cmux-wrapped/stats.json` each time a deck is built, in one atomic step. Fields may be added within a version. `schema_version` goes up when a field is removed or changes meaning.
+
+Times ending in `Z` are UTC. Days (`YYYY-MM-DD`), hours and weekdays are local. Durations are in seconds.
+
+## Top level
+
+| Field | Meaning |
+| --- | --- |
+| `schema_version` | `1` |
+| `tool_version`, `generated_at` | What built the file, and when |
+| `sample` | `true` only for `--demo` |
+| `names_hidden` | `true` if built with `--share`; project names are then "Project A" and so on |
+| `requested` | `{year, month}` asked for; `month` may be `null` |
+| `range` | `{from, to, days}` really covered by any stat, or `null` if there is no data |
+| `stats` | See below |
+| `gaps` | `[{from, to}]` stretches the collector knows it missed |
+| `sources` | `{collector, event_log, workstream}`: which inputs had data |
+| `warnings` | `{malformed_lines, unreadable_files}` |
+
+## stats
+
+A key is missing when there wasn't enough data. Every entry except `personality` has its own `from` and `to` days. `commands` has them only if `dated` is true.
+
+| Key | Fields |
+| --- | --- |
+| `workspaces` | `count`, `created` |
+| `peak_open` | `count`, `at` |
+| `switches` | `count` |
+| `focus` | `seconds`, `days` (days with any focus), `by_day` `{day: seconds}` |
+| `longest_block` | `seconds` (focus only), `start`, `end`, `blocks` (how many there were) |
+| `heatmap` | `unit` (`focus_seconds` or `prompts`), `cells[weekday][hour]`, Monday first |
+| `busiest_day` | `day`, `prompts`, `focus_seconds` |
+| `prompts` | `count`, `active_days`, `by_day` `{day: count}`, `longest_characters` (if known) |
+| `requests` | `count`, `answered` (in cmux's feed), `kinds` `{permission, plan, question}`, `median_seconds` (if any were answered) |
+| `projects` | `unit` (`prompts` or `visits`), `total`, `list` of up to 5 `{name, count}` |
+| `agents` | `sessions`, `list` of `{agent, sessions, prompts}`, `tokens` (if known) |
+| `agents.tokens` | `output`, `input`, `cache_read`, `cache_write`, `models` (top 3 `{model, output}`), `from`, `to` |
+| `commands` | `scope` (`all terminals`), `dated`, `list` of up to 5 `{name, count}`; only with `--with-zsh` |
+| `personality` | `key`, `name`, `rule` |

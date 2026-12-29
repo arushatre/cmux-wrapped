@@ -1,0 +1,531 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; img-src data: blob:">
+<meta name="robots" content="noindex">
+<title>cmux Wrapped</title>
+<style>
+@font-face { font-family: "Pane Display"; src: url(data:font/woff2;base64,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) format("woff2"); }
+@font-face { font-family: "Pane Text"; src: url(data:font/woff2;base64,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) format("woff2"); }
+:root { --ease: cubic-bezier(.2,.8,.2,1); --bar: 76px; }
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; overflow: hidden; background: #1A1026; }
+body { font: 18px/1.4 "Pane Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+#stage { position: fixed; inset: 0; touch-action: pan-y; }
+.card {
+  position: absolute; inset: 0; background: var(--ground); color: var(--ink);
+  display: grid; grid-template: minmax(0, 1fr) / minmax(0, 46fr) minmax(0, 54fr);
+}
+.card::selection, .card *::selection { background: var(--ink); color: var(--ground); }
+.words {
+  display: flex; flex-direction: column; min-width: 0; min-height: 0;
+  padding: 64px 40px calc(var(--bar) + 12px) max(40px, 5vw); overflow-y: auto; scrollbar-width: none;
+}
+@media (min-aspect-ratio: 1001/1000) { .words > :first-child { margin-top: auto; } .words > :last-child { margin-bottom: auto; } }
+h1 { font: inherit; }
+.lead, .tail { display: block; font-size: clamp(22px, 2.5vw, 38px); line-height: 1.12; text-wrap: balance; }
+.big {
+  display: block; font-family: "Pane Display", system-ui, sans-serif; line-height: .92;
+  margin: .06em 0 0 -.04em;
+}
+.big span { display: block; white-space: nowrap; }
+.quip { margin-top: 28px; font-size: clamp(17px, 1.45vw, 22px); max-width: 34ch; text-wrap: pretty; }
+.fine { margin-top: 28px; font-size: 15px; line-height: 1.45; max-width: 52ch; text-wrap: pretty; }
+.fine b { font-weight: inherit; display: block; }
+.chart { position: relative; min-height: 0; min-width: 0; overflow: hidden; }
+.chart svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+svg text { font-family: "Pane Text", system-ui, sans-serif; }
+svg text.d { font-family: "Pane Display", system-ui, sans-serif; }
+
+/* The one authored move: the next card splits in like a new pane, and its panes settle. */
+.enter { animation: split .52s var(--ease) both; z-index: 1; }
+.enter.back { animation-name: split-back; }
+.leave { animation: shove .52s var(--ease) both; }
+.leave.back { animation-name: shove-back; }
+@keyframes split { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0); } }
+@keyframes split-back { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+@keyframes shove { to { transform: translateX(-24%); } }
+@keyframes shove-back { to { transform: translateX(24%); } }
+.enter rect { transform-box: fill-box; transform-origin: var(--o, 0 100%); animation: grow .6s var(--ease) both; animation-delay: calc(.12s + var(--i) * .45s); }
+@keyframes grow { from { transform: scale(var(--sx, 0), var(--sy, 0)); } }
+
+.top { position: fixed; z-index: 3; top: 0; left: 0; width: 46vw; display: flex; gap: 4px; padding: 14px 20px 0 max(40px, 5vw); color: var(--ink); }
+.top button { flex: 1; height: 24px; padding: 9px 0; border: 0; background: none; cursor: pointer; color: inherit; border-radius: 4px; }
+.top button::before { content: ""; display: block; height: 6px; border-radius: 2px; border: 1.5px solid currentColor; }
+.top button.done::before { background: currentColor; }
+.bar { position: fixed; z-index: 3; left: 0; bottom: 0; width: 46vw; padding: 12px 8px 20px max(40px, 5vw); display: flex; align-items: center; gap: 8px; color: var(--ink); background: var(--ground); }
+.bar button, .bar label { font: inherit; font-size: 15px; min-height: 44px; border-radius: 8px; cursor: pointer; }
+.bar button { white-space: nowrap; color: var(--ink); background: none; border: 1.5px solid currentColor; padding: 0 14px; display: inline-flex; align-items: center; justify-content: center; transition: background .15s, color .15s; }
+.bar button.go { background: var(--ink); color: var(--ground); border-color: var(--ink); }
+@media (hover: hover) { .bar button:not(.go):not(:disabled):hover { background: var(--ink); color: var(--ground); } }
+.bar button:disabled { border-style: dashed; cursor: default; }
+.bar svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.bar label { display: inline-flex; align-items: center; gap: 8px; padding: 0 6px; }
+.bar input { width: 18px; height: 18px; accent-color: var(--ink); }
+[hidden] { display: none !important; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.sample { align-self: flex-start; background: var(--ink); color: var(--ground); font-size: 14px; line-height: 1.2; padding: 6px 10px; border-radius: 6px; margin-bottom: 20px; }
+#tip { position: fixed; z-index: 5; background: #1A1026; color: #F1EDFA; font-size: 14px; padding: 6px 10px; border-radius: 6px; pointer-events: none; white-space: nowrap; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (max-aspect-ratio: 1/1) {
+  .card { grid-template: minmax(0, auto) minmax(140px, 1fr) / 100%; padding-bottom: var(--bar); }
+  .words { padding: 48px 22px 18px; }
+  .lead, .tail { font-size: clamp(20px, 5.6vw, 34px); }
+  .quip { margin-top: 12px; font-size: clamp(16px, 4.2vw, 22px); }
+  .fine { margin-top: 10px; font-size: 13px; }
+  .bar { width: 100%; padding: 12px 16px max(14px, env(safe-area-inset-bottom)); }
+  .bar label { font-size: 13px; line-height: 1.15; }
+  .top { width: 100%; padding: 14px 16px 0; }
+  .sample { margin-bottom: 10px; font-size: 13px; padding: 4px 8px; }
+}
+@media (max-height: 560px) and (min-aspect-ratio: 1/1) {
+  .words { padding: 44px 12px calc(var(--bar) + 8px) 20px; } .quip, .fine { margin-top: 10px; } .fine { font-size: 13px; }
+  .top { padding-left: 20px; } .bar { padding: 10px 8px 12px 20px; } .bar button { padding: 0 10px; } :root { --bar: 66px; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="top" id="top" role="group" aria-label="Cards"></div>
+<main id="stage"></main>
+<div class="bar" id="bar">
+  <button id="prev" aria-label="Previous card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5l-7 7 7 7"/></svg></button>
+  <button id="next" aria-label="Next card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5l7 7-7 7"/></svg></button>
+  <button id="save" class="go">Save image</button>
+  <label id="names" hidden><input type="checkbox"> Names in image</label>
+</div>
+<div id="tip" hidden></div>
+<div class="sr" id="live" aria-live="polite"></div>
+<noscript><p style="color:#F1EDFA;padding:40px">This deck needs JavaScript. It runs entirely in this file and contacts nothing.</p></noscript>
+<script id="stats" type="application/json">{"schema_version": 1, "tool_version": "0.1.0", "generated_at": "2026-11-29T18:00:00.000Z", "sample": true, "names_hidden": false, "requested": {"year": 2026, "month": null}, "range": {"from": "2026-09-01", "to": "2026-11-29", "days": 90}, "gaps": [], "stats": {"workspaces": {"count": 64, "created": 58, "from": "2026-09-01", "to": "2026-11-29"}, "peak_open": {"count": 12, "at": "2026-10-14T15:20:00", "from": "2026-09-01", "to": "2026-11-29"}, "switches": {"count": 1840, "from": "2026-09-01", "to": "2026-11-29"}, "focus": {"seconds": 512662, "days": 71, "by_day": {"2026-09-01": 6540, "2026-09-02": 5450, "2026-09-03": 8601, "2026-09-04": 4956, "2026-09-05": 3600, "2026-09-07": 6804, "2026-09-08": 4865, "2026-09-09": 7697, "2026-09-10": 4736, "2026-09-11": 7232, "2026-09-14": 5071, "2026-09-15": 7174, "2026-09-16": 9709, "2026-09-17": 5280, "2026-09-18": 5906, "2026-09-19": 3600, "2026-09-20": 3600, "2026-09-21": 10471, "2026-09-22": 8136, "2026-09-23": 6999, "2026-09-24": 10650, "2026-09-25": 4793, "2026-09-28": 7141, "2026-09-29": 7906, "2026-09-30": 8097, "2026-10-01": 8030, "2026-10-02": 8797, "2026-10-04": 3600, "2026-10-05": 8099, "2026-10-06": 5684, "2026-10-07": 5114, "2026-10-08": 8986, "2026-10-09": 8056, "2026-10-10": 3600, "2026-10-12": 7627, "2026-10-13": 7850, "2026-10-14": 21240, "2026-10-15": 7433, "2026-10-16": 10318, "2026-10-19": 6065, "2026-10-20": 5633, "2026-10-21": 9413, "2026-10-22": 5016, "2026-10-23": 6392, "2026-10-26": 9096, "2026-10-27": 6314, "2026-10-28": 10675, "2026-10-29": 5244, "2026-10-30": 7134, "2026-11-02": 10380, "2026-11-03": 7157, "2026-11-04": 10561, "2026-11-05": 4989, "2026-11-06": 8016, "2026-11-09": 8880, "2026-11-10": 8245, "2026-11-11": 8153, "2026-11-12": 7374, "2026-11-13": 9792, "2026-11-16": 8891, "2026-11-17": 4909, "2026-11-18": 9106, "2026-11-19": 6451, "2026-11-20": 8141, "2026-11-21": 3600, "2026-11-23": 6293, "2026-11-24": 6930, "2026-11-25": 8713, "2026-11-26": 4642, "2026-11-27": 7409, "2026-11-29": 3600}, "from": "2026-09-01", "to": "2026-11-29"}, "longest_block": {"seconds": 6840, "start": "2026-10-14T13:05:00", "end": "2026-10-14T15:07:00", "blocks": 412, "from": "2026-09-01", "to": "2026-11-29"}, "heatmap": {"unit": "focus_seconds", "cells": [[0, 0, 0, 0, 0, 0, 0, 703, 3088, 8944, 12721, 9497, 4189, 4391, 8994, 9493, 11313, 7396, 1531, 1576, 4186, 5868, 4244, 1153], [0, 0, 0, 0, 0, 0, 0, 1088, 3535, 9841, 6117, 9994, 3966, 7028, 12040, 9790, 7879, 3618, 2386, 1374, 3457, 5716, 3102, 933], [0, 0, 0, 0, 0, 0, 0, 1175, 2290, 6841, 8453, 6678, 2222, 6915, 13594, 18957, 8480, 3539, 1445, 1870, 4331, 9556, 3099, 652], [0, 0, 0, 0, 0, 0, 0, 1396, 3743, 6903, 8607, 5458, 3944, 5515, 11890, 9236, 6634, 6749, 3006, 2772, 6725, 9491, 5146, 832], [0, 0, 0, 0, 0, 0, 0, 1478, 3083, 11687, 13554, 10337, 2863, 4135, 7493, 8059, 6502, 5920, 2857, 2751, 5280, 8467, 5357, 707], [0, 0, 0, 0, 0, 0, 0, 111, 483, 1432, 1061, 829, 529, 764, 845, 893, 735, 859, 323, 183, 818, 1259, 582, 113], [0, 0, 0, 0, 0, 0, 0, 122, 505, 1308, 884, 718, 321, 507, 1243, 1034, 962, 449, 345, 227, 622, 964, 687, 120]], "from": "2026-09-01", "to": "2026-11-29"}, "prompts": {"count": 1510, "active_days": 71, "by_day": {"2026-09-01": 19, "2026-09-02": 16, "2026-09-03": 25, "2026-09-04": 14, "2026-09-05": 10, "2026-09-07": 20, "2026-09-08": 14, "2026-09-09": 22, "2026-09-10": 14, "2026-09-11": 21, "2026-09-14": 15, "2026-09-15": 21, "2026-09-16": 28, "2026-09-17": 15, "2026-09-18": 17, "2026-09-19": 10, "2026-09-20": 10, "2026-09-21": 30, "2026-09-22": 24, "2026-09-23": 20, "2026-09-24": 31, "2026-09-25": 14, "2026-09-28": 21, "2026-09-29": 23, "2026-09-30": 23, "2026-10-01": 23, "2026-10-02": 25, "2026-10-04": 10, "2026-10-05": 23, "2026-10-06": 16, "2026-10-07": 15, "2026-10-08": 26, "2026-10-09": 23, "2026-10-10": 10, "2026-10-12": 22, "2026-10-13": 23, "2026-10-14": 94, "2026-10-15": 21, "2026-10-16": 30, "2026-10-19": 18, "2026-10-20": 16, "2026-10-21": 27, "2026-10-22": 14, "2026-10-23": 18, "2026-10-26": 26, "2026-10-27": 18, "2026-10-28": 31, "2026-10-29": 15, "2026-10-30": 21, "2026-11-02": 30, "2026-11-03": 21, "2026-11-04": 31, "2026-11-05": 14, "2026-11-06": 23, "2026-11-09": 26, "2026-11-10": 24, "2026-11-11": 24, "2026-11-12": 21, "2026-11-13": 28, "2026-11-16": 26, "2026-11-17": 14, "2026-11-18": 26, "2026-11-19": 19, "2026-11-20": 24, "2026-11-21": 10, "2026-11-23": 18, "2026-11-24": 20, "2026-11-25": 25, "2026-11-26": 13, "2026-11-27": 21, "2026-11-29": 10}, "longest_characters": 4180, "from": "2026-09-01", "to": "2026-11-29"}, "busiest_day": {"day": "2026-10-14", "prompts": 94, "focus_seconds": 21240, "from": "2026-09-01", "to": "2026-11-29"}, "requests": {"count": 236, "answered": 181, "median_seconds": 7.4, "kinds": {"permission": 171, "question": 44, "plan": 21}, "from": "2026-09-01", "to": "2026-11-29"}, "projects": {"unit": "prompts", "total": 9, "from": "2026-09-01", "to": "2026-11-29", "list": [{"name": "moon-base", "count": 513}, {"name": "toaster-firmware", "count": 332}, {"name": "my-blog-v9", "count": 257}, {"name": "dotfiles", "count": 166}, {"name": "todo-app", "count": 91}]}, "agents": {"sessions": 318, "from": "2026-09-01", "to": "2026-11-29", "list": [{"agent": "claude", "sessions": 201, "prompts": 0}, {"agent": "codex", "sessions": 74, "prompts": 0}, {"agent": "opencode", "sessions": 43, "prompts": 0}], "tokens": {"output": 9400000, "input": 212000, "cache_read": 1310000000, "cache_write": 61000000, "models": [{"model": "claude-sample", "output": 9400000}], "from": "2026-09-01", "to": "2026-11-29"}}, "personality": {"key": "air-traffic", "name": "The Air Traffic Controller", "rule": "10 or more workspaces open at once"}}, "sources": {"collector": true, "event_log": true, "workstream": true}, "warnings": {"malformed_lines": 0, "unreadable_files": []}}</script>
+<script>
+"use strict";
+const DATA = JSON.parse(document.getElementById("stats").textContent);
+const S = DATA.stats;
+const INK = "#1A1026", CHALK = "#F1EDFA", VER = "#F2553D", MAR = "#F8B62D", ORC = "#F4A3C7", VIR = "#0A6654", ULT = "#2B3DC4";
+const $ = (id) => document.getElementById(id);
+
+/* ---------- Words ---------- */
+const num = (n) => n.toLocaleString("en-US");
+const plural = (n, one, many) => n === 1 ? one : many || one + "s";
+const short = (n) => {
+  for (const [size, unit] of [[1e9, "B"], [1e6, "M"], [1e3, "K"]])
+    if (n >= size) return (n / size >= 100 ? Math.round(n / size) : (n / size).toFixed(1).replace(/\.0$/, "")) + unit;
+  return String(n);
+};
+const span = (sec) => {
+  const m = Math.round(sec / 60), h = Math.floor(m / 60);
+  return m < 1 ? Math.round(sec) + "s" : h ? h + "h" + (m % 60 ? " " + m % 60 + "m" : "") : m + "m";
+};
+const wait = (sec) => sec < 60 ? (sec < 10 ? +sec.toFixed(1) : Math.round(sec)) + "s" : span(sec);
+const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
+const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const ymd = (s) => s.split("-").map(Number);
+const dayNo = (s) => { const [y, m, d] = ymd(s); return Date.UTC(y, m - 1, d) / 864e5; };
+const fromNo = (n) => new Date(n * 864e5).toISOString().slice(0, 10);
+const weekday = (s) => (new Date(dayNo(s) * 864e5).getUTCDay() + 6) % 7;
+const date = (s, year = true) => { const [y, m, d] = ymd(s); return d + " " + MONTHS[m - 1] + (year ? " " + y : ""); };
+const range = (r) => r.from === r.to ? date(r.from)
+  : r.from.slice(0, 7) === r.to.slice(0, 7) ? ymd(r.from)[2] + "\u2013" + date(r.to)
+  : date(r.from, r.from.slice(0, 4) !== r.to.slice(0, 4)) + " \u2013 " + date(r.to);
+const clock = (h) => (h % 12 || 12) + (h % 24 < 12 ? " am" : " pm");
+const time = (iso) => { const d = new Date(iso); return (d.getHours() % 12 || 12) + ":" + String(d.getMinutes()).padStart(2, "0") + (d.getHours() < 12 ? " am" : " pm"); };
+const AGENTS = { claude: "Claude Code", codex: "Codex", pi: "Pi", amp: "Amp", cursor: "Cursor", opencode: "OpenCode", gemini: "Gemini", grok: "Grok", "hermes-agent": "Hermes Agent", copilot: "Copilot", codebuddy: "CodeBuddy", factory: "Factory", qoder: "Qoder", unknown: "Unnamed agent" };
+const agentName = (a) => AGENTS[a] || a;
+const pick = (n, steps) => steps.find(([limit]) => n < limit)[1];
+const ALL = Infinity;
+const topDay = (byDay, fmt) => { const [d, v] = Object.entries(byDay).reduce((a, b) => b[1] > a[1] ? b : a); return date(d) + ", with " + fmt(v); };
+
+/* ---------- Panes: a chart is a list of rects and texts, drawn as SVG or on a canvas ---------- */
+const rect = (x, y, w, h, fill, extra) => ({ x, y, w: Math.max(w, 0), h: Math.max(h, 0), fill, ...extra });
+const label = (x, y, size, text, fill, extra) => ({ x, y, size, text: String(text), fill, ...extra });
+
+/* n panes of nearly equal area, made by splitting the longer side again and again. */
+function mosaic(n, w, h, colors, gap = 5) {
+  const out = [];
+  (function split(n, x, y, w, h, depth) {
+    if (n <= 1) { out.push(rect(x + gap / 2, y + gap / 2, w - gap, h - gap, colors[(out.length * 2 + depth) % colors.length])); return; }
+    const a = Math.max(1, Math.floor(n * [.5, .38, .6][depth % 3]));
+    if (w > h) { split(a, x, y, w * a / n, h, depth + 1); split(n - a, x + w * a / n, y, w * (n - a) / n, h, depth + 1); }
+    else { split(a, x, y, w, h * a / n, depth + 1); split(n - a, x, y + h * a / n, w, h * (n - a) / n, depth + 1); }
+  })(n, 0, 0, w, h, 0);
+  return out;
+}
+/* Each new pane takes half of the last one, the way real splits go. */
+function dwindle(n, w, h, colors, ground) {
+  const out = []; let x = 0, y = 0, across = w > h;
+  for (let i = 0; i < n; i++) {
+    const last = i === n - 1, pw = across && !last ? w / 2 : w, ph = !across && !last ? h / 2 : h;
+    const g = Math.min(6, Math.min(pw, ph) * .18);
+    out.push(rect(x + g / 2, y + g / 2, pw - g, ph - g, colors[i % colors.length], { tip: "Workspace " + (i + 1) }));
+    if (Math.min(pw, ph) > 40) out.push(label(x + g / 2 + 12, y + g / 2 + Math.min(30, ph * .5 + 8), Math.min(22, ph * .4), i + 1, colors[i % colors.length] === INK ? CHALK : colors[i % colors.length] === ULT || colors[i % colors.length] === VIR ? CHALK : INK));
+    if (across) { x += w / 2; w /= 2; } else { y += h / 2; h /= 2; }
+    across = !across;
+  }
+  return out;
+}
+/* One block per thing. Past `cap` blocks each one stands for several, and the card says so. */
+const per = (n, cap) => { for (const k of [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 1e4]) if (n / k <= cap) return k; return Math.ceil(n / cap); };
+const each = (shape, n, cap, one, many) => { const k = per(n, cap); return "Each " + shape + " is " + (k > 1 ? k + " " + (many || one + "s") : "one " + one) + "."; };
+function waffle(count, w, h, fill) {
+  const pad = Math.min(w, h) * .07, W = w - pad * 2, H = h - pad * 2;
+  let cols = 1;
+  while (Math.ceil(count / cols) * (W / cols) > H) cols++;
+  const c = W / cols, g = Math.max(1, c * .16);
+  return Array.from({ length: count }, (_, i) => rect(pad + i % cols * c + g / 2, pad + Math.floor(i / cols) * c + g / 2, c - g, c - g, fill(i), { r: c * .1 }));
+}
+/* Colour for block i, alternating each time the prompts reach a new day. */
+function dayColors(byDay, k, a, b) {
+  const ends = []; let sum = 0;
+  for (const n of Object.values(byDay)) ends.push(sum += n);
+  return (i) => (ends.findIndex((e) => i * k < e) % 2 ? b : a);
+}
+function stripes(n, w, h, a, b) {
+  const s = w / n;
+  return Array.from({ length: n }, (_, i) => rect(i * s, 0, s, h, i % 2 ? a : b, { up: 1 }));
+}
+/* Bars per day, or per week once days would be slivers. */
+function dayBars(byDay, r, w, h, fill, ink, fmt) {
+  const a = dayNo(r.from), b = dayNo(r.to), step = b - a > 62 ? 7 : 1, n = Math.floor((b - a) / step) + 1;
+  const sums = Array(n).fill(0);
+  for (const [d, v] of Object.entries(byDay)) { const i = Math.floor((dayNo(d) - a) / step); if (i >= 0 && i < n) sums[i] += v; }
+  const max = Math.max(...sums), top = h * .1, foot = Math.max(46, h * .09), side = w * .06, W = w - side * 2, H = h - top - foot, c = W / n, g = Math.min(8, c * .2);
+  const fs = Math.max(14, Math.min(34, w * .034)), out = [rect(side, h - foot, W, 2, ink, { flat: 1 })];
+  sums.forEach((v, i) => {
+    const bh = v / max * H, tip = (step === 7 ? "Week of " : "") + date(fromNo(a + i * step)) + ": " + fmt(v);
+    if (v) out.push(rect(side + i * c + g / 2, h - foot - bh, c - g, bh, fill, { r: Math.min(4, c / 4), up: 1, tip }));
+    if (v && v === max) out.push(label(Math.min(Math.max(side + (i + .5) * c, side + fs * 2), w - side - fs * 2), Math.max(fs, h - foot - bh - fs * .5), fs, fmt(v), ink, { anchor: "middle" }));
+  });
+  out.push(label(side, h - foot + fs * 1.35, fs, date(r.from, false), ink));
+  if (n > 1) out.push(label(w - side, h - foot + fs * 1.35, fs, date(r.to, false), ink, { anchor: "end" }));
+  return out;
+}
+function dayStrip(startIso, endIso, w, h, on, off, ink) {
+  const s = new Date(startIso), e = new Date(endIso), from = s.getHours() + s.getMinutes() / 60 + s.getSeconds() / 3600, to = from + (e - s) / 36e5;
+  const fs = Math.max(13, Math.min(32, h * .029)), left = fs * 4.6, pad = h * .04, c = (h - pad * 2) / 24, g = Math.min(5, c * .16), out = [];
+  for (let i = 0; i < 24; i++) {
+    const y = pad + i * c;
+    out.push(rect(left, y + g / 2, w - left, c - g, off, { flat: 1 }));
+    if (i % 3 === 0) out.push(label(left - fs * .7, y + c / 2 + fs * .35, fs, clock(i), ink, { anchor: "end" }));
+    for (const day of [0, 24]) {
+      const a = Math.max(from, i + day), b = Math.min(to, i + 1 + day);
+      if (b > a) out.push(rect(left + (w - left) * (a - i - day), y + g / 2, (w - left) * (b - a), c - g, on, { side: 1, tip: time(startIso) + " to " + time(endIso) }));
+    }
+  }
+  return out;
+}
+const mix = (a, b, t) => "#" + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, "0")).join("");
+function heatmap(H, w, h, ground, hot, ink) {
+  const max = Math.max(...H.cells.flat()), fs = Math.max(13, Math.min(32, h * .029)), left = fs * 4.4, top = fs * 2.8, right = fs, foot = fs * .8;
+  const cw = (w - left - right) / 7, ch = (h - top - foot) / 24, g = Math.min(5, ch * .16), out = [];
+  for (let d = 0; d < 7; d++) {
+    out.push(label(left + (d + .5) * cw, top - fs * .7, fs, DAYS[d].slice(0, 3), ink, { anchor: "middle" }));
+    for (let hr = 0; hr < 24; hr++) {
+      const v = H.cells[d][hr];
+      out.push(rect(left + d * cw + g / 2, top + hr * ch + g / 2, cw - g, ch - g, v ? mix(ground, hot, .28 + .72 * Math.sqrt(v / max)) : mix(ground, "#ffffff", .07),
+        { r: 3, flat: v ? 0 : 1, tip: DAYS[d] + " " + clock(hr) + ": " + (H.unit === "prompts" ? num(v) + plural(v, " prompt") : v ? span(v) : "nothing") }));
+    }
+  }
+  for (let hr = 0; hr < 24; hr += 3) out.push(label(left - fs * .7, top + (hr + .5) * ch + fs * .35, fs, clock(hr), ink, { anchor: "end" }));
+  return out;
+}
+/* A calendar with one square per day. Bigger square, bigger day. */
+function calendar(values, r, w, h, fill, best, day, ink, faint, fmt) {
+  const a = dayNo(r.from) - weekday(r.from), weeks = Math.ceil((dayNo(r.to) - a + 1) / 7), wide = Math.min(w / weeks, h / 7) > Math.min(w / 7, h / (weeks + 1));
+  const fs = Math.max(13, Math.min(32, w * .032)), pad = w * .05, cols = wide ? weeks : 7, rows = wide ? 7 : weeks;
+  const head = wide ? 0 : fs * 2, side0 = wide ? fs * 3 : 0, c = Math.min((w - pad * 2 - side0) / cols, (h - pad * 2 - head) / rows), x0 = side0 + (w - side0 - c * cols) / 2, y0 = pad + head + Math.max(0, (h - pad * 2 - head - c * rows) / 2), max = Math.max(...Object.values(values)), out = [];
+  DAYS.forEach((d, i) => out.push(wide ? label(x0 - fs * .8, y0 + (i + .5) * c + fs * .35, fs, d.slice(0, 3), ink, { anchor: "end" }) : label(x0 + (i + .5) * c, y0 - fs * .6, fs, d.slice(0, 3), ink, { anchor: "middle" })));
+  for (let n = dayNo(r.from); n <= dayNo(r.to); n++) {
+    const s = fromNo(n), i = n - a, col = wide ? Math.floor(i / 7) : i % 7, row = wide ? i % 7 : Math.floor(i / 7), v = values[s] || 0;
+    const side = v ? c * (.2 + .74 * Math.sqrt(v / max)) : c * .1, x = x0 + (col + .5) * c - side / 2, y = y0 + (row + .5) * c - side / 2;
+    out.push(rect(x, y, side, side, s === day ? best : v ? fill : faint, { r: side * .08, mid: 1, tip: date(s) + ": " + fmt(v) }));
+  }
+  return out;
+}
+function rows(list, w, h, fill, ink, onFill) {
+  const pad = w * .06, c = Math.min((h - pad * 2) / list.length, h * .24), y0 = (h - c * list.length) / 2, max = Math.max(...list.map((l) => l.value));
+  const fs = Math.max(15, Math.min(34, c * .24, w * .05));
+  return list.flatMap((l, i) => {
+    const y = y0 + i * c, bw = Math.max(4, (w - pad * 2) * l.value / max), room = Math.floor((w - pad * 2 - fs * 6) / (fs * .56));
+    const name = l.name.length > room ? l.name.slice(0, room - 1) + "\u2026" : l.name;
+    return [label(pad, y + fs * 1.15, fs, name, ink), label(w - pad, y + fs * 1.15, fs, l.text, ink, { anchor: "end" }),
+      rect(pad, y + fs * 1.6, bw, Math.max(10, c - fs * 2.5), i ? fill : onFill, { r: 4, side: 1, tip: l.name + ": " + l.text })];
+  });
+}
+/* Panes whose areas are the shares, biggest first, each naming itself. */
+function shares(list, w, h, colors) {
+  const total = list.reduce((a, l) => a + l.value, 0), out = []; let y = 0;
+  list.forEach((l, i) => {
+    const ph = h * l.value / total, fill = colors[i % colors.length], on = [INK, ULT, VIR].includes(fill) ? CHALK : INK;
+    out.push(rect(3, y + 3, w - 6, ph - 6, fill, { side: 1, tip: l.name + ": " + l.text }));
+    const fs = Math.min(w * .062, ph * .5, 44);
+    if (fs >= 11) out.push(label(w * .05, y + ph / 2 + fs * .35, fs, l.name, on), label(w * .95, y + ph / 2 + fs * .35, fs, l.text, on, { anchor: "end" }));
+    y += ph;
+  });
+  return out;
+}
+
+/* ---------- Cards: null means there wasn't enough data, so the card is left out ---------- */
+const CARDS = [
+  () => ({ ground: VER, ink: INK, lead: "Some people close their tabs.", big: "You use cmux.", tail: "",
+    quip: DATA.range.days < 14 ? "It hasn\u2019t been long, but the panes have already started talking." : "Here is what the panes saw.",
+    fine: DATA.gaps.length ? "cmux\u2019s log rotated while the collector was off, so " + DATA.gaps.length + plural(DATA.gaps.length, " stretch is", " stretches are") + " missing." : "Everything here was counted on your Mac, from logs cmux already keeps.",
+    when: DATA.range, alt: "A pattern of panes", chart: (w, h) => mosaic(13, w, h, [INK, MAR, CHALK, ULT, ORC]) }),
+  (s = S.workspaces) => s && ({ ground: ULT, ink: CHALK, lead: "You worked in", big: num(s.count), tail: plural(s.count, "workspace"),
+    quip: pick(s.count, [[2, "One. Singular. Are you all right? Do you need us to open another?"], [8, "A sensible number. Your sidebar still fits on the screen."], [30, "Each one was going to be quick."], [100, "We\u2019d bet that three of them are called \u201ctest\u201d."], [ALL, "That isn\u2019t a sidebar. That\u2019s a phone book."]]),
+    unit: each("pane", s.count, 240, "workspace"), fine: "Counts every workspace that showed any activity.", when: s,
+    alt: "A field of panes for " + s.count + plural(s.count, " workspace"), chart: (w, h) => mosaic(Math.max(1, Math.round(s.count / per(s.count, 240))), w, h, [MAR, ORC, CHALK, VER]) }),
+  (s = S.peak_open) => s && s.count > 1 && ({ ground: MAR, ink: INK, lead: "At your peak you had", big: num(s.count), tail: "workspaces open at once",
+    quip: pick(s.count, [[4, "Restraint. We\u2019ve read about it."], [9, "Enough to lose one. Not enough to lose the one that matters."], [16, "Somewhere in there, an agent was waiting for a yes."], [ALL, "Your Mac would like a word. It will have to queue."]]),
+    unit: "Each new pane splits the last one in half.", fine: "Reached on " + date(isoDay(s.at)) + " at " + time(s.at) + ".", when: s,
+    alt: s.count + " panes, shrinking", chart: (w, h) => dwindle(Math.min(s.count, 40), w, h, [INK, ULT, VIR]) }),
+  (s = S.focus) => s && ({ ground: VIR, ink: CHALK, lead: "cmux had your attention for", big: span(s.seconds), tail: "across " + s.days + plural(s.days, " day"),
+    quip: pick(s.seconds, [[3600, "Short and sweet. The agents barely noticed you were gone."], [36e3, "The agents did the rest while you got a snack."], [36e4, "Enough time to learn the oboe. You chose panes."], [ALL, "At this point cmux should be paying you rent."]]),
+    fine: "Focus is time with a cmux window in front and you at the keyboard. Agents working alone don\u2019t count.", unit: "Each bar is one " + (dayNo(s.to) - dayNo(s.from) > 62 ? "week." : "day."), when: s,
+    alt: "Bars of focus time. The top day was " + topDay(s.by_day, span), chart: (w, h) => dayBars(s.by_day, s, w, h, MAR, CHALK, span) }),
+  (s = S.longest_block, away = s && (new Date(s.end) - new Date(s.start)) / 1000 - s.seconds) => s && s.seconds >= 300 && ({ ground: ORC, ink: INK, lead: "Your longest focus block was", big: span(s.seconds), tail: "",
+    quip: pick(s.seconds, [[1500, "Then something, somewhere, went ding."], [5400, "Nobody knows what you were doing, but it was clearly important."], [14400, "Your chair has filed a complaint."], [ALL, "Please drink some water. We\u2019ll wait."]]),
+    unit: date(isoDay(s.start)) + ", " + time(s.start) + " to " + time(s.end) + (away >= 60 ? ", minus " + span(away) + " in other apps." : "."), fine: "A look at another app for under 2 minutes doesn\u2019t end a block.", when: s,
+    alt: "The day hour by hour, with the block filled in", chart: (w, h) => dayStrip(s.start, s.end, w, h, ULT, mix(ORC, INK, .14), INK) }),
+  (s = S.heatmap) => { if (!s) return null;
+    let best = [0, 0]; s.cells.forEach((row, d) => row.forEach((v, hr) => { if (v > s.cells[best[0]][best[1]]) best = [d, hr]; }));
+    const [d, hr] = best;
+    return { ground: INK, ink: CHALK, lead: "You and cmux have a standing date,", big: DAYS[d], tail: "at " + clock(hr),
+      quip: hr < 5 ? "Most people are asleep. Your agents aren\u2019t, and apparently neither are you." : hr < 9 ? "Before breakfast. The agents respect you, or fear you." : hr < 18 ? "Office hours. How respectable." : "\u201cJust one more prompt\u201d has claimed another evening.",
+      unit: s.unit === "prompts" ? "Brighter means more prompts sent in that hour." : "Brighter means more focus time in that hour.", fine: "Your local time.", when: s,
+      alt: "Heatmap of activity by hour and weekday. The brightest hour is " + DAYS[d] + " at " + clock(hr), chart: (w, h) => heatmap(s, w, h, INK, MAR, CHALK) }; },
+  (s = S.busiest_day) => s && s.from !== s.to && ({ ground: CHALK, ink: INK, lead: "Your busiest day was", big: date(s.day, false),
+    tail: s.prompts ? num(s.prompts) + plural(s.prompts, " prompt") + (s.focus_seconds >= 60 ? " and " + span(s.focus_seconds) + " of focus" : "") : span(s.focus_seconds) + " of focus",
+    quip: "It was a " + DAYS[weekday(s.day)] + ". " + (weekday(s.day) > 4 ? "Weekends are a social construct." : "You had other plans that day. Allegedly."),
+    unit: "Each square is a day. A bigger square means more " + (s.prompts ? "prompts." : "focus time."), fine: "", when: s, alt: "Calendar with " + date(s.day) + " highlighted",
+    chart: (w, h) => calendar(s.prompts ? S.prompts.by_day : S.focus.by_day, s, w, h, ULT, VER, s.day, INK, mix(CHALK, INK, .22), s.prompts ? (v) => num(v) + plural(v, " prompt") : (v) => v ? span(v) : "nothing") }),
+  (s = S.switches) => s && s.count > 4 && ({ ground: VER, ink: INK, lead: "You switched workspace", big: num(s.count), tail: "times",
+    quip: pick(s.count, [[50, "Calm. Deliberate. Slightly suspicious."], [300, "Checking on the agents. Then checking on the agents you just checked on."], [2000, "What you call multitasking, the panes call being haunted."], [ALL, "The sidebar has applied for hazard pay."]]),
+    unit: each("stripe", s.count, 130, "switch", "switches"), fine: (S.focus && S.focus.seconds >= 3600 ? "That is " + Math.round(s.count * 3600 / S.focus.seconds) + " per hour of focus." : ""), when: s,
+    alt: "A field of stripes", chart: (w, h) => stripes(Math.max(1, Math.round(s.count / per(s.count, 130))), w, h, INK, MAR) }),
+  (s = S.prompts) => s && ({ ground: ULT, ink: CHALK, lead: "You sent", big: num(s.count), tail: plural(s.count, "prompt"),
+    quip: pick(s.count, [[50, "Few words. We assume they were good ones."], [500, "A healthy share of them were just \u201ccontinue\u201d. We didn\u2019t look, but we know."], [5000, "\u201cNo, the other file.\u201d We didn\u2019t keep your prompts, but we\u2019ve met you."], [ALL, "You could have just written the code. We checked. It\u2019s too late now."]]),
+    unit: each("block", s.count, 1500, "prompt") + " The colour changes with each new day.", fine: (s.longest_characters >= 500 ? "Your longest ran to " + num(s.longest_characters) + " characters. We counted them without keeping them." : ""), when: s,
+    alt: "A field of blocks", chart: (w, h) => waffle(Math.max(1, Math.round(s.count / per(s.count, 1500))), w, h, dayColors(s.by_day, per(s.count, 1500), MAR, ORC)) }),
+  (s = S.requests) => { if (!s) return null;
+    const names = { permission: "Permissions", question: "Questions", plan: "Plans" }, list = Object.entries(s.kinds).map(([k, v]) => ({ name: names[k] || k, value: v, text: num(v) })).sort((a, b) => b.value - a.value);
+    const m = s.median_seconds;
+    return { ground: MAR, ink: INK, lead: "Your agents stopped to ask you", big: num(s.count), tail: plural(s.count, "time"),
+      quip: m == null ? "They asked in cmux\u2019s feed. The feed is still waiting to hear back." : m < 10 ? "You answered in " + wait(m) + ". Nobody reads that fast. We won\u2019t tell." : m < 120 ? "You answered in " + wait(m) + ". For an agent, that\u2019s an eternity." : "You answered in " + wait(m) + ". The agent has taken up knitting.",
+      fine: s.answered ? num(s.answered) + " answered in cmux\u2019s feed, with a median wait of " + wait(m) + ". Answers typed in the terminal aren\u2019t logged." : "None were answered in cmux\u2019s feed. Answers typed in the terminal aren\u2019t logged, so there is no response time.", when: s,
+      alt: list.map((l) => l.name + " " + l.text).join(", "), chart: (w, h) => shares(list, w, h, [INK, ULT, VIR]) }; },
+  (s = S.projects) => s && ({ ground: VIR, ink: CHALK, named: true, lead: "Your top project was", big: s.list[0].name, tail: "with " + num(s.list[0].count) + plural(s.list[0].count, " " + s.unit.slice(0, -1)),
+    quip: s.total === 1 ? "Your only project, in fact. Commitment looks good on you." : pick(s.total, [[4, "The others know they aren\u2019t the favourite."], [10, "The rest were side projects. So was this one, once."], [ALL, "Out of " + s.total + ". Finishing one is also allowed."]]),
+    fine: "A project is a Git repository, or a folder if there isn\u2019t one. Ranked by " + (s.unit === "prompts" ? "prompts sent there." : "visits."), when: s,
+    alt: s.list.map((l) => l.name + " " + l.count).join(", "), chart: (w, h) => rows(s.list.map((l) => ({ name: l.name, value: l.count, text: num(l.count) })), w, h, ORC, CHALK, MAR) }),
+  (s = S.agents) => { if (!s) return null;
+    const t = s.tokens, one = s.list.length === 1, mine = (s.list.find((a) => a.agent === "claude") || s).sessions, books = t ? t.output * .75 / 587287 : 0;
+    const list = s.list.map((a) => ({ name: agentName(a.agent), value: a.sessions, text: num(a.sessions) + plural(a.sessions, " session") })).slice(0, 7);
+    return { ground: ORC, ink: INK, lead: t ? "Claude Code wrote you" : "You ran", big: t ? short(t.output) : num(s.sessions), tail: t ? "tokens in " + num(mine) + plural(mine, " session") : plural(s.sessions, "agent session"),
+      quip: t ? (books >= 1.5 ? "That\u2019s about " + num(Math.round(books)) + " copies of War and Peace. You skimmed the diff." : "Not quite War and Peace. Give it time.") : one ? "All with the same agent. Monogamy isn\u2019t dead." : "One of them is your favourite. The others can tell.",
+      unit: t && one ? "Tokens by model." : "Sessions by agent.", fine: (t ? "Output tokens only, and only sessions cmux saw. Another " + short(t.cache_read) + " were re-read from cache." + (one ? "" : " Token counts exist only for Claude Code.") : "Only sessions cmux saw.") + (s.list.length > 7 ? " Showing the top 7 agents." : ""), when: s,
+      alt: list.map((l) => l.name + " " + l.text).join(", "),
+      chart: t && one ? (w, h) => rows(t.models.map((m) => ({ name: m.model, value: m.output, text: short(m.output) })), w, h, INK, INK, ULT) : (w, h) => shares(list, w, h, [ULT, INK, VIR, CHALK, MAR]) }; },
+  (s = S.commands) => s && ({ ground: CHALK, ink: INK, lead: "Your most typed command was", big: s.list[0].name, tail: num(s.list[0].count) + plural(s.list[0].count, " time"),
+    quip: ({ git: "Mostly \u201cgit status\u201d, we assume. For comfort.", ls: "Still there. All of it. You checked.", cd: "You do get around.", claude: "Asking for help is a strength.", vim: "Did you ever get out?", nvim: "The config is nearly finished." })[s.list[0].name] || "Your fingers know it better than your PIN.",
+    fine: "From zsh history in all terminals, not just cmux. Command names only." + (s.dated ? "" : " This history has no timestamps, so it covers everything in the file."), when: s.from ? s : null,
+    alt: s.list.map((l) => l.name + " " + l.count).join(", "), chart: (w, h) => rows(s.list.map((l) => ({ name: l.name, value: l.count, text: num(l.count) })), w, h, ULT, INK, VER) }),
+  (s = S.personality) => { if (!s) return null;
+    const facts = [S.workspaces && [num(S.workspaces.count), plural(S.workspaces.count, "workspace")], S.focus && [span(S.focus.seconds), "in focus"], S.prompts && [num(S.prompts.count), plural(S.prompts.count, "prompt")], S.switches && [num(S.switches.count), plural(S.switches.count, "switch", "switches")], S.agents && [num(S.agents.sessions), plural(S.agents.sessions, "agent session")], S.peak_open && [num(S.peak_open.count), "open at once"]].filter(Boolean).slice(0, 6);
+    const QUIPS = { "night-shift": "The agents never sleep. You took it as a challenge.", "air-traffic": "Everything is in the air and nothing has collided. Yet.", "talent-agent": "You don\u2019t write code. You manage talent.", "deep-diver": "You went in after lunch and came out in another season.", "channel-surfer": "Nothing on? Try the next one. And the next one.", conversationalist: "You\u2019d have been great at letters.", minimalist: "One pane. One purpose. Unsettling calm.", regular: "Balanced in all things. The panes speak highly of you." };
+    return { ground: INK, ink: CHALK, lead: "Your cmux personality:", big: s.name, tail: "", quip: QUIPS[s.key], fine: "The rule: " + s.rule + ".", when: DATA.range, alt: facts.map((f) => f.join(" ")).join(", "),
+      chart: (w, h) => { const cols = facts.length > 3 ? 2 : 1, n = Math.ceil(facts.length / cols), colors = [MAR, ORC, CHALK, VER, ORC, MAR];
+        return facts.flatMap(([a, b], i) => { const last = i === facts.length - 1 && facts.length % cols, pw = last ? w : w / cols, ph = h / n, x = last ? 0 : i % cols * pw, y = Math.floor(i / cols) * ph;
+          pen.font = "100px " + DISPLAY; const fs = Math.min(ph * .3, pw * .84 / pen.measureText(a).width * 100, 110), ls = Math.min(ph * .13, pw * .085, 30);
+          return [rect(x + 3, y + 3, pw - 6, ph - 6, colors[i], { mid: 1 }), label(x + pw * .08, y + ph * .5 + fs * .2, fs, a, INK, { display: 1 }), label(x + pw * .08, y + ph * .5 + fs * .2 + ls * 1.5, ls, b, INK)]; }); } }; },
+];
+function isoDay(iso) { const d = new Date(iso); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+const make = () => CARDS.map((f) => f()).filter(Boolean);
+const cards = make();
+/* The same cards with project names replaced, for images. */
+const safeCards = (() => {
+  const p = S.projects; if (!p || DATA.names_hidden) return cards;
+  S.projects = { ...p, list: p.list.map((l, i) => ({ ...l, name: "Project " + "ABCDE"[i] })) };
+  const out = make(); S.projects = p; return out;
+})();
+
+/* ---------- Draw ---------- */
+const NS = "http://www.w3.org/2000/svg";
+function toSvg(items, w, h, alt) {
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", "0 0 " + w + " " + h); svg.setAttribute("role", "img"); svg.setAttribute("aria-label", alt);
+  items.forEach((it, i) => {
+    const el = document.createElementNS(NS, it.text === undefined ? "rect" : "text");
+    const set = (o) => { for (const k in o) if (o[k] !== undefined) el.setAttribute(k, o[k]); };
+    if (it.text === undefined) {
+      set({ x: it.x, y: it.y, width: it.w, height: it.h, fill: it.fill, rx: it.r });
+      el.style.setProperty("--i", (i / items.length).toFixed(3));
+      if (it.side) { el.style.setProperty("--sy", 1); }
+      if (it.up) { el.style.setProperty("--sx", 1); }
+      if (it.mid) el.style.setProperty("--o", "50% 50%");
+      if (it.flat) el.style.animation = "none";
+      if (it.tip) el.dataset.tip = it.tip;
+    } else {
+      set({ x: it.x, y: it.y, "font-size": it.size, fill: it.fill, "text-anchor": it.anchor });
+      if (it.display) el.setAttribute("class", "d");
+      el.style.pointerEvents = "none"; el.textContent = it.text;
+    }
+    svg.append(el);
+  });
+  return svg;
+}
+const pen = document.createElement("canvas").getContext("2d");
+const DISPLAY = '"Pane Display", system-ui, sans-serif', TEXT = '"Pane Text", system-ui, sans-serif';
+function wrap(ctx, text, width, at = " ") {
+  const lines = []; let line = "";
+  for (const word of text.split(at)) {
+    const next = line ? line + (at === " " ? at : "") + word : word;
+    if (line && ctx.measureText(next).width > width) { lines.push(line); line = word; } else line = next;
+  }
+  return line ? lines.concat(line) : lines;
+}
+/* Like text-wrap: balance. */
+function balance(ctx, text, width) {
+  const count = wrap(ctx, text, width).length;
+  while (count > 1 && width > 200 && wrap(ctx, text, width - 12).length === count) width -= 12;
+  return wrap(ctx, text, width);
+}
+/* The largest size at which text fits in `width`, on up to three lines. `name` text may also
+   break after - _ / and dots, and is cut short rather than set too small to read. */
+function fit(text, width, maxHeight, maxSize, name) {
+  const lay = (size, text) => {
+    pen.font = size + "px " + DISPLAY;
+    const lines = name ? wrap(pen, text.replace(/([-_/.])(?=[^-_/.])/g, "$1\u200b"), width, "\u200b") : wrap(pen, text, width);
+    return lines.length <= 3 && lines.length * size * .92 <= maxHeight && lines.every((l) => pen.measureText(l).width <= width) && { size, lines };
+  };
+  const least = Math.min(34, maxSize);
+  for (let size = maxSize; size > least; size *= .96) { const found = lay(size, text); if (found) return found; }
+  for (let n = text.length; n > 1; n--) { const found = lay(least, n < text.length ? text.slice(0, n) + "\u2026" : text); if (found) return found; }
+  return { size: 18, lines: [text] };
+}
+let at = 0, current = null;
+function build(card) {
+  const el = document.createElement("section");
+  el.className = "card"; el.style.setProperty("--ground", card.ground); el.style.setProperty("--ink", card.ink);
+  const words = document.createElement("div"); words.className = "words";
+  const h = document.createElement("h1");
+  for (const part of ["lead", "big", "tail"]) if (card[part]) { const s = document.createElement("span"); s.className = part; s.textContent = card[part] + " "; h.append(s); }
+  const quip = document.createElement("p"); quip.className = "quip"; quip.textContent = card.quip;
+  const fine = document.createElement("p"); fine.className = "fine";
+  if (card.when) { const b = document.createElement("b"); b.textContent = range(card.when); fine.append(b); }
+  fine.append([card.unit, card.fine].filter(Boolean).join(" "));
+  if (DATA.sample) { const tag = document.createElement("span"); tag.className = "sample"; tag.textContent = "Sample data"; words.append(tag); }
+  words.append(h, quip, fine);
+  const chart = document.createElement("div"); chart.className = "chart";
+  el.append(words, chart);
+  return el;
+}
+function layout(el, card) {
+  const words = el.querySelector(".words"), big = el.querySelector(".big"), chart = el.querySelector(".chart"), cs = getComputedStyle(words);
+  const width = words.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), tall = innerHeight >= innerWidth;
+  const best = fit(card.big, width * .98, innerHeight * (tall ? .17 : .3), tall ? 150 : 230, card.named);
+  big.style.fontSize = best.size + "px";
+  big.style.marginBottom = /[gjpqy,_]/.test(best.lines[best.lines.length - 1]) ? ".14em" : "";
+  big.replaceChildren(...best.lines.map((l) => { const s = document.createElement("span"); s.textContent = l + " "; return s; }));
+  const w = chart.clientWidth, h = chart.clientHeight;
+  if (w > 0 && h > 0) chart.replaceChildren(toSvg(card.chart(w, h), w, h, [card.alt, card.unit].filter(Boolean).join(". ")));
+}
+function show(i, animate = true) {
+  if (i < 0 || i >= cards.length) return;
+  const back = i < at, old = current, card = cards[i];
+  document.querySelectorAll(".leave").forEach((n) => n.remove());
+  at = i; current = build(card);
+  $("stage").append(current); layout(current, card);
+  for (const id of ["top", "bar"]) { $(id).style.setProperty("--ink", card.ink); $(id).style.setProperty("--ground", card.ground); }
+  if (old) {
+    if (!animate || matchMedia("(prefers-reduced-motion: reduce)").matches) old.remove();
+    else {
+      old.className = "card leave" + (back ? " back" : ""); old.setAttribute("aria-hidden", "true");
+      current.classList.add("enter"); if (back) current.classList.add("back");
+      setTimeout(() => old.remove(), 540);
+    }
+  } else if (animate) current.classList.add("enter");
+  [...$("top").children].forEach((b, n) => { b.classList.toggle("done", n <= i); b.tabIndex = n === i ? 0 : -1; if (n === i) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current"); });
+  if ($("top").contains(document.activeElement)) $("top").children[i].focus();
+  $("prev").disabled = i === 0; $("next").disabled = i === cards.length - 1;
+  $("names").hidden = !card.named || DATA.names_hidden;
+  $("tip").hidden = true;
+  $("live").textContent = [card.lead, card.big, card.tail, card.quip].filter(Boolean).join(" ");
+  history.replaceState(null, "", "#" + (i + 1));
+}
+
+/* ---------- Image export: drawn directly, so it works offline in every browser ---------- */
+function paint(card) {
+  const W = 1080, H = 1920, M = 76, c = document.createElement("canvas"); c.width = W; c.height = H;
+  const x = c.getContext("2d");
+  x.fillStyle = card.ground; x.fillRect(0, 0, W, H);
+  x.fillStyle = card.ink; x.textBaseline = "alphabetic";
+  x.font = "32px " + TEXT; x.fillText("cmux Wrapped", M, 112);
+  x.textAlign = "right"; x.fillText((DATA.sample ? "Sample data, " : "") + (card.when ? range(card.when) : ""), W - M, 112); x.textAlign = "left";
+  let y = 190;
+  const para = (text, size, lead, gap) => { if (!text) return; x.font = size + "px " + TEXT; for (const line of balance(x, text, W - M * 2)) { y += lead; x.fillText(line, M, y); } y += gap; };
+  para(card.lead, 54, 62, 26);
+  const big = fit(card.big, W - M * 2, 430, 330, card.named);
+  x.font = big.size + "px " + DISPLAY;
+  for (const line of big.lines) { y += big.size * .92; x.fillText(line, M - big.size * .04, y - big.size * .12); }
+  y += /[gjpqy,_]/.test(big.lines[big.lines.length - 1]) ? 14 + big.size * .08 : 14; para(card.tail, 54, 62, 0); y += 22; para(card.quip, 38, 50, 0);
+  const top = Math.max(y + 56, 830), foot = card.unit ? 124 : 84;
+  x.save(); x.translate(0, top);
+  for (const it of card.chart(W, H - top - foot)) {
+    x.fillStyle = it.fill;
+    if (it.text === undefined) {
+      const r = Math.min(it.r || 0, it.w / 2, it.h / 2);
+      x.beginPath(); x.moveTo(it.x + r, it.y); x.arcTo(it.x + it.w, it.y, it.x + it.w, it.y + it.h, r); x.arcTo(it.x + it.w, it.y + it.h, it.x, it.y + it.h, r);
+      x.arcTo(it.x, it.y + it.h, it.x, it.y, r); x.arcTo(it.x, it.y, it.x + it.w, it.y, r); x.closePath(); x.fill();
+    } else { x.font = it.size + "px " + (it.display ? DISPLAY : TEXT); x.textAlign = { middle: "center", end: "right" }[it.anchor] || "left"; x.fillText(it.text, it.x, it.y); }
+  }
+  x.restore(); x.textAlign = "left"; x.fillStyle = card.ink; x.font = "26px " + TEXT;
+  if (card.unit) x.fillText(card.unit, M, H - 74);
+  x.fillText("An unofficial recap, counted locally by cmux-wrapped", M, H - 32);
+  return c;
+}
+function save() {
+  const named = $("names").querySelector("input").checked, card = (named ? cards : safeCards)[at];
+  paint(card).toBlob((blob) => {
+    const a = document.createElement("a"), url = URL.createObjectURL(blob);
+    a.href = url; a.download = "cmux-wrapped-" + String(at + 1).padStart(2, "0") + ".png";
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+    $("live").textContent = "Image saved"; $("save").textContent = "Saved";
+    setTimeout(() => { $("save").textContent = "Save image"; }, 1600);
+  }, "image/png");
+}
+
+/* ---------- Controls ---------- */
+cards.forEach((card, i) => { const b = document.createElement("button"); b.setAttribute("aria-label", "Card " + (i + 1) + " of " + cards.length + ": " + card.lead + " " + card.big); b.onclick = () => show(i); $("top").append(b); });
+$("prev").onclick = () => show(at - 1); $("next").onclick = () => show(at + 1); $("save").onclick = save;
+addEventListener("keydown", (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const onControl = e.target.closest && e.target.closest("button, input");
+  if (e.key === "ArrowRight" || e.key === "PageDown" || (e.key === " " && !onControl)) { e.preventDefault(); show(at + 1); }
+  else if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); show(at - 1); }
+  else if (e.key === "Home") show(0); else if (e.key === "End") show(cards.length - 1);
+});
+let down = null;
+$("stage").addEventListener("pointerdown", (e) => { down = { x: e.clientX, y: e.clientY }; });
+$("stage").addEventListener("pointercancel", () => { down = null; });
+$("stage").addEventListener("pointerup", (e) => {
+  if (!down || e.button) return;
+  const dx = e.clientX - down.x, dy = e.clientY - down.y; down = null;
+  if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.4) { if (e.pointerType !== "mouse" || !String(getSelection())) show(at + (dx < 0 ? 1 : -1)); }
+  else if (Math.hypot(dx, dy) < 8) show(at + (e.clientX < innerWidth * .3 ? -1 : 1));
+});
+$("stage").addEventListener("pointermove", (e) => {
+  const tip = $("tip"), text = e.pointerType === "mouse" && e.target.dataset ? e.target.dataset.tip : null;
+  tip.hidden = !text; if (!text) return;
+  tip.textContent = text;
+  tip.style.left = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8) + "px"; tip.style.top = Math.max(8, e.clientY - 40) + "px";
+});
+$("stage").addEventListener("pointerleave", () => { $("tip").hidden = true; });
+let timer; addEventListener("resize", () => { clearTimeout(timer); timer = setTimeout(() => { current.classList.remove("enter"); layout(current, cards[at]); }, 80); });
+Promise.all([document.fonts.load('40px "Pane Display"'), document.fonts.load('20px "Pane Text"')]).catch(() => {}).then(() => show(Math.min(cards.length, Math.max(1, parseInt(location.hash.slice(1), 10) || 1)) - 1));
+</script>
+</body>
+</html>

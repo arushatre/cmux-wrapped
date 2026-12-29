@@ -1,0 +1,25 @@
+name: Bug report
+description: Something is wrong or a number looks off
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: Please don't paste your cmux logs or deck. They can name your projects.
+    validations:
+      required: true
+  - type: input
+    id: command
+    attributes:
+      label: Command you ran
+      placeholder: cmux-wrapped --month 2026-12
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `cmux-wrapped doctor`
+      description: It contains no personal data.
+      render: text
+    validations:
+      required: true

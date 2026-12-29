@@ -1,0 +1,492 @@
+"""Turn the logs into stats.json. The schema is documented in docs/stats-schema.md."""
+
+from __future__ import annotations
+
+import bisect
+import time
+from collections import Counter, defaultdict
+from datetime import datetime, timedelta
+from pathlib import Path
+from statistics import median
+from typing import Optional
+
+from . import __version__, paths, sources
+from .sources import iso, local_day
+
+SCHEMA_VERSION = 1
+QUIET = 15 * 60      # without collector data, this long with no human event ends focus
+BRIDGE = 2 * 60      # a look at another app shorter than this doesn't end a focus block
+
+# Things only a person does. Agent hooks are missing on purpose: agents work while you're out.
+HUMAN = {"window.keyed", "window.unkeyed", "window.focused", "workspace.selected", "workspace.reordered",
+         "workspace.prompt.submitted", "surface.selected", "surface.focused", "pane.focused",
+         "feed.item.resolved"}
+ASKS = {"PermissionRequest": "permission", "ExitPlanMode": "plan", "AskUserQuestion": "question"}
+
+
+# Interval helpers. An interval list is sorted and non-overlapping.
+
+def _merge(spans, gap=0.0):
+    out: list = []
+    for a, b in sorted(spans):
+        if out and a - out[-1][1] <= gap:
+            out[-1][1] = max(out[-1][1], b)
+        else:
+            out.append([a, b])
+    return [(a, b) for a, b in out if b > a]
+
+
+def _intersect(xs, ys):
+    out, i, j = [], 0, 0
+    while i < len(xs) and j < len(ys):
+        a, b = max(xs[i][0], ys[j][0]), min(xs[i][1], ys[j][1])
+        if a < b:
+            out.append((a, b))
+        if xs[i][1] < ys[j][1]:
+            i += 1
+        else:
+            j += 1
+    return out
+
+
+def _subtract(xs, ys):
+    edges = [float("-inf")] + [e for span in ys for e in span] + [float("inf")]
+    return _intersect(xs, list(zip(edges[::2], edges[1::2])))
+
+
+# Focus
+
+def _key_spans(events):
+    """When a cmux window was the key window. A restart ends a span at that boot's last event."""
+    last_of_boot: dict = {}
+    for t, e in events:
+        last_of_boot[e.get("boot_id")] = t
+    spans, current = [], None  # current = (window, start, boot)
+    for t, e in events:
+        name, boot = e["name"], e.get("boot_id")
+        if current and current[2] != boot:
+            spans.append((current[1], min(last_of_boot[current[2]], t)))
+            current = None
+        if name == "window.keyed":
+            current = (e.get("window_id"), current[1] if current else t, boot)
+        elif name in ("window.unkeyed", "window.closed") and current and current[0] == e.get("window_id"):
+            spans.append((current[1], t))
+            current = None
+    if current:
+        spans.append((current[1], last_of_boot[current[2]]))
+    return _merge(spans)
+
+
+def _presence(snapshots, last_tick):
+    """(covered, present) from the poller: when it was watching, and when the user was there."""
+    covered, present = [], []
+    ends = [t for t, _ in snapshots[1:]] + [last_tick or 0]
+    for (t, record), end in zip(snapshots, ends):
+        if record.get("state") == "asleep" or end <= t:
+            continue
+        covered.append((t, end))
+        if record.get("state") == "present":
+            present.append((t, end))
+    return _merge(covered), _merge(present)
+
+
+def _focus_spans(events, snapshots, last_tick):
+    human = sorted(t for t, e in events if e["name"] in HUMAN)
+    lively = _merge([(a, b) for a, b in zip(human, human[1:]) if b - a <= QUIET])
+    asleep = []
+    for i, (t, record) in enumerate(snapshots):
+        if record.get("state") == "asleep" and i + 1 < len(snapshots):
+            asleep.append((t, snapshots[i + 1][0]))
+    covered, present = _presence(snapshots, last_tick)
+    # "Asleep" means the poller wasn't running. Events from inside such a stretch prove someone was there.
+    awake = []
+    for a, b in asleep:
+        inside = human[bisect.bisect_right(human, a):bisect.bisect_left(human, b)]
+        awake += [(x, y) for x, y in zip(inside, inside[1:]) if y - x <= QUIET]
+    there = _merge(present + awake + _subtract(_subtract(lively, covered), _merge(asleep)))
+    return _intersect(_key_spans(events), there)
+
+
+def _split_hours(spans):
+    """Cut spans at local hour edges, so days and heatmap cells add up to the total."""
+    for a, b in spans:
+        while a < b:
+            here = datetime.fromtimestamp(a)
+            edge = a + 3600 - (here.minute * 60 + here.second + here.microsecond / 1e6)
+            yield a, min(edge, b)
+            a = min(edge, b)
+
+
+# Counting
+
+def _peak(events, snapshots):
+    """Most workspaces open at once: the latest count per window, added up."""
+    best, when, boot, windows, closed = 0, None, None, {}, set()
+    for t, e in events:
+        if e.get("boot_id") != boot:
+            boot, windows, closed = e.get("boot_id"), {}, set()
+        p, window = e["payload"], e.get("window_id")
+        count = p.get("workspace_count")
+        if e["name"] == "window.closed":
+            windows.pop(window, None)
+            closed.add(window)
+            continue
+        if e["name"].startswith("window.") and window and window not in closed and isinstance(count, int):
+            windows[window] = count
+            total = sum(windows.values())
+        elif e["name"].startswith("workspace.") and isinstance(p.get("tab_count"), int):
+            total = p["tab_count"]  # one window's count, so a lower bound
+        else:
+            continue
+        if total > best:
+            best, when = total, t
+    for t, record in snapshots:
+        if len(record.get("open") or []) > best:
+            best, when = len(record["open"]), t
+    return best, when
+
+
+def _prompts(events, workstream, log_start):
+    """One entry per prompt: hook events, plus workspace events no hook explains."""
+    hooks: dict = {}
+    plain = []
+    for t, e in events:
+        p = e["payload"]
+        if e["name"] == "workspace.prompt.submitted":
+            plain.append({"t": t, "ws": e.get("workspace_id"), "length": p.get("message_length")})
+        elif p.get("hook_event_name") == "UserPromptSubmit" and p.get("phase", "received") == "received":
+            agent, session = sources.decode_session(p.get("session_id"), p.get("_source") or "")
+            hooks.setdefault(p.get("_opencode_request_id") or e.get("id"), {
+                "t": t, "ws": e.get("workspace_id"), "agent": agent, "session": session,
+                "cwd": p.get("cwd"), "length": p.get("prompt_length")})
+    out = list(hooks.values())
+    waiting = defaultdict(list)
+    for h in sorted(out, key=lambda h: h["t"]):
+        waiting[h["ws"]].append(h)
+    for p in plain:
+        queue = waiting[p["ws"]]
+        match = next((h for h in queue if abs(h["t"] - p["t"]) <= 5), None)
+        if match:
+            queue.remove(match)
+        else:
+            out.append(p)
+    # workstream times are whole seconds, so compare whole seconds.
+    out += [{"t": i["t"], "ws": None, "agent": i["agent"], "session": i["session"], "cwd": i["cwd"],
+             "length": i.get("length")}
+            for i in workstream if i["kind"] == "userPrompt" and (log_start is None or i["t"] < int(log_start))]
+    return sorted(out, key=lambda p: p["t"])
+
+
+def _requests(events, workstream):
+    """Permission requests, plans and questions, keyed by request id, with any answer time."""
+    asks: dict = {}
+    for i in workstream:
+        if "request" in i:
+            key = i["request_id"] or (i["t"], i["session"])
+            asks[key] = {"t": i["t"], "kind": i["request"], "answered": i.get("resolved")}
+    replies = {}
+    for t, e in events:
+        p = e["payload"]
+        if e["name"] == "feed.item.resolved":
+            replies.setdefault(p.get("params", {}).get("request_id"), t)
+            continue
+        kind, rid = ASKS.get(p.get("hook_event_name")), p.get("_opencode_request_id")
+        if not kind or not rid:
+            continue
+        ask = asks.setdefault(rid, {"t": t, "kind": kind, "answered": None})
+        if p.get("phase", "received") == "received":
+            ask["t"] = t if ask["t"] > t or ask["t"] == int(t) else ask["t"]  # prefer the finer clock
+        elif p.get("result", {}).get("status") == "resolved":
+            ask["answered"] = min(ask["answered"] or t, t)
+    for rid, ask in asks.items():
+        if ask["answered"] is None and rid in replies:
+            ask["answered"] = replies[rid]
+    return sorted(asks.values(), key=lambda a: a["t"])
+
+
+def _project(cwd: str, cache: dict) -> tuple[str, str]:
+    """(key, name): the enclosing git repository if there is one, otherwise the folder."""
+    if cwd not in cache:
+        home, folder = Path.home(), Path(cwd)
+        root = folder
+        try:
+            for parent in (folder, *folder.parents):
+                if parent == home or parent == parent.parent:
+                    break
+                git = parent / ".git"
+                if git.exists():
+                    root = parent
+                    # In a linked worktree, .git is a file: "gitdir: <repository>/.git/worktrees/<name>"
+                    main, found, _ = git.read_text().partition("/.git/worktrees/") if git.is_file() else ("", "", "")
+                    if found and main.startswith("gitdir: /"):
+                        root = Path(main[len("gitdir: "):])
+                    break
+        except (OSError, ValueError):
+            pass  # a folder we may not look into still has a name
+        cache[cwd] = (str(root), "Home folder" if root == home else root.name or "/")
+    return cache[cwd]
+
+
+def _alias(i: int) -> str:
+    return "Project " + (chr(65 + i) if i < 26 else str(i + 1))
+
+
+# Personality. First match wins. The README lists the same rules in the same order.
+
+PERSONALITIES = [
+    ("night-shift", "The Night Shift", "30% or more of your prompts came between 10 pm and 5 am",
+     lambda f: f["prompts"] >= 20 and f["night"] >= 0.30),
+    ("air-traffic", "The Air Traffic Controller", "10 or more workspaces open at once",
+     lambda f: f["peak"] >= 10),
+    ("talent-agent", "The Talent Agent", "3 or more different agents on the payroll",
+     lambda f: f["agents"] >= 3),
+    ("deep-diver", "The Deep Diver", "a focus block of 90 minutes or more",
+     lambda f: f["block"] >= 5400),
+    ("channel-surfer", "The Channel Surfer", "20 or more workspace switches per hour of focus",
+     lambda f: f["focus"] >= 3600 and f["switches"] * 3600 / f["focus"] >= 20),
+    ("conversationalist", "The Conversationalist", "25 or more prompts a day on the days you prompted",
+     lambda f: f["prompt_days"] >= 3 and f["prompts"] / f["prompt_days"] >= 25),
+    ("minimalist", "The Minimalist", "never more than 2 workspaces open at once",
+     lambda f: 1 <= f["peak"] <= 2),
+    ("regular", "The Regular", "none of the extreme patterns, which is a pattern", lambda f: True),
+]
+
+
+def bounds(year: int, month: Optional[int]) -> tuple[float, float]:
+    start = datetime(year, month or 1, 1)
+    end = datetime(year + 1, 1, 1) if month in (None, 12) else datetime(year, month + 1, 1)
+    return start.timestamp(), end.timestamp()
+
+
+def default_year(now: float) -> int:
+    """This year, except in January, when last year is the one people want to see."""
+    today = datetime.fromtimestamp(now)
+    if today.month == 1:
+        files = sources.own_logs("events") + sources.cmux_logs() + [paths.cmux_dir() / "workstream.jsonl"]
+        starts = [t for t in map(sources.first_time, files) if t is not None]
+        if starts and min(starts) < datetime(today.year, 1, 1).timestamp():
+            return today.year - 1
+    return today.year
+
+
+def build(year: Optional[int] = None, month: Optional[int] = None, share: bool = False,
+          now: Optional[float] = None) -> dict:
+    now = time.time() if now is None else now
+    year = year or default_year(now)
+    start, end = bounds(year, month)
+    warnings = sources.Warnings()
+
+    # One pass over the events. Tool calls are most of the volume, so only their effect is kept.
+    events, workspaces, sessions = [], {}, {}
+    log_start = log_end = None
+    seen_from = seen_to = None
+
+    def saw_session(agent, session, t, days=()):
+        if not session:
+            return
+        s = sessions.setdefault(session, {"agent": agent, "times": [t, t]})
+        s["agent"] = s["agent"] or agent
+        s["times"] = [min(s["times"][0], t), max(s["times"][1], t)]
+
+    own = sources.own_logs("events")
+    for t, e in sources.read_events(own + sources.cmux_logs(), warnings):
+        log_start = t if log_start is None else min(log_start, t)
+        log_end = t if log_end is None else max(log_end, t)
+        # A day either side keeps spans that cross the edge whole until they are clipped.
+        if not start - 86400 <= t < end + 86400:
+            continue
+        p = e["payload"]
+        if start <= t < end:
+            seen_from = t if seen_from is None else min(seen_from, t)
+            seen_to = t if seen_to is None else max(seen_to, t)
+            if e.get("workspace_id"):
+                workspaces.setdefault(e["workspace_id"], t)
+            if p.get("session_id"):
+                saw_session(*sources.decode_session(p["session_id"], p.get("_source") or ""), t)
+        if (e["name"] in HUMAN or e["name"].startswith(("window.", "workspace."))
+                or p.get("hook_event_name") in ASKS or p.get("hook_event_name") == "UserPromptSubmit"
+                or not events or events[-1][1].get("boot_id") != e.get("boot_id")):
+            events.append((t, e))
+        else:
+            tail = (t, {"name": "", "boot_id": e.get("boot_id"), "payload": {}})
+            if events[-1][1]["name"] == "":
+                events[-1] = tail  # keep only the newest filler: it marks how long the boot lived
+            else:
+                events.append(tail)
+    events.sort(key=lambda pair: (pair[0], pair[1].get("seq") or 0))
+
+    workstream = sources.read_workstream(warnings)
+    snapshots = sorted(((t, r) for path in sources.own_logs("workspaces")
+                        for r in sources.read_jsonl(path, warnings)
+                        for t in [sources.parse_ts(r.get("t"))] if t is not None), key=lambda x: x[0])
+    last_tick = sources.parse_ts(paths.read_json(paths.data_dir() / "poller-state.json").get("last_tick"))
+    inside = lambda t: t is not None and start <= t < end
+    stats: dict = {}
+
+    def dated(key, first, last, **values):
+        stats[key] = dict(values, **{"from": local_day(first), "to": local_day(last)})
+
+    # Workspaces, peak, switches
+    for t, r in snapshots:
+        if inside(t):
+            for w in r.get("open") or []:
+                if isinstance(w, dict) and w.get("id"):
+                    workspaces.setdefault(w["id"], t)
+    in_range = [(t, e) for t, e in events if inside(t)]
+    shots = [(t, r) for t, r in snapshots if inside(t)]
+    times = [t for t in (seen_from, seen_to) if t is not None] + [t for t, _ in shots]
+    peak = 0
+    if times:
+        first, last = min(times), max(times)
+        if workspaces:
+            created = sum(e["name"] == "workspace.created" for _, e in in_range)
+            dated("workspaces", first, last, count=len(workspaces), created=created)
+        peak, when = _peak(in_range, shots)
+        if peak:
+            dated("peak_open", first, last, count=peak, at=iso(when))
+        switches = [t for t, e in in_range if e["name"] == "workspace.selected"
+                    and e["payload"].get("previous_workspace_id") not in (None, e.get("workspace_id"))]
+        if switches:
+            dated("switches", first, last, count=len(switches))
+
+    # Focus
+    focus = [(max(a, start), min(b, end)) for a, b in _focus_spans(events, snapshots, last_tick)
+             if b > start and a < end]
+    focus_total = sum(b - a for a, b in focus)
+    cells = [[0.0] * 24 for _ in range(7)]
+    focus_days: Counter = Counter()
+    for a, b in _split_hours(focus):
+        here = datetime.fromtimestamp(a)
+        cells[here.weekday()][here.hour] += b - a
+        focus_days[here.strftime("%Y-%m-%d")] += b - a
+    longest = 0
+    if focus_total >= 60:
+        dated("focus", first, last, seconds=round(focus_total), days=len(focus_days),
+              by_day={d: round(n) for d, n in sorted(focus_days.items())})
+        blocks = _merge(focus, BRIDGE)
+        begins = [a for a, _ in focus]
+        sized = []
+        for a, b in blocks:
+            inner = focus[bisect.bisect_left(begins, a):bisect.bisect_right(begins, b)]
+            sized.append((sum(y - x for x, y in inner), a, b))
+        longest, a, b = max(sized, key=lambda s: s[0])
+        dated("longest_block", first, last, seconds=round(longest), start=iso(a), end=iso(b), blocks=len(blocks))
+
+    # Prompts and requests
+    prompts = [p for p in _prompts(events, workstream, log_start) if inside(p["t"])]
+    prompt_days = Counter(local_day(p["t"]) for p in prompts)
+    history = [i["t"] for i in workstream if inside(i["t"])]
+    known = times + history
+    if prompts:
+        lengths = [p["length"] for p in prompts if isinstance(p.get("length"), int)]
+        dated("prompts", min(known), max(known), count=len(prompts), active_days=len(prompt_days),
+              by_day=dict(sorted(prompt_days.items())),
+              **({"longest_characters": max(lengths)} if lengths else {}))
+    asks = [a for a in _requests(events, workstream) if inside(a["t"])]
+    if asks:
+        waits = [max(0.0, a["answered"] - a["t"]) for a in asks if a["answered"] is not None]
+        dated("requests", min(known), max(known), count=len(asks), answered=len(waits),
+              kinds=dict(Counter(a["kind"] for a in asks)),
+              **({"median_seconds": round(median(waits), 1)} if waits else {}))
+
+    # When: focus if there is an hour of it, otherwise prompts
+    if focus_total >= 3600 or (focus_total >= 60 and not prompts):
+        dated("heatmap", first, last, unit="focus_seconds", cells=[[round(c) for c in row] for row in cells])
+    elif prompts:
+        cells = [[0] * 24 for _ in range(7)]
+        for p in prompts:
+            here = datetime.fromtimestamp(p["t"])
+            cells[here.weekday()][here.hour] += 1
+        dated("heatmap", min(known), max(known), unit="prompts", cells=cells)
+    ranking = prompt_days or (focus_days if "focus" in stats else None)
+    if ranking:
+        # Most prompts wins, then most focus, then the earlier day.
+        day = min(ranking, key=lambda d: (-ranking[d], -focus_days[d], d))
+        span = (min(known), max(known)) if prompt_days else (first, last)
+        dated("busiest_day", *span, day=day, prompts=prompt_days[day], focus_seconds=round(focus_days[day]))
+
+    # Projects
+    cache: dict = {}
+    tally, names = Counter(), {}
+    for p in prompts:
+        if p.get("cwd"):
+            key, name = _project(p["cwd"], cache)
+            tally[key] += 1
+            names[key] = name
+    unit = "prompts"
+    if not tally:
+        unit = "visits"
+        for _, e in in_range:
+            if e["name"] == "workspace.selected" and e["payload"].get("cwd"):
+                key, name = _project(e["payload"]["cwd"], cache)
+                tally[key] += 1
+                names[key] = name
+    if tally:
+        top = sorted(tally.items(), key=lambda kv: (-kv[1], names[kv[0]].lower(), kv[0]))
+        span = (min(known), max(known)) if unit == "prompts" else (first, last)
+        dated("projects", *span, unit=unit, total=len(tally), list=[
+            {"name": _alias(i) if share else names[key], "count": n} for i, (key, n) in enumerate(top[:5])])
+
+    # Agents and tokens
+    for i in workstream:
+        if inside(i["t"]):
+            saw_session(i["agent"], i["session"], i["t"])
+    for h in sources.read_hook_sessions():
+        if h["last"] >= start and h["first"] < end:
+            saw_session(h["agent"], h["session"], min(max(h["first"], start), end - 1))
+    messages: dict = {}  # one entry per message id, however many places it turns up in
+    for path in sources.own_logs("sessions"):
+        for r in sources.read_jsonl(path, warnings):
+            f, l, sid = r.get("first"), r.get("last"), r.get("session")
+            if not isinstance(f, (int, float)) or not isinstance(l, (int, float)) or not isinstance(sid, str):
+                continue
+            if l >= start and f < end:
+                saw_session(r.get("agent"), sid, min(max(f, start), end - 1))
+            for mid, day, model, *counts in r.get("messages") or []:
+                if mid not in messages or counts[1] > messages[mid][3][1]:
+                    messages[mid] = (sid, day, model, counts)
+    if sessions:
+        spans = [t for s in sessions.values() for t in s["times"]]
+        by_agent, talk = Counter(s["agent"] or "unknown" for s in sessions.values()), Counter()
+        for p in prompts:
+            talk[p.get("agent") or "unknown"] += 1
+        agents = {"sessions": len(sessions), "list": [
+            {"agent": a, "sessions": n, "prompts": talk[a]} for a, n in by_agent.most_common()]}
+        for mid, message in sources.read_tokens(set(sessions)).items():
+            if mid not in messages or message[3][1] > messages[mid][3][1]:
+                messages[mid] = message
+        lo, hi = local_day(start), local_day(end - 1)
+        sums, models, token_days = [0, 0, 0, 0], Counter(), []
+        for _, day, model, counts in messages.values():
+            if lo <= day <= hi:
+                sums = [a + b for a, b in zip(sums, counts)]
+                models[model] += counts[1]
+                token_days.append(day)
+        if sums[1]:
+            agents["tokens"] = {"output": sums[1], "input": sums[0], "cache_read": sums[2], "cache_write": sums[3],
+                                "from": min(token_days), "to": max(token_days),
+                                "models": [{"model": m, "output": n} for m, n in models.most_common(3)]}
+        dated("agents", min(spans), max(spans), **agents)
+
+    if stats:
+        night = sum(datetime.fromtimestamp(p["t"]).hour in (22, 23, 0, 1, 2, 3, 4) for p in prompts)
+        facts = {"prompts": len(prompts), "night": night / len(prompts) if prompts else 0, "peak": peak,
+                 "agents": len(stats.get("agents", {}).get("list", [])), "block": longest, "focus": focus_total,
+                 "switches": stats.get("switches", {}).get("count", 0), "prompt_days": len(prompt_days)}
+        key, name, rule, _ = next(p for p in PERSONALITIES if p[3](facts))
+        stats["personality"] = {"key": key, "name": name, "rule": rule}
+
+    found = [s[k] for s in stats.values() for k in ("from", "to") if k in s]
+    covered = None
+    if found:
+        a, b = min(found), max(found)
+        days = (datetime.fromisoformat(b) - datetime.fromisoformat(a)) // timedelta(days=1) + 1
+        covered = {"from": a, "to": b, "days": days}
+    gaps = [{"from": r["from"], "to": r["to"]} for r in sources.read_jsonl(paths.data_dir() / "gaps.jsonl", warnings)
+            if inside(sources.parse_ts(r.get("from"))) and isinstance(r.get("to"), str)]
+    return {"schema_version": SCHEMA_VERSION, "tool_version": __version__, "generated_at": iso(now),
+            "sample": False, "names_hidden": share, "requested": {"year": year, "month": month},
+            "range": covered, "stats": stats, "gaps": gaps,
+            "sources": {"collector": bool(snapshots) or any(p.exists() for p in own),
+                        "event_log": log_start is not None, "workstream": bool(workstream)},
+            "warnings": {"malformed_lines": warnings.malformed, "unreadable_files": warnings.unreadable}}

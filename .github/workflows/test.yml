@@ -1,0 +1,25 @@
+name: test
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.9", "3.15"]  # the oldest and newest supported
+    env:
+      UV_PYTHON: ${{ matrix.python }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: Tests
+        run: uv run --no-project python -m unittest discover -s tests -t .
+        env:
+          PYTHONPATH: src
+      - name: The built package, as a new user
+        run: PYTHON_VERSION=${{ matrix.python }} scripts/new_user_test.sh --no-launchd

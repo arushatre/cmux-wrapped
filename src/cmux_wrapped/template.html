@@ -1,0 +1,531 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; img-src data: blob:">
+<meta name="robots" content="noindex">
+<title>cmux Wrapped</title>
+<style>
+@font-face { font-family: "Pane Display"; src: url(data:font/woff2;base64,__DISPLAY_FONT__) format("woff2"); }
+@font-face { font-family: "Pane Text"; src: url(data:font/woff2;base64,__TEXT_FONT__) format("woff2"); }
+:root { --ease: cubic-bezier(.2,.8,.2,1); --bar: 76px; }
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; overflow: hidden; background: #1A1026; }
+body { font: 18px/1.4 "Pane Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+#stage { position: fixed; inset: 0; touch-action: pan-y; }
+.card {
+  position: absolute; inset: 0; background: var(--ground); color: var(--ink);
+  display: grid; grid-template: minmax(0, 1fr) / minmax(0, 46fr) minmax(0, 54fr);
+}
+.card::selection, .card *::selection { background: var(--ink); color: var(--ground); }
+.words {
+  display: flex; flex-direction: column; min-width: 0; min-height: 0;
+  padding: 64px 40px calc(var(--bar) + 12px) max(40px, 5vw); overflow-y: auto; scrollbar-width: none;
+}
+@media (min-aspect-ratio: 1001/1000) { .words > :first-child { margin-top: auto; } .words > :last-child { margin-bottom: auto; } }
+h1 { font: inherit; }
+.lead, .tail { display: block; font-size: clamp(22px, 2.5vw, 38px); line-height: 1.12; text-wrap: balance; }
+.big {
+  display: block; font-family: "Pane Display", system-ui, sans-serif; line-height: .92;
+  margin: .06em 0 0 -.04em;
+}
+.big span { display: block; white-space: nowrap; }
+.quip { margin-top: 28px; font-size: clamp(17px, 1.45vw, 22px); max-width: 34ch; text-wrap: pretty; }
+.fine { margin-top: 28px; font-size: 15px; line-height: 1.45; max-width: 52ch; text-wrap: pretty; }
+.fine b { font-weight: inherit; display: block; }
+.chart { position: relative; min-height: 0; min-width: 0; overflow: hidden; }
+.chart svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+svg text { font-family: "Pane Text", system-ui, sans-serif; }
+svg text.d { font-family: "Pane Display", system-ui, sans-serif; }
+
+/* The one authored move: the next card splits in like a new pane, and its panes settle. */
+.enter { animation: split .52s var(--ease) both; z-index: 1; }
+.enter.back { animation-name: split-back; }
+.leave { animation: shove .52s var(--ease) both; }
+.leave.back { animation-name: shove-back; }
+@keyframes split { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0); } }
+@keyframes split-back { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+@keyframes shove { to { transform: translateX(-24%); } }
+@keyframes shove-back { to { transform: translateX(24%); } }
+.enter rect { transform-box: fill-box; transform-origin: var(--o, 0 100%); animation: grow .6s var(--ease) both; animation-delay: calc(.12s + var(--i) * .45s); }
+@keyframes grow { from { transform: scale(var(--sx, 0), var(--sy, 0)); } }
+
+.top { position: fixed; z-index: 3; top: 0; left: 0; width: 46vw; display: flex; gap: 4px; padding: 14px 20px 0 max(40px, 5vw); color: var(--ink); }
+.top button { flex: 1; height: 24px; padding: 9px 0; border: 0; background: none; cursor: pointer; color: inherit; border-radius: 4px; }
+.top button::before { content: ""; display: block; height: 6px; border-radius: 2px; border: 1.5px solid currentColor; }
+.top button.done::before { background: currentColor; }
+.bar { position: fixed; z-index: 3; left: 0; bottom: 0; width: 46vw; padding: 12px 8px 20px max(40px, 5vw); display: flex; align-items: center; gap: 8px; color: var(--ink); background: var(--ground); }
+.bar button, .bar label { font: inherit; font-size: 15px; min-height: 44px; border-radius: 8px; cursor: pointer; }
+.bar button { white-space: nowrap; color: var(--ink); background: none; border: 1.5px solid currentColor; padding: 0 14px; display: inline-flex; align-items: center; justify-content: center; transition: background .15s, color .15s; }
+.bar button.go { background: var(--ink); color: var(--ground); border-color: var(--ink); }
+@media (hover: hover) { .bar button:not(.go):not(:disabled):hover { background: var(--ink); color: var(--ground); } }
+.bar button:disabled { border-style: dashed; cursor: default; }
+.bar svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.bar label { display: inline-flex; align-items: center; gap: 8px; padding: 0 6px; }
+.bar input { width: 18px; height: 18px; accent-color: var(--ink); }
+[hidden] { display: none !important; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.sample { align-self: flex-start; background: var(--ink); color: var(--ground); font-size: 14px; line-height: 1.2; padding: 6px 10px; border-radius: 6px; margin-bottom: 20px; }
+#tip { position: fixed; z-index: 5; background: #1A1026; color: #F1EDFA; font-size: 14px; padding: 6px 10px; border-radius: 6px; pointer-events: none; white-space: nowrap; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (max-aspect-ratio: 1/1) {
+  .card { grid-template: minmax(0, auto) minmax(140px, 1fr) / 100%; padding-bottom: var(--bar); }
+  .words { padding: 48px 22px 18px; }
+  .lead, .tail { font-size: clamp(20px, 5.6vw, 34px); }
+  .quip { margin-top: 12px; font-size: clamp(16px, 4.2vw, 22px); }
+  .fine { margin-top: 10px; font-size: 13px; }
+  .bar { width: 100%; padding: 12px 16px max(14px, env(safe-area-inset-bottom)); }
+  .bar label { font-size: 13px; line-height: 1.15; }
+  .top { width: 100%; padding: 14px 16px 0; }
+  .sample { margin-bottom: 10px; font-size: 13px; padding: 4px 8px; }
+}
+@media (max-height: 560px) and (min-aspect-ratio: 1/1) {
+  .words { padding: 44px 12px calc(var(--bar) + 8px) 20px; } .quip, .fine { margin-top: 10px; } .fine { font-size: 13px; }
+  .top { padding-left: 20px; } .bar { padding: 10px 8px 12px 20px; } .bar button { padding: 0 10px; } :root { --bar: 66px; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="top" id="top" role="group" aria-label="Cards"></div>
+<main id="stage"></main>
+<div class="bar" id="bar">
+  <button id="prev" aria-label="Previous card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5l-7 7 7 7"/></svg></button>
+  <button id="next" aria-label="Next card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5l7 7-7 7"/></svg></button>
+  <button id="save" class="go">Save image</button>
+  <label id="names" hidden><input type="checkbox"> Names in image</label>
+</div>
+<div id="tip" hidden></div>
+<div class="sr" id="live" aria-live="polite"></div>
+<noscript><p style="color:#F1EDFA;padding:40px">This deck needs JavaScript. It runs entirely in this file and contacts nothing.</p></noscript>
+<script id="stats" type="application/json">__STATS__</script>
+<script>
+"use strict";
+const DATA = JSON.parse(document.getElementById("stats").textContent);
+const S = DATA.stats;
+const INK = "#1A1026", CHALK = "#F1EDFA", VER = "#F2553D", MAR = "#F8B62D", ORC = "#F4A3C7", VIR = "#0A6654", ULT = "#2B3DC4";
+const $ = (id) => document.getElementById(id);
+
+/* ---------- Words ---------- */
+const num = (n) => n.toLocaleString("en-US");
+const plural = (n, one, many) => n === 1 ? one : many || one + "s";
+const short = (n) => {
+  for (const [size, unit] of [[1e9, "B"], [1e6, "M"], [1e3, "K"]])
+    if (n >= size) return (n / size >= 100 ? Math.round(n / size) : (n / size).toFixed(1).replace(/\.0$/, "")) + unit;
+  return String(n);
+};
+const span = (sec) => {
+  const m = Math.round(sec / 60), h = Math.floor(m / 60);
+  return m < 1 ? Math.round(sec) + "s" : h ? h + "h" + (m % 60 ? " " + m % 60 + "m" : "") : m + "m";
+};
+const wait = (sec) => sec < 60 ? (sec < 10 ? +sec.toFixed(1) : Math.round(sec)) + "s" : span(sec);
+const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
+const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const ymd = (s) => s.split("-").map(Number);
+const dayNo = (s) => { const [y, m, d] = ymd(s); return Date.UTC(y, m - 1, d) / 864e5; };
+const fromNo = (n) => new Date(n * 864e5).toISOString().slice(0, 10);
+const weekday = (s) => (new Date(dayNo(s) * 864e5).getUTCDay() + 6) % 7;
+const date = (s, year = true) => { const [y, m, d] = ymd(s); return d + " " + MONTHS[m - 1] + (year ? " " + y : ""); };
+const range = (r) => r.from === r.to ? date(r.from)
+  : r.from.slice(0, 7) === r.to.slice(0, 7) ? ymd(r.from)[2] + "\u2013" + date(r.to)
+  : date(r.from, r.from.slice(0, 4) !== r.to.slice(0, 4)) + " \u2013 " + date(r.to);
+const clock = (h) => (h % 12 || 12) + (h % 24 < 12 ? " am" : " pm");
+const time = (iso) => { const d = new Date(iso); return (d.getHours() % 12 || 12) + ":" + String(d.getMinutes()).padStart(2, "0") + (d.getHours() < 12 ? " am" : " pm"); };
+const AGENTS = { claude: "Claude Code", codex: "Codex", pi: "Pi", amp: "Amp", cursor: "Cursor", opencode: "OpenCode", gemini: "Gemini", grok: "Grok", "hermes-agent": "Hermes Agent", copilot: "Copilot", codebuddy: "CodeBuddy", factory: "Factory", qoder: "Qoder", unknown: "Unnamed agent" };
+const agentName = (a) => AGENTS[a] || a;
+const pick = (n, steps) => steps.find(([limit]) => n < limit)[1];
+const ALL = Infinity;
+const topDay = (byDay, fmt) => { const [d, v] = Object.entries(byDay).reduce((a, b) => b[1] > a[1] ? b : a); return date(d) + ", with " + fmt(v); };
+
+/* ---------- Panes: a chart is a list of rects and texts, drawn as SVG or on a canvas ---------- */
+const rect = (x, y, w, h, fill, extra) => ({ x, y, w: Math.max(w, 0), h: Math.max(h, 0), fill, ...extra });
+const label = (x, y, size, text, fill, extra) => ({ x, y, size, text: String(text), fill, ...extra });
+
+/* n panes of nearly equal area, made by splitting the longer side again and again. */
+function mosaic(n, w, h, colors, gap = 5) {
+  const out = [];
+  (function split(n, x, y, w, h, depth) {
+    if (n <= 1) { out.push(rect(x + gap / 2, y + gap / 2, w - gap, h - gap, colors[(out.length * 2 + depth) % colors.length])); return; }
+    const a = Math.max(1, Math.floor(n * [.5, .38, .6][depth % 3]));
+    if (w > h) { split(a, x, y, w * a / n, h, depth + 1); split(n - a, x + w * a / n, y, w * (n - a) / n, h, depth + 1); }
+    else { split(a, x, y, w, h * a / n, depth + 1); split(n - a, x, y + h * a / n, w, h * (n - a) / n, depth + 1); }
+  })(n, 0, 0, w, h, 0);
+  return out;
+}
+/* Each new pane takes half of the last one, the way real splits go. */
+function dwindle(n, w, h, colors, ground) {
+  const out = []; let x = 0, y = 0, across = w > h;
+  for (let i = 0; i < n; i++) {
+    const last = i === n - 1, pw = across && !last ? w / 2 : w, ph = !across && !last ? h / 2 : h;
+    const g = Math.min(6, Math.min(pw, ph) * .18);
+    out.push(rect(x + g / 2, y + g / 2, pw - g, ph - g, colors[i % colors.length], { tip: "Workspace " + (i + 1) }));
+    if (Math.min(pw, ph) > 40) out.push(label(x + g / 2 + 12, y + g / 2 + Math.min(30, ph * .5 + 8), Math.min(22, ph * .4), i + 1, colors[i % colors.length] === INK ? CHALK : colors[i % colors.length] === ULT || colors[i % colors.length] === VIR ? CHALK : INK));
+    if (across) { x += w / 2; w /= 2; } else { y += h / 2; h /= 2; }
+    across = !across;
+  }
+  return out;
+}
+/* One block per thing. Past `cap` blocks each one stands for several, and the card says so. */
+const per = (n, cap) => { for (const k of [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 1e4]) if (n / k <= cap) return k; return Math.ceil(n / cap); };
+const each = (shape, n, cap, one, many) => { const k = per(n, cap); return "Each " + shape + " is " + (k > 1 ? k + " " + (many || one + "s") : "one " + one) + "."; };
+function waffle(count, w, h, fill) {
+  const pad = Math.min(w, h) * .07, W = w - pad * 2, H = h - pad * 2;
+  let cols = 1;
+  while (Math.ceil(count / cols) * (W / cols) > H) cols++;
+  const c = W / cols, g = Math.max(1, c * .16);
+  return Array.from({ length: count }, (_, i) => rect(pad + i % cols * c + g / 2, pad + Math.floor(i / cols) * c + g / 2, c - g, c - g, fill(i), { r: c * .1 }));
+}
+/* Colour for block i, alternating each time the prompts reach a new day. */
+function dayColors(byDay, k, a, b) {
+  const ends = []; let sum = 0;
+  for (const n of Object.values(byDay)) ends.push(sum += n);
+  return (i) => (ends.findIndex((e) => i * k < e) % 2 ? b : a);
+}
+function stripes(n, w, h, a, b) {
+  const s = w / n;
+  return Array.from({ length: n }, (_, i) => rect(i * s, 0, s, h, i % 2 ? a : b, { up: 1 }));
+}
+/* Bars per day, or per week once days would be slivers. */
+function dayBars(byDay, r, w, h, fill, ink, fmt) {
+  const a = dayNo(r.from), b = dayNo(r.to), step = b - a > 62 ? 7 : 1, n = Math.floor((b - a) / step) + 1;
+  const sums = Array(n).fill(0);
+  for (const [d, v] of Object.entries(byDay)) { const i = Math.floor((dayNo(d) - a) / step); if (i >= 0 && i < n) sums[i] += v; }
+  const max = Math.max(...sums), top = h * .1, foot = Math.max(46, h * .09), side = w * .06, W = w - side * 2, H = h - top - foot, c = W / n, g = Math.min(8, c * .2);
+  const fs = Math.max(14, Math.min(34, w * .034)), out = [rect(side, h - foot, W, 2, ink, { flat: 1 })];
+  sums.forEach((v, i) => {
+    const bh = v / max * H, tip = (step === 7 ? "Week of " : "") + date(fromNo(a + i * step)) + ": " + fmt(v);
+    if (v) out.push(rect(side + i * c + g / 2, h - foot - bh, c - g, bh, fill, { r: Math.min(4, c / 4), up: 1, tip }));
+    if (v && v === max) out.push(label(Math.min(Math.max(side + (i + .5) * c, side + fs * 2), w - side - fs * 2), Math.max(fs, h - foot - bh - fs * .5), fs, fmt(v), ink, { anchor: "middle" }));
+  });
+  out.push(label(side, h - foot + fs * 1.35, fs, date(r.from, false), ink));
+  if (n > 1) out.push(label(w - side, h - foot + fs * 1.35, fs, date(r.to, false), ink, { anchor: "end" }));
+  return out;
+}
+function dayStrip(startIso, endIso, w, h, on, off, ink) {
+  const s = new Date(startIso), e = new Date(endIso), from = s.getHours() + s.getMinutes() / 60 + s.getSeconds() / 3600, to = from + (e - s) / 36e5;
+  const fs = Math.max(13, Math.min(32, h * .029)), left = fs * 4.6, pad = h * .04, c = (h - pad * 2) / 24, g = Math.min(5, c * .16), out = [];
+  for (let i = 0; i < 24; i++) {
+    const y = pad + i * c;
+    out.push(rect(left, y + g / 2, w - left, c - g, off, { flat: 1 }));
+    if (i % 3 === 0) out.push(label(left - fs * .7, y + c / 2 + fs * .35, fs, clock(i), ink, { anchor: "end" }));
+    for (const day of [0, 24]) {
+      const a = Math.max(from, i + day), b = Math.min(to, i + 1 + day);
+      if (b > a) out.push(rect(left + (w - left) * (a - i - day), y + g / 2, (w - left) * (b - a), c - g, on, { side: 1, tip: time(startIso) + " to " + time(endIso) }));
+    }
+  }
+  return out;
+}
+const mix = (a, b, t) => "#" + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, "0")).join("");
+function heatmap(H, w, h, ground, hot, ink) {
+  const max = Math.max(...H.cells.flat()), fs = Math.max(13, Math.min(32, h * .029)), left = fs * 4.4, top = fs * 2.8, right = fs, foot = fs * .8;
+  const cw = (w - left - right) / 7, ch = (h - top - foot) / 24, g = Math.min(5, ch * .16), out = [];
+  for (let d = 0; d < 7; d++) {
+    out.push(label(left + (d + .5) * cw, top - fs * .7, fs, DAYS[d].slice(0, 3), ink, { anchor: "middle" }));
+    for (let hr = 0; hr < 24; hr++) {
+      const v = H.cells[d][hr];
+      out.push(rect(left + d * cw + g / 2, top + hr * ch + g / 2, cw - g, ch - g, v ? mix(ground, hot, .28 + .72 * Math.sqrt(v / max)) : mix(ground, "#ffffff", .07),
+        { r: 3, flat: v ? 0 : 1, tip: DAYS[d] + " " + clock(hr) + ": " + (H.unit === "prompts" ? num(v) + plural(v, " prompt") : v ? span(v) : "nothing") }));
+    }
+  }
+  for (let hr = 0; hr < 24; hr += 3) out.push(label(left - fs * .7, top + (hr + .5) * ch + fs * .35, fs, clock(hr), ink, { anchor: "end" }));
+  return out;
+}
+/* A calendar with one square per day. Bigger square, bigger day. */
+function calendar(values, r, w, h, fill, best, day, ink, faint, fmt) {
+  const a = dayNo(r.from) - weekday(r.from), weeks = Math.ceil((dayNo(r.to) - a + 1) / 7), wide = Math.min(w / weeks, h / 7) > Math.min(w / 7, h / (weeks + 1));
+  const fs = Math.max(13, Math.min(32, w * .032)), pad = w * .05, cols = wide ? weeks : 7, rows = wide ? 7 : weeks;
+  const head = wide ? 0 : fs * 2, side0 = wide ? fs * 3 : 0, c = Math.min((w - pad * 2 - side0) / cols, (h - pad * 2 - head) / rows), x0 = side0 + (w - side0 - c * cols) / 2, y0 = pad + head + Math.max(0, (h - pad * 2 - head - c * rows) / 2), max = Math.max(...Object.values(values)), out = [];
+  DAYS.forEach((d, i) => out.push(wide ? label(x0 - fs * .8, y0 + (i + .5) * c + fs * .35, fs, d.slice(0, 3), ink, { anchor: "end" }) : label(x0 + (i + .5) * c, y0 - fs * .6, fs, d.slice(0, 3), ink, { anchor: "middle" })));
+  for (let n = dayNo(r.from); n <= dayNo(r.to); n++) {
+    const s = fromNo(n), i = n - a, col = wide ? Math.floor(i / 7) : i % 7, row = wide ? i % 7 : Math.floor(i / 7), v = values[s] || 0;
+    const side = v ? c * (.2 + .74 * Math.sqrt(v / max)) : c * .1, x = x0 + (col + .5) * c - side / 2, y = y0 + (row + .5) * c - side / 2;
+    out.push(rect(x, y, side, side, s === day ? best : v ? fill : faint, { r: side * .08, mid: 1, tip: date(s) + ": " + fmt(v) }));
+  }
+  return out;
+}
+function rows(list, w, h, fill, ink, onFill) {
+  const pad = w * .06, c = Math.min((h - pad * 2) / list.length, h * .24), y0 = (h - c * list.length) / 2, max = Math.max(...list.map((l) => l.value));
+  const fs = Math.max(15, Math.min(34, c * .24, w * .05));
+  return list.flatMap((l, i) => {
+    const y = y0 + i * c, bw = Math.max(4, (w - pad * 2) * l.value / max), room = Math.floor((w - pad * 2 - fs * 6) / (fs * .56));
+    const name = l.name.length > room ? l.name.slice(0, room - 1) + "\u2026" : l.name;
+    return [label(pad, y + fs * 1.15, fs, name, ink), label(w - pad, y + fs * 1.15, fs, l.text, ink, { anchor: "end" }),
+      rect(pad, y + fs * 1.6, bw, Math.max(10, c - fs * 2.5), i ? fill : onFill, { r: 4, side: 1, tip: l.name + ": " + l.text })];
+  });
+}
+/* Panes whose areas are the shares, biggest first, each naming itself. */
+function shares(list, w, h, colors) {
+  const total = list.reduce((a, l) => a + l.value, 0), out = []; let y = 0;
+  list.forEach((l, i) => {
+    const ph = h * l.value / total, fill = colors[i % colors.length], on = [INK, ULT, VIR].includes(fill) ? CHALK : INK;
+    out.push(rect(3, y + 3, w - 6, ph - 6, fill, { side: 1, tip: l.name + ": " + l.text }));
+    const fs = Math.min(w * .062, ph * .5, 44);
+    if (fs >= 11) out.push(label(w * .05, y + ph / 2 + fs * .35, fs, l.name, on), label(w * .95, y + ph / 2 + fs * .35, fs, l.text, on, { anchor: "end" }));
+    y += ph;
+  });
+  return out;
+}
+
+/* ---------- Cards: null means there wasn't enough data, so the card is left out ---------- */
+const CARDS = [
+  () => ({ ground: VER, ink: INK, lead: "Some people close their tabs.", big: "You use cmux.", tail: "",
+    quip: DATA.range.days < 14 ? "It hasn\u2019t been long, but the panes have already started talking." : "Here is what the panes saw.",
+    fine: DATA.gaps.length ? "cmux\u2019s log rotated while the collector was off, so " + DATA.gaps.length + plural(DATA.gaps.length, " stretch is", " stretches are") + " missing." : "Everything here was counted on your Mac, from logs cmux already keeps.",
+    when: DATA.range, alt: "A pattern of panes", chart: (w, h) => mosaic(13, w, h, [INK, MAR, CHALK, ULT, ORC]) }),
+  (s = S.workspaces) => s && ({ ground: ULT, ink: CHALK, lead: "You worked in", big: num(s.count), tail: plural(s.count, "workspace"),
+    quip: pick(s.count, [[2, "One. Singular. Are you all right? Do you need us to open another?"], [8, "A sensible number. Your sidebar still fits on the screen."], [30, "Each one was going to be quick."], [100, "We\u2019d bet that three of them are called \u201ctest\u201d."], [ALL, "That isn\u2019t a sidebar. That\u2019s a phone book."]]),
+    unit: each("pane", s.count, 240, "workspace"), fine: "Counts every workspace that showed any activity.", when: s,
+    alt: "A field of panes for " + s.count + plural(s.count, " workspace"), chart: (w, h) => mosaic(Math.max(1, Math.round(s.count / per(s.count, 240))), w, h, [MAR, ORC, CHALK, VER]) }),
+  (s = S.peak_open) => s && s.count > 1 && ({ ground: MAR, ink: INK, lead: "At your peak you had", big: num(s.count), tail: "workspaces open at once",
+    quip: pick(s.count, [[4, "Restraint. We\u2019ve read about it."], [9, "Enough to lose one. Not enough to lose the one that matters."], [16, "Somewhere in there, an agent was waiting for a yes."], [ALL, "Your Mac would like a word. It will have to queue."]]),
+    unit: "Each new pane splits the last one in half.", fine: "Reached on " + date(isoDay(s.at)) + " at " + time(s.at) + ".", when: s,
+    alt: s.count + " panes, shrinking", chart: (w, h) => dwindle(Math.min(s.count, 40), w, h, [INK, ULT, VIR]) }),
+  (s = S.focus) => s && ({ ground: VIR, ink: CHALK, lead: "cmux had your attention for", big: span(s.seconds), tail: "across " + s.days + plural(s.days, " day"),
+    quip: pick(s.seconds, [[3600, "Short and sweet. The agents barely noticed you were gone."], [36e3, "The agents did the rest while you got a snack."], [36e4, "Enough time to learn the oboe. You chose panes."], [ALL, "At this point cmux should be paying you rent."]]),
+    fine: "Focus is time with a cmux window in front and you at the keyboard. Agents working alone don\u2019t count.", unit: "Each bar is one " + (dayNo(s.to) - dayNo(s.from) > 62 ? "week." : "day."), when: s,
+    alt: "Bars of focus time. The top day was " + topDay(s.by_day, span), chart: (w, h) => dayBars(s.by_day, s, w, h, MAR, CHALK, span) }),
+  (s = S.longest_block, away = s && (new Date(s.end) - new Date(s.start)) / 1000 - s.seconds) => s && s.seconds >= 300 && ({ ground: ORC, ink: INK, lead: "Your longest focus block was", big: span(s.seconds), tail: "",
+    quip: pick(s.seconds, [[1500, "Then something, somewhere, went ding."], [5400, "Nobody knows what you were doing, but it was clearly important."], [14400, "Your chair has filed a complaint."], [ALL, "Please drink some water. We\u2019ll wait."]]),
+    unit: date(isoDay(s.start)) + ", " + time(s.start) + " to " + time(s.end) + (away >= 60 ? ", minus " + span(away) + " in other apps." : "."), fine: "A look at another app for under 2 minutes doesn\u2019t end a block.", when: s,
+    alt: "The day hour by hour, with the block filled in", chart: (w, h) => dayStrip(s.start, s.end, w, h, ULT, mix(ORC, INK, .14), INK) }),
+  (s = S.heatmap) => { if (!s) return null;
+    let best = [0, 0]; s.cells.forEach((row, d) => row.forEach((v, hr) => { if (v > s.cells[best[0]][best[1]]) best = [d, hr]; }));
+    const [d, hr] = best;
+    return { ground: INK, ink: CHALK, lead: "You and cmux have a standing date,", big: DAYS[d], tail: "at " + clock(hr),
+      quip: hr < 5 ? "Most people are asleep. Your agents aren\u2019t, and apparently neither are you." : hr < 9 ? "Before breakfast. The agents respect you, or fear you." : hr < 18 ? "Office hours. How respectable." : "\u201cJust one more prompt\u201d has claimed another evening.",
+      unit: s.unit === "prompts" ? "Brighter means more prompts sent in that hour." : "Brighter means more focus time in that hour.", fine: "Your local time.", when: s,
+      alt: "Heatmap of activity by hour and weekday. The brightest hour is " + DAYS[d] + " at " + clock(hr), chart: (w, h) => heatmap(s, w, h, INK, MAR, CHALK) }; },
+  (s = S.busiest_day) => s && s.from !== s.to && ({ ground: CHALK, ink: INK, lead: "Your busiest day was", big: date(s.day, false),
+    tail: s.prompts ? num(s.prompts) + plural(s.prompts, " prompt") + (s.focus_seconds >= 60 ? " and " + span(s.focus_seconds) + " of focus" : "") : span(s.focus_seconds) + " of focus",
+    quip: "It was a " + DAYS[weekday(s.day)] + ". " + (weekday(s.day) > 4 ? "Weekends are a social construct." : "You had other plans that day. Allegedly."),
+    unit: "Each square is a day. A bigger square means more " + (s.prompts ? "prompts." : "focus time."), fine: "", when: s, alt: "Calendar with " + date(s.day) + " highlighted",
+    chart: (w, h) => calendar(s.prompts ? S.prompts.by_day : S.focus.by_day, s, w, h, ULT, VER, s.day, INK, mix(CHALK, INK, .22), s.prompts ? (v) => num(v) + plural(v, " prompt") : (v) => v ? span(v) : "nothing") }),
+  (s = S.switches) => s && s.count > 4 && ({ ground: VER, ink: INK, lead: "You switched workspace", big: num(s.count), tail: "times",
+    quip: pick(s.count, [[50, "Calm. Deliberate. Slightly suspicious."], [300, "Checking on the agents. Then checking on the agents you just checked on."], [2000, "What you call multitasking, the panes call being haunted."], [ALL, "The sidebar has applied for hazard pay."]]),
+    unit: each("stripe", s.count, 130, "switch", "switches"), fine: (S.focus && S.focus.seconds >= 3600 ? "That is " + Math.round(s.count * 3600 / S.focus.seconds) + " per hour of focus." : ""), when: s,
+    alt: "A field of stripes", chart: (w, h) => stripes(Math.max(1, Math.round(s.count / per(s.count, 130))), w, h, INK, MAR) }),
+  (s = S.prompts) => s && ({ ground: ULT, ink: CHALK, lead: "You sent", big: num(s.count), tail: plural(s.count, "prompt"),
+    quip: pick(s.count, [[50, "Few words. We assume they were good ones."], [500, "A healthy share of them were just \u201ccontinue\u201d. We didn\u2019t look, but we know."], [5000, "\u201cNo, the other file.\u201d We didn\u2019t keep your prompts, but we\u2019ve met you."], [ALL, "You could have just written the code. We checked. It\u2019s too late now."]]),
+    unit: each("block", s.count, 1500, "prompt") + " The colour changes with each new day.", fine: (s.longest_characters >= 500 ? "Your longest ran to " + num(s.longest_characters) + " characters. We counted them without keeping them." : ""), when: s,
+    alt: "A field of blocks", chart: (w, h) => waffle(Math.max(1, Math.round(s.count / per(s.count, 1500))), w, h, dayColors(s.by_day, per(s.count, 1500), MAR, ORC)) }),
+  (s = S.requests) => { if (!s) return null;
+    const names = { permission: "Permissions", question: "Questions", plan: "Plans" }, list = Object.entries(s.kinds).map(([k, v]) => ({ name: names[k] || k, value: v, text: num(v) })).sort((a, b) => b.value - a.value);
+    const m = s.median_seconds;
+    return { ground: MAR, ink: INK, lead: "Your agents stopped to ask you", big: num(s.count), tail: plural(s.count, "time"),
+      quip: m == null ? "They asked in cmux\u2019s feed. The feed is still waiting to hear back." : m < 10 ? "You answered in " + wait(m) + ". Nobody reads that fast. We won\u2019t tell." : m < 120 ? "You answered in " + wait(m) + ". For an agent, that\u2019s an eternity." : "You answered in " + wait(m) + ". The agent has taken up knitting.",
+      fine: s.answered ? num(s.answered) + " answered in cmux\u2019s feed, with a median wait of " + wait(m) + ". Answers typed in the terminal aren\u2019t logged." : "None were answered in cmux\u2019s feed. Answers typed in the terminal aren\u2019t logged, so there is no response time.", when: s,
+      alt: list.map((l) => l.name + " " + l.text).join(", "), chart: (w, h) => shares(list, w, h, [INK, ULT, VIR]) }; },
+  (s = S.projects) => s && ({ ground: VIR, ink: CHALK, named: true, lead: "Your top project was", big: s.list[0].name, tail: "with " + num(s.list[0].count) + plural(s.list[0].count, " " + s.unit.slice(0, -1)),
+    quip: s.total === 1 ? "Your only project, in fact. Commitment looks good on you." : pick(s.total, [[4, "The others know they aren\u2019t the favourite."], [10, "The rest were side projects. So was this one, once."], [ALL, "Out of " + s.total + ". Finishing one is also allowed."]]),
+    fine: "A project is a Git repository, or a folder if there isn\u2019t one. Ranked by " + (s.unit === "prompts" ? "prompts sent there." : "visits."), when: s,
+    alt: s.list.map((l) => l.name + " " + l.count).join(", "), chart: (w, h) => rows(s.list.map((l) => ({ name: l.name, value: l.count, text: num(l.count) })), w, h, ORC, CHALK, MAR) }),
+  (s = S.agents) => { if (!s) return null;
+    const t = s.tokens, one = s.list.length === 1, mine = (s.list.find((a) => a.agent === "claude") || s).sessions, books = t ? t.output * .75 / 587287 : 0;
+    const list = s.list.map((a) => ({ name: agentName(a.agent), value: a.sessions, text: num(a.sessions) + plural(a.sessions, " session") })).slice(0, 7);
+    return { ground: ORC, ink: INK, lead: t ? "Claude Code wrote you" : "You ran", big: t ? short(t.output) : num(s.sessions), tail: t ? "tokens in " + num(mine) + plural(mine, " session") : plural(s.sessions, "agent session"),
+      quip: t ? (books >= 1.5 ? "That\u2019s about " + num(Math.round(books)) + " copies of War and Peace. You skimmed the diff." : "Not quite War and Peace. Give it time.") : one ? "All with the same agent. Monogamy isn\u2019t dead." : "One of them is your favourite. The others can tell.",
+      unit: t && one ? "Tokens by model." : "Sessions by agent.", fine: (t ? "Output tokens only, and only sessions cmux saw. Another " + short(t.cache_read) + " were re-read from cache." + (one ? "" : " Token counts exist only for Claude Code.") : "Only sessions cmux saw.") + (s.list.length > 7 ? " Showing the top 7 agents." : ""), when: s,
+      alt: list.map((l) => l.name + " " + l.text).join(", "),
+      chart: t && one ? (w, h) => rows(t.models.map((m) => ({ name: m.model, value: m.output, text: short(m.output) })), w, h, INK, INK, ULT) : (w, h) => shares(list, w, h, [ULT, INK, VIR, CHALK, MAR]) }; },
+  (s = S.commands) => s && ({ ground: CHALK, ink: INK, lead: "Your most typed command was", big: s.list[0].name, tail: num(s.list[0].count) + plural(s.list[0].count, " time"),
+    quip: ({ git: "Mostly \u201cgit status\u201d, we assume. For comfort.", ls: "Still there. All of it. You checked.", cd: "You do get around.", claude: "Asking for help is a strength.", vim: "Did you ever get out?", nvim: "The config is nearly finished." })[s.list[0].name] || "Your fingers know it better than your PIN.",
+    fine: "From zsh history in all terminals, not just cmux. Command names only." + (s.dated ? "" : " This history has no timestamps, so it covers everything in the file."), when: s.from ? s : null,
+    alt: s.list.map((l) => l.name + " " + l.count).join(", "), chart: (w, h) => rows(s.list.map((l) => ({ name: l.name, value: l.count, text: num(l.count) })), w, h, ULT, INK, VER) }),
+  (s = S.personality) => { if (!s) return null;
+    const facts = [S.workspaces && [num(S.workspaces.count), plural(S.workspaces.count, "workspace")], S.focus && [span(S.focus.seconds), "in focus"], S.prompts && [num(S.prompts.count), plural(S.prompts.count, "prompt")], S.switches && [num(S.switches.count), plural(S.switches.count, "switch", "switches")], S.agents && [num(S.agents.sessions), plural(S.agents.sessions, "agent session")], S.peak_open && [num(S.peak_open.count), "open at once"]].filter(Boolean).slice(0, 6);
+    const QUIPS = { "night-shift": "The agents never sleep. You took it as a challenge.", "air-traffic": "Everything is in the air and nothing has collided. Yet.", "talent-agent": "You don\u2019t write code. You manage talent.", "deep-diver": "You went in after lunch and came out in another season.", "channel-surfer": "Nothing on? Try the next one. And the next one.", conversationalist: "You\u2019d have been great at letters.", minimalist: "One pane. One purpose. Unsettling calm.", regular: "Balanced in all things. The panes speak highly of you." };
+    return { ground: INK, ink: CHALK, lead: "Your cmux personality:", big: s.name, tail: "", quip: QUIPS[s.key], fine: "The rule: " + s.rule + ".", when: DATA.range, alt: facts.map((f) => f.join(" ")).join(", "),
+      chart: (w, h) => { const cols = facts.length > 3 ? 2 : 1, n = Math.ceil(facts.length / cols), colors = [MAR, ORC, CHALK, VER, ORC, MAR];
+        return facts.flatMap(([a, b], i) => { const last = i === facts.length - 1 && facts.length % cols, pw = last ? w : w / cols, ph = h / n, x = last ? 0 : i % cols * pw, y = Math.floor(i / cols) * ph;
+          pen.font = "100px " + DISPLAY; const fs = Math.min(ph * .3, pw * .84 / pen.measureText(a).width * 100, 110), ls = Math.min(ph * .13, pw * .085, 30);
+          return [rect(x + 3, y + 3, pw - 6, ph - 6, colors[i], { mid: 1 }), label(x + pw * .08, y + ph * .5 + fs * .2, fs, a, INK, { display: 1 }), label(x + pw * .08, y + ph * .5 + fs * .2 + ls * 1.5, ls, b, INK)]; }); } }; },
+];
+function isoDay(iso) { const d = new Date(iso); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+const make = () => CARDS.map((f) => f()).filter(Boolean);
+const cards = make();
+/* The same cards with project names replaced, for images. */
+const safeCards = (() => {
+  const p = S.projects; if (!p || DATA.names_hidden) return cards;
+  S.projects = { ...p, list: p.list.map((l, i) => ({ ...l, name: "Project " + "ABCDE"[i] })) };
+  const out = make(); S.projects = p; return out;
+})();
+
+/* ---------- Draw ---------- */
+const NS = "http://www.w3.org/2000/svg";
+function toSvg(items, w, h, alt) {
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", "0 0 " + w + " " + h); svg.setAttribute("role", "img"); svg.setAttribute("aria-label", alt);
+  items.forEach((it, i) => {
+    const el = document.createElementNS(NS, it.text === undefined ? "rect" : "text");
+    const set = (o) => { for (const k in o) if (o[k] !== undefined) el.setAttribute(k, o[k]); };
+    if (it.text === undefined) {
+      set({ x: it.x, y: it.y, width: it.w, height: it.h, fill: it.fill, rx: it.r });
+      el.style.setProperty("--i", (i / items.length).toFixed(3));
+      if (it.side) { el.style.setProperty("--sy", 1); }
+      if (it.up) { el.style.setProperty("--sx", 1); }
+      if (it.mid) el.style.setProperty("--o", "50% 50%");
+      if (it.flat) el.style.animation = "none";
+      if (it.tip) el.dataset.tip = it.tip;
+    } else {
+      set({ x: it.x, y: it.y, "font-size": it.size, fill: it.fill, "text-anchor": it.anchor });
+      if (it.display) el.setAttribute("class", "d");
+      el.style.pointerEvents = "none"; el.textContent = it.text;
+    }
+    svg.append(el);
+  });
+  return svg;
+}
+const pen = document.createElement("canvas").getContext("2d");
+const DISPLAY = '"Pane Display", system-ui, sans-serif', TEXT = '"Pane Text", system-ui, sans-serif';
+function wrap(ctx, text, width, at = " ") {
+  const lines = []; let line = "";
+  for (const word of text.split(at)) {
+    const next = line ? line + (at === " " ? at : "") + word : word;
+    if (line && ctx.measureText(next).width > width) { lines.push(line); line = word; } else line = next;
+  }
+  return line ? lines.concat(line) : lines;
+}
+/* Like text-wrap: balance. */
+function balance(ctx, text, width) {
+  const count = wrap(ctx, text, width).length;
+  while (count > 1 && width > 200 && wrap(ctx, text, width - 12).length === count) width -= 12;
+  return wrap(ctx, text, width);
+}
+/* The largest size at which text fits in `width`, on up to three lines. `name` text may also
+   break after - _ / and dots, and is cut short rather than set too small to read. */
+function fit(text, width, maxHeight, maxSize, name) {
+  const lay = (size, text) => {
+    pen.font = size + "px " + DISPLAY;
+    const lines = name ? wrap(pen, text.replace(/([-_/.])(?=[^-_/.])/g, "$1\u200b"), width, "\u200b") : wrap(pen, text, width);
+    return lines.length <= 3 && lines.length * size * .92 <= maxHeight && lines.every((l) => pen.measureText(l).width <= width) && { size, lines };
+  };
+  const least = Math.min(34, maxSize);
+  for (let size = maxSize; size > least; size *= .96) { const found = lay(size, text); if (found) return found; }
+  for (let n = text.length; n > 1; n--) { const found = lay(least, n < text.length ? text.slice(0, n) + "\u2026" : text); if (found) return found; }
+  return { size: 18, lines: [text] };
+}
+let at = 0, current = null;
+function build(card) {
+  const el = document.createElement("section");
+  el.className = "card"; el.style.setProperty("--ground", card.ground); el.style.setProperty("--ink", card.ink);
+  const words = document.createElement("div"); words.className = "words";
+  const h = document.createElement("h1");
+  for (const part of ["lead", "big", "tail"]) if (card[part]) { const s = document.createElement("span"); s.className = part; s.textContent = card[part] + " "; h.append(s); }
+  const quip = document.createElement("p"); quip.className = "quip"; quip.textContent = card.quip;
+  const fine = document.createElement("p"); fine.className = "fine";
+  if (card.when) { const b = document.createElement("b"); b.textContent = range(card.when); fine.append(b); }
+  fine.append([card.unit, card.fine].filter(Boolean).join(" "));
+  if (DATA.sample) { const tag = document.createElement("span"); tag.className = "sample"; tag.textContent = "Sample data"; words.append(tag); }
+  words.append(h, quip, fine);
+  const chart = document.createElement("div"); chart.className = "chart";
+  el.append(words, chart);
+  return el;
+}
+function layout(el, card) {
+  const words = el.querySelector(".words"), big = el.querySelector(".big"), chart = el.querySelector(".chart"), cs = getComputedStyle(words);
+  const width = words.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), tall = innerHeight >= innerWidth;
+  const best = fit(card.big, width * .98, innerHeight * (tall ? .17 : .3), tall ? 150 : 230, card.named);
+  big.style.fontSize = best.size + "px";
+  big.style.marginBottom = /[gjpqy,_]/.test(best.lines[best.lines.length - 1]) ? ".14em" : "";
+  big.replaceChildren(...best.lines.map((l) => { const s = document.createElement("span"); s.textContent = l + " "; return s; }));
+  const w = chart.clientWidth, h = chart.clientHeight;
+  if (w > 0 && h > 0) chart.replaceChildren(toSvg(card.chart(w, h), w, h, [card.alt, card.unit].filter(Boolean).join(". ")));
+}
+function show(i, animate = true) {
+  if (i < 0 || i >= cards.length) return;
+  const back = i < at, old = current, card = cards[i];
+  document.querySelectorAll(".leave").forEach((n) => n.remove());
+  at = i; current = build(card);
+  $("stage").append(current); layout(current, card);
+  for (const id of ["top", "bar"]) { $(id).style.setProperty("--ink", card.ink); $(id).style.setProperty("--ground", card.ground); }
+  if (old) {
+    if (!animate || matchMedia("(prefers-reduced-motion: reduce)").matches) old.remove();
+    else {
+      old.className = "card leave" + (back ? " back" : ""); old.setAttribute("aria-hidden", "true");
+      current.classList.add("enter"); if (back) current.classList.add("back");
+      setTimeout(() => old.remove(), 540);
+    }
+  } else if (animate) current.classList.add("enter");
+  [...$("top").children].forEach((b, n) => { b.classList.toggle("done", n <= i); b.tabIndex = n === i ? 0 : -1; if (n === i) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current"); });
+  if ($("top").contains(document.activeElement)) $("top").children[i].focus();
+  $("prev").disabled = i === 0; $("next").disabled = i === cards.length - 1;
+  $("names").hidden = !card.named || DATA.names_hidden;
+  $("tip").hidden = true;
+  $("live").textContent = [card.lead, card.big, card.tail, card.quip].filter(Boolean).join(" ");
+  history.replaceState(null, "", "#" + (i + 1));
+}
+
+/* ---------- Image export: drawn directly, so it works offline in every browser ---------- */
+function paint(card) {
+  const W = 1080, H = 1920, M = 76, c = document.createElement("canvas"); c.width = W; c.height = H;
+  const x = c.getContext("2d");
+  x.fillStyle = card.ground; x.fillRect(0, 0, W, H);
+  x.fillStyle = card.ink; x.textBaseline = "alphabetic";
+  x.font = "32px " + TEXT; x.fillText("cmux Wrapped", M, 112);
+  x.textAlign = "right"; x.fillText((DATA.sample ? "Sample data, " : "") + (card.when ? range(card.when) : ""), W - M, 112); x.textAlign = "left";
+  let y = 190;
+  const para = (text, size, lead, gap) => { if (!text) return; x.font = size + "px " + TEXT; for (const line of balance(x, text, W - M * 2)) { y += lead; x.fillText(line, M, y); } y += gap; };
+  para(card.lead, 54, 62, 26);
+  const big = fit(card.big, W - M * 2, 430, 330, card.named);
+  x.font = big.size + "px " + DISPLAY;
+  for (const line of big.lines) { y += big.size * .92; x.fillText(line, M - big.size * .04, y - big.size * .12); }
+  y += /[gjpqy,_]/.test(big.lines[big.lines.length - 1]) ? 14 + big.size * .08 : 14; para(card.tail, 54, 62, 0); y += 22; para(card.quip, 38, 50, 0);
+  const top = Math.max(y + 56, 830), foot = card.unit ? 124 : 84;
+  x.save(); x.translate(0, top);
+  for (const it of card.chart(W, H - top - foot)) {
+    x.fillStyle = it.fill;
+    if (it.text === undefined) {
+      const r = Math.min(it.r || 0, it.w / 2, it.h / 2);
+      x.beginPath(); x.moveTo(it.x + r, it.y); x.arcTo(it.x + it.w, it.y, it.x + it.w, it.y + it.h, r); x.arcTo(it.x + it.w, it.y + it.h, it.x, it.y + it.h, r);
+      x.arcTo(it.x, it.y + it.h, it.x, it.y, r); x.arcTo(it.x, it.y, it.x + it.w, it.y, r); x.closePath(); x.fill();
+    } else { x.font = it.size + "px " + (it.display ? DISPLAY : TEXT); x.textAlign = { middle: "center", end: "right" }[it.anchor] || "left"; x.fillText(it.text, it.x, it.y); }
+  }
+  x.restore(); x.textAlign = "left"; x.fillStyle = card.ink; x.font = "26px " + TEXT;
+  if (card.unit) x.fillText(card.unit, M, H - 74);
+  x.fillText("An unofficial recap, counted locally by cmux-wrapped", M, H - 32);
+  return c;
+}
+function save() {
+  const named = $("names").querySelector("input").checked, card = (named ? cards : safeCards)[at];
+  paint(card).toBlob((blob) => {
+    const a = document.createElement("a"), url = URL.createObjectURL(blob);
+    a.href = url; a.download = "cmux-wrapped-" + String(at + 1).padStart(2, "0") + ".png";
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+    $("live").textContent = "Image saved"; $("save").textContent = "Saved";
+    setTimeout(() => { $("save").textContent = "Save image"; }, 1600);
+  }, "image/png");
+}
+
+/* ---------- Controls ---------- */
+cards.forEach((card, i) => { const b = document.createElement("button"); b.setAttribute("aria-label", "Card " + (i + 1) + " of " + cards.length + ": " + card.lead + " " + card.big); b.onclick = () => show(i); $("top").append(b); });
+$("prev").onclick = () => show(at - 1); $("next").onclick = () => show(at + 1); $("save").onclick = save;
+addEventListener("keydown", (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const onControl = e.target.closest && e.target.closest("button, input");
+  if (e.key === "ArrowRight" || e.key === "PageDown" || (e.key === " " && !onControl)) { e.preventDefault(); show(at + 1); }
+  else if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); show(at - 1); }
+  else if (e.key === "Home") show(0); else if (e.key === "End") show(cards.length - 1);
+});
+let down = null;
+$("stage").addEventListener("pointerdown", (e) => { down = { x: e.clientX, y: e.clientY }; });
+$("stage").addEventListener("pointercancel", () => { down = null; });
+$("stage").addEventListener("pointerup", (e) => {
+  if (!down || e.button) return;
+  const dx = e.clientX - down.x, dy = e.clientY - down.y; down = null;
+  if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.4) { if (e.pointerType !== "mouse" || !String(getSelection())) show(at + (dx < 0 ? 1 : -1)); }
+  else if (Math.hypot(dx, dy) < 8) show(at + (e.clientX < innerWidth * .3 ? -1 : 1));
+});
+$("stage").addEventListener("pointermove", (e) => {
+  const tip = $("tip"), text = e.pointerType === "mouse" && e.target.dataset ? e.target.dataset.tip : null;
+  tip.hidden = !text; if (!text) return;
+  tip.textContent = text;
+  tip.style.left = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8) + "px"; tip.style.top = Math.max(8, e.clientY - 40) + "px";
+});
+$("stage").addEventListener("pointerleave", () => { $("tip").hidden = true; });
+let timer; addEventListener("resize", () => { clearTimeout(timer); timer = setTimeout(() => { current.classList.remove("enter"); layout(current, cards[at]); }, 80); });
+Promise.all([document.fonts.load('40px "Pane Display"'), document.fonts.load('20px "Pane Text"')]).catch(() => {}).then(() => show(Math.min(cards.length, Math.max(1, parseInt(location.hash.slice(1), 10) || 1)) - 1));
+</script>
+</body>
+</html>

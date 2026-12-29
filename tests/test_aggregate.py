@@ -1,0 +1,333 @@
+"""Every expected number below was worked out by hand; the comments show how."""
+
+import json
+import unittest
+
+from cmux_wrapped import aggregate
+from tests.helpers import Home, at, utc
+
+
+class AggregateTest(Home):
+    def build(self, year=2026, month=None, **kw):
+        return aggregate.build(year=year, month=month, now=at("2027-06-01 00:00:00"), **kw)
+
+    # Focus
+
+    def test_focus_joins_short_gaps_and_counts_only_key_time(self):
+        self.write_events(
+            self.keyed("2026-03-02 09:00:00", "2026-03-02 09:10:00")      # 10 min
+            + self.keyed("2026-03-02 09:11:00", "2026-03-02 09:19:00")    # 8 min, 1 min gap: same block
+            + self.keyed("2026-03-02 09:22:00", "2026-03-02 09:27:00"))   # 5 min, 3 min gap: new block
+        s = self.build()["stats"]
+        self.assertEqual(s["focus"]["seconds"], 23 * 60)
+        self.assertEqual(s["longest_block"]["seconds"], 18 * 60)
+        self.assertEqual(s["longest_block"]["start"], utc(at("2026-03-02 09:00:00")))
+        self.assertEqual(s["longest_block"]["end"], utc(at("2026-03-02 09:19:00")))
+
+    def test_agents_working_while_the_user_is_away_is_not_focus(self):
+        # Key from 09:00 to 13:00. The last human event before the 4 h hole is the prompt
+        # at 09:10. Agents run all morning. 10 min count; 09:10 to 13:00 does not.
+        events = [self.event("2026-03-02 09:00:00", "window.keyed", ws="W1", win="N1", workspace_count=1),
+                  self.event("2026-03-02 09:10:00", "workspace.prompt.submitted", ws="W1", message_length=5)]
+        for minute in range(11, 60):
+            events.append(self.hook("2026-03-02 09:%d:00" % minute, "PreToolUse", tool_name="Bash"))
+        events.append(self.event("2026-03-02 13:00:00", "window.unkeyed", ws="W1", win="N1", workspace_count=1))
+        self.write_events(events)
+        self.assertEqual(self.build()["stats"]["focus"]["seconds"], 600)
+
+    def test_exactly_fifteen_quiet_minutes_still_count(self):
+        self.write_events(self.keyed("2026-03-02 09:00:00", "2026-03-02 09:15:00")
+                          + self.keyed("2026-03-02 11:00:00", "2026-03-02 11:15:01"))
+        self.assertEqual(self.build()["stats"]["focus"]["seconds"], 900)
+
+    def test_restart_closes_a_window_left_key_at_the_last_event_of_that_boot(self):
+        # Boot 1 dies with its window key; its last event is 09:05. Boot 2 starts at 09:12.
+        self.write_events([
+            self.event("2026-03-02 09:00:00", "window.keyed", "B1", "W1", "N1", workspace_count=1),
+            self.event("2026-03-02 09:05:00", "workspace.selected", "B1", "W2", previous_workspace_id="W1"),
+        ] + self.keyed("2026-03-02 09:12:00", "2026-03-02 09:14:00", boot="B2"))
+        self.assertEqual(self.build()["stats"]["focus"]["seconds"], 5 * 60 + 2 * 60)
+
+    def test_overnight_sleep_with_collector(self):
+        # Key from 22:00 to 08:00. The poller saw the user until 22:30, then the Mac slept
+        # until 07:50. Focus is 22:00-22:30 plus 07:50-08:00 = 40 min.
+        self.write_events(self.keyed("2026-03-02 22:00:00", "2026-03-03 08:00:00"))
+        self.write(self.home / ".cmux-wrapped" / "workspaces.jsonl", [
+            {"t": utc(at("2026-03-02 21:00:00")), "state": "present", "open": None, "active": None},
+            {"t": utc(at("2026-03-02 22:30:00")), "state": "asleep"},
+            {"t": utc(at("2026-03-03 07:50:00")), "state": "present", "open": None, "active": None},
+            {"t": utc(at("2026-03-03 09:00:00")), "state": "asleep"},
+        ])
+        s = self.build()["stats"]
+        self.assertEqual(s["focus"]["seconds"], 40 * 60)
+        self.assertEqual(s["longest_block"]["seconds"], 30 * 60)
+
+    def test_collector_away_beats_a_key_window(self):
+        # Reading without typing for 40 min counts, because the poller saw activity.
+        # Away from 10:00. 09:00-10:00 = 60 min.
+        self.write_events(self.keyed("2026-03-02 09:00:00", "2026-03-02 12:00:00"))
+        self.write(self.home / ".cmux-wrapped" / "workspaces.jsonl", [
+            {"t": utc(at("2026-03-02 08:00:00")), "state": "present"},
+            {"t": utc(at("2026-03-02 10:00:00")), "state": "away"},
+            {"t": utc(at("2026-03-02 13:00:00")), "state": "asleep"}])
+        self.assertEqual(self.build()["stats"]["focus"]["seconds"], 3600)
+
+    def test_midnight_splits_days_but_not_the_block(self):
+        self.write_events(self.keyed("2026-03-02 23:50:00", "2026-03-03 00:05:00"))
+        s = self.build()["stats"]
+        self.assertEqual(s["longest_block"]["seconds"], 900)
+        # 2 March 2026 is a Monday (0). Minutes land in Monday 23h and Tuesday 0h.
+        self.assertEqual(s["heatmap"]["cells"][0][23], 600)
+        self.assertEqual(s["heatmap"]["cells"][1][0], 300)
+        self.assertEqual(s["busiest_day"]["day"], "2026-03-02")
+
+    def test_year_boundary_is_local_midnight(self):
+        self.write_events(self.keyed("2026-12-31 23:55:00", "2027-01-01 00:07:00")
+                          + [self.event("2026-12-31 23:59:59", "workspace.prompt.submitted", ws="W1"),
+                             self.event("2027-01-01 00:00:00", "workspace.prompt.submitted", ws="W1")])
+        old, new = self.build(2026)["stats"], self.build(2027)["stats"]
+        self.assertEqual((old["focus"]["seconds"], new["focus"]["seconds"]), (300, 420))
+        self.assertEqual((old["prompts"]["count"], new["prompts"]["count"]), (1, 1))
+
+    def test_month_filter(self):
+        self.write_events([self.event("2026-02-28 12:00:00", "workspace.prompt.submitted", ws="W1"),
+                           self.event("2026-03-01 00:00:00", "workspace.prompt.submitted", ws="W1"),
+                           self.event("2026-03-31 23:59:59", "workspace.prompt.submitted", ws="W1"),
+                           self.event("2026-04-01 00:00:00", "workspace.prompt.submitted", ws="W1")])
+        self.assertEqual(self.build(month=3)["stats"]["prompts"]["count"], 2)
+
+    def test_a_stretch_without_the_poller_still_uses_the_event_log(self):
+        # The poller was off from 2 to 5 March, which reads as asleep. The user clearly was not: 10 min.
+        self.write_events(self.keyed("2026-03-03 09:00:00", "2026-03-03 09:10:00"))
+        self.write(self.home / ".cmux-wrapped" / "workspaces.jsonl", [
+            {"t": utc(at("2026-03-02 09:00:00")), "state": "present"},
+            {"t": utc(at("2026-03-02 10:00:00")), "state": "asleep"},
+            {"t": utc(at("2026-03-05 10:00:00")), "state": "present"}])
+        self.assertEqual(self.build()["stats"]["focus"]["seconds"], 600)
+
+    def test_too_little_focus_for_a_busiest_day(self):
+        self.write_events(self.keyed("2026-03-02 09:00:00", "2026-03-02 09:00:15")
+                          + self.keyed("2026-03-03 09:00:00", "2026-03-03 09:00:15"))
+        s = self.build()["stats"]
+        self.assertNotIn("focus", s)
+        self.assertNotIn("busiest_day", s)
+
+    # Reading
+
+    def test_duplicates_half_line_and_unknown_events(self):
+        events = [self.event("2026-03-02 09:00:00", "workspace.prompt.submitted", ws="W1"),
+                  self.event("2026-03-02 09:01:00", "quantum.flux.changed", ws="W2", secret="hunter2")]
+        self.write(self.cmux / "events.jsonl.1", events)
+        self.write_events(events, tail='{"type":"event","boot_id":"B1","na')
+        out = self.build()
+        self.assertEqual(out["stats"]["prompts"]["count"], 1)
+        self.assertEqual(out["stats"]["workspaces"]["count"], 2)
+        self.assertEqual(out["warnings"]["malformed_lines"], 1)
+        self.assertNotIn("hunter2", json.dumps(out))
+
+    def test_same_seq_after_a_restart_is_a_different_event(self):
+        self.seq = 0
+        first = self.event("2026-03-02 09:00:00", "workspace.prompt.submitted", "B1", "W1")
+        self.seq = 0
+        second = self.event("2026-03-02 10:00:00", "workspace.prompt.submitted", "B2", "W1")
+        self.write_events([first, second])
+        self.assertEqual(self.build()["stats"]["prompts"]["count"], 2)
+
+    def test_collected_events_and_cmux_log_overlap(self):
+        a, b, c = (self.event("2026-03-02 09:0%d:00" % i, "workspace.prompt.submitted", ws="W1") for i in range(3))
+        self.write(self.home / ".cmux-wrapped" / "events.jsonl", [a, b])
+        self.write_events([b, c])
+        self.assertEqual(self.build()["stats"]["prompts"]["count"], 3)
+
+    # Workspaces
+
+    def test_peak_adds_up_windows_and_forgets_closed_ones(self):
+        # N1 has 4, N2 has 3: 7 open. N2 closes, N1 grows to 5: 5 open.
+        self.write_events([
+            self.event("2026-03-02 09:00:00", "window.keyed", ws="W1", win="N1", workspace_count=4),
+            self.event("2026-03-02 09:01:00", "window.keyed", ws="W2", win="N2", workspace_count=3),
+            self.event("2026-03-02 09:02:00", "window.closed", ws="W2", win="N2", workspace_count=3),
+            self.event("2026-03-02 09:03:00", "window.keyed", ws="W1", win="N1", workspace_count=5)])
+        s = self.build()["stats"]
+        self.assertEqual(s["peak_open"]["count"], 7)
+        self.assertEqual(s["peak_open"]["at"], utc(at("2026-03-02 09:01:00")))
+
+    def test_a_late_event_from_a_closed_window_does_not_reopen_it(self):
+        # N2 closes, then loses key status. N1 grows to 7. The peak is 7, not 7 + 3.
+        self.write_events([
+            self.event("2026-03-02 09:00:00", "window.keyed", ws="W1", win="N1", workspace_count=4),
+            self.event("2026-03-02 09:01:00", "window.keyed", ws="W2", win="N2", workspace_count=3),
+            self.event("2026-03-02 09:02:00", "window.closed", ws="W2", win="N2", workspace_count=3),
+            self.event("2026-03-02 09:02:01", "window.unkeyed", ws="W2", win="N2", workspace_count=3),
+            self.event("2026-03-02 09:03:00", "window.keyed", ws="W1", win="N1", workspace_count=7)])
+        self.assertEqual(self.build()["stats"]["peak_open"]["count"], 7)
+
+    def test_switches_skip_the_first_selection(self):
+        self.write_events([
+            self.event("2026-03-02 09:00:00", "workspace.selected", ws="W1"),
+            self.event("2026-03-02 09:01:00", "workspace.selected", ws="W2", previous_workspace_id="W1"),
+            self.event("2026-03-02 09:02:00", "workspace.selected", ws="W2", previous_workspace_id="W2"),
+            self.event("2026-03-02 09:03:00", "workspace.selected", ws="W1", previous_workspace_id="W2")])
+        self.assertEqual(self.build()["stats"]["switches"]["count"], 2)
+
+    # Prompts and requests
+
+    def test_a_prompt_logged_twice_counts_once(self):
+        # Two prompts: one has both a hook and a workspace event, one only a hook.
+        self.write_events([
+            self.hook("2026-03-02 09:00:00", "UserPromptSubmit", request="a", prompt_length=40),
+            self.hook("2026-03-02 09:00:00", "UserPromptSubmit", request="a", phase="completed"),
+            self.event("2026-03-02 09:00:01", "workspace.prompt.submitted", ws="W1", message_length=40),
+            self.hook("2026-03-02 09:00:20", "UserPromptSubmit", request="b", agent="codex", session="s2",
+                      prompt_length=7)])
+        s = self.build()["stats"]
+        self.assertEqual(s["prompts"]["count"], 2)
+        self.assertEqual(s["prompts"]["longest_characters"], 40)
+        self.assertEqual({a["agent"]: a["prompts"] for a in s["agents"]["list"]}, {"claude": 1, "codex": 1})
+
+    def item(self, when, kind, ident, body=None, status=None, session="s1", cwd="/work/alpha"):
+        return {"id": ident, "workstreamId": "claude-" + session, "source": "claude", "kind": kind,
+                "createdAt": utc(at(when)), "cwd": cwd, "payload": {kind: body or {}},
+                "status": status or {"telemetry": {}}}
+
+    def test_workstream_adds_only_history_from_before_the_event_log(self):
+        self.write_events([self.event("2026-03-02 09:00:00", "workspace.prompt.submitted", ws="W1")])
+        self.write(self.cmux / "workstream.jsonl", [
+            self.item("2026-02-01 09:00:00", "userPrompt", "i1", {"text": "do not keep me"}),
+            self.item("2026-03-02 09:00:00", "userPrompt", "i2", {"text": "nor me"})])
+        out = self.build()
+        self.assertEqual(out["stats"]["prompts"]["count"], 2)
+        self.assertEqual(out["stats"]["prompts"]["from"], "2026-02-01")
+        self.assertEqual(out["stats"]["workspaces"]["from"], "2026-03-02")
+        self.assertNotIn("keep me", json.dumps(out))
+
+    def test_requests_pair_with_their_answers(self):
+        # Waits: 10 s (events), 30 s (reply event), 50 s (workstream). Median 30 s.
+        # One more timed out: a request, but not an answer.
+        ask = lambda when, rid, **kw: self.hook(when, "PermissionRequest", request=rid, tool_name="Bash", **kw)
+        self.write_events([
+            ask("2026-03-02 09:00:00", "a"),
+            ask("2026-03-02 09:00:10", "a", phase="completed",
+                result={"status": "resolved", "decision": {"kind": "permission", "mode": "once"}}),
+            ask("2026-03-02 09:01:00", "b"),
+            self.event("2026-03-02 09:01:30", "feed.item.resolved",
+                       method="feed.permission.reply", params={"request_id": "b", "mode": "deny"}),
+            ask("2026-03-02 09:02:00", "c"),
+            ask("2026-03-02 09:03:55", "c", phase="completed", result={"status": "timed_out"})])
+        body = {"requestId": "d"}
+        self.write(self.cmux / "workstream.jsonl", [
+            self.item("2026-03-02 09:05:00", "question", "q", body, {"pending": {}}),
+            self.item("2026-03-02 09:05:00", "question", "q", body,
+                      {"resolved": {"_0": {}, "at": utc(at("2026-03-02 09:05:50"))}})])
+        r = self.build()["stats"]["requests"]
+        self.assertEqual((r["count"], r["answered"], r["median_seconds"]), (4, 3, 30))
+        self.assertEqual(r["kinds"], {"permission": 3, "question": 1})
+
+    def test_all_timed_out_has_no_response_time(self):
+        self.write_events([self.hook("2026-03-02 09:00:00", "PermissionRequest", request="a"),
+                           self.hook("2026-03-02 09:01:55", "PermissionRequest", request="a", phase="completed",
+                                     result={"status": "timed_out"})])
+        r = self.build()["stats"]["requests"]
+        self.assertEqual((r["count"], r["answered"]), (1, 0))
+        self.assertNotIn("median_seconds", r)
+
+    # Agents, tokens, projects
+
+    def transcript(self, name, rows):
+        self.write(self.home / ".claude" / "projects" / "-work-alpha" / name, [
+            {"type": "assistant", "timestamp": utc(at(when)), "uuid": "u%d" % i,
+             "message": {"id": mid, "model": "claude-test-1", "content": [{"type": "text", "text": "private"}],
+                         "usage": {"input_tokens": n, "output_tokens": out, "cache_read_input_tokens": 100,
+                                   "cache_creation_input_tokens": 5}}}
+            for i, (when, mid, n, out) in enumerate(rows)])
+
+    def test_tokens_count_each_message_once_and_only_cmux_sessions(self):
+        self.write_events([self.hook("2026-03-02 09:00:00", "SessionStart", session="s1")])
+        self.transcript("s1.jsonl", [("2026-03-02 09:01:00", "m1", 3, 20), ("2026-03-02 09:01:00", "m1", 3, 20),
+                                     ("2025-12-31 09:01:00", "m0", 9, 999)])
+        self.transcript("s1/subagents/agent-x.jsonl", [("2026-03-02 09:02:00", "m2", 4, 30)])
+        self.transcript("stranger.jsonl", [("2026-03-02 09:02:00", "m3", 1000, 1000)])
+        t = self.build()["stats"]["agents"]["tokens"]
+        # Output 20 + 30, input 3 + 4, two messages of cache.
+        self.assertEqual((t["output"], t["input"], t["cache_read"], t["cache_write"]), (50, 7, 200, 10))
+        self.assertEqual(t["models"], [{"model": "claude-test-1", "output": 50}])
+
+    def test_saved_sessions_outlive_the_transcript(self):
+        self.write(self.home / ".cmux-wrapped" / "sessions.jsonl", [
+            {"t": utc(at("2026-03-02 10:00:00")), "session": "s9", "agent": "claude", "workspace": "W1",
+             "folder": "/work/alpha", "first": at("2026-03-02 09:00:00"), "last": at("2026-03-02 09:30:00"),
+             "messages": [["m1", "2026-03-02", "claude-test-1", 1, 70, 0, 0]]},
+            {"t": utc(at("2026-03-03 10:00:00")), "session": "s9", "agent": "claude", "workspace": "W1",
+             "folder": "/work/alpha", "first": at("2026-03-02 09:00:00"), "last": at("2026-03-02 09:30:00"),
+             "messages": [["m2", "2026-03-02", "claude-test-1", 1, 20, 0, 0]]}])
+        a = self.build()["stats"]["agents"]
+        self.assertEqual((a["sessions"], a["tokens"]["output"]), (1, 90))
+
+    def test_a_resumed_session_does_not_count_its_old_messages_again(self):
+        # zz was saved with m1 (100). It was resumed as aa, whose transcript copies m1 and adds m2 (100).
+        self.write(self.home / ".cmux-wrapped" / "sessions.jsonl", [
+            {"t": utc(at("2026-03-02 10:00:00")), "session": "zz", "agent": "claude",
+             "first": at("2026-03-02 09:00:00"), "last": at("2026-03-02 09:30:00"),
+             "messages": [["m1", "2026-03-02", "claude-test-1", 0, 100, 0, 0]]}])
+        self.write_events([self.hook("2026-03-02 11:00:00", "SessionStart", session="aa")])
+        self.transcript("aa.jsonl", [("2026-03-02 09:01:00", "m1", 0, 100), ("2026-03-02 11:01:00", "m2", 0, 100)])
+        self.assertEqual(self.build()["stats"]["agents"]["tokens"]["output"], 200)
+
+    def test_no_claude_code(self):
+        self.write_events([self.hook("2026-03-02 09:00:00", "UserPromptSubmit", agent="codex", request="a")])
+        a = self.build()["stats"]["agents"]
+        self.assertEqual([x["agent"] for x in a["list"]], ["codex"])
+        self.assertNotIn("tokens", a)
+
+    def test_projects_group_by_repository(self):
+        repo = self.home / "code" / "beta"
+        (repo / ".git").mkdir(parents=True)
+        (repo / "src").mkdir()
+        self.write_events([
+            self.hook("2026-03-02 09:00:00", "UserPromptSubmit", request="a", cwd=str(repo)),
+            self.hook("2026-03-02 09:01:00", "UserPromptSubmit", request="b", cwd=str(repo / "src")),
+            self.hook("2026-03-02 09:02:00", "UserPromptSubmit", request="c", cwd="/work/alpha"),
+            self.hook("2026-03-02 09:03:00", "UserPromptSubmit", request="d", cwd=str(self.home))])
+        p = self.build()["stats"]["projects"]
+        self.assertEqual([(x["name"], x["count"]) for x in p["list"]],
+                         [("beta", 2), ("alpha", 1), ("Home folder", 1)])
+
+    def test_worktrees_belong_to_their_repository(self):
+        repo, tree = self.home / "code" / "beta", self.home / "code" / "beta-wt1"
+        (repo / ".git" / "worktrees" / "wt1").mkdir(parents=True)
+        tree.mkdir()
+        (tree / ".git").write_text("gitdir: %s/.git/worktrees/wt1\n" % repo)
+        self.write_events([self.hook("2026-03-02 09:00:00", "UserPromptSubmit", request="a", cwd=str(repo)),
+                           self.hook("2026-03-02 09:01:00", "UserPromptSubmit", request="b", cwd=str(tree))])
+        self.assertEqual(self.build()["stats"]["projects"]["list"], [{"name": "beta", "count": 2}])
+
+    def test_unreachable_project_folders(self):
+        locked = self.home / "locked"
+        (locked / "proj").mkdir(parents=True)
+        locked.chmod(0)
+        self.addCleanup(locked.chmod, 0o700)
+        self.write_events([
+            self.hook("2026-03-02 09:00:00", "UserPromptSubmit", request="a", cwd=str(locked / "proj")),
+            self.hook("2026-03-02 09:01:00", "UserPromptSubmit", request="b", cwd="/x/" + "y" * 900)])
+        self.assertEqual(self.build()["stats"]["projects"]["list"][0]["name"], "proj")
+
+    def test_share_removes_names(self):
+        self.write_events([self.hook("2026-03-02 09:00:00", "UserPromptSubmit", request="a", cwd="/work/topsecret")])
+        text = json.dumps(self.build(share=True))
+        self.assertNotIn("topsecret", text)
+        self.assertIn("Project A", text)
+
+    # Range
+
+    def test_shows_the_real_range(self):
+        self.write_events([self.event("2026-03-02 09:00:00", "workspace.prompt.submitted", ws="W1"),
+                           self.event("2026-03-05 09:00:00", "workspace.prompt.submitted", ws="W1")])
+        self.assertEqual(self.build()["range"], {"from": "2026-03-02", "to": "2026-03-05", "days": 4})
+
+    def test_nothing_in_range(self):
+        self.write_events([self.event("2026-03-02 09:00:00", "workspace.prompt.submitted", ws="W1")])
+        self.assertIsNone(self.build(2020)["range"])
+
+
+if __name__ == "__main__":
+    unittest.main()
