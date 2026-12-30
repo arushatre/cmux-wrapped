@@ -1,4 +1,4 @@
-import { Board, Ranks } from "../../../components/board.tsx";
+import { Board, Open, Ranks } from "../../../components/board.tsx";
 import { Heading } from "../../../components/parts.tsx";
 import { closedPage, pageRoute, reply } from "../../../components/reply.tsx";
 import { Notice, Pane } from "../../../components/ui.tsx";
@@ -17,9 +17,9 @@ export const GET = pageRoute(async (request) => {
   return reply({ title: `${title}, ${name.toLowerCase()}: cmux Wrapped leaderboard`, index: true,
     description: `${title} in cmux, ${name.toLowerCase()} (${dates}). Self-reported by people who chose to be listed. Unofficial.`,
     children: <Board view={view} title={title} what={`${name}, ${dates}`}>
-      {rows.length ? <Ranks rows={rows} metric={metric} /> : <Pane className="ringed flex flex-col gap-3 bg-surface">
+      {rows.length ? <Ranks rows={rows} metric={metric} /> : <><Pane className="ringed flex flex-col gap-3 bg-surface">
         <Heading>Nobody is on this board yet.</Heading>
         <p className="max-w-[60ch]">Run <code>cmux-wrapped share</code> on your Mac, open the claim link it prints, and tick “Show me on the public boards”.</p>
-      </Pane>}
+      </Pane><Open /></>}
     </Board> });
 });

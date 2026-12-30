@@ -2,10 +2,10 @@
 import type { ComponentProps, ReactNode } from "react";
 import { Notice, Pane } from "./ui.tsx";
 
-/** `plain` is for what isn't the main thing to do. A button that is busy is disabled, and looks it. */
-export const Button = ({ plain, ...rest }: ComponentProps<"button"> & { plain?: boolean }) => <button type="button" {...rest}
+/** `plain` is for what isn't the main thing to do, and `final` for what can't be undone: never the blue of every other yes. A button that is busy is disabled, and looks it. */
+export const Button = ({ plain, final, ...rest }: ComponentProps<"button"> & { plain?: boolean; final?: boolean }) => <button type="button" {...rest}
   className={`min-h-11 cursor-pointer rounded-[10px] border px-5 py-2 font-medium transition-[background-color] focus-visible:outline-ink disabled:cursor-progress disabled:border-dashed disabled:border-quiet disabled:bg-transparent disabled:text-quiet ${
-    plain ? "border-line bg-ground hover:bg-[#1F1F23]" : "border-accent bg-accent text-on-accent hover:bg-[#33A7FF]"}`} />;
+    plain ? "border-line bg-ground hover:bg-[#1F1F23]" : final ? "border-ink bg-ink text-ground hover:bg-quiet" : "border-accent bg-accent text-on-accent hover:bg-[#33A7FF]"}`} />;
 export const Buttons = ({ children }: { children: ReactNode }) => <p className="flex flex-wrap items-center gap-2 pt-2">{children}</p>;
 
 export const Heading = ({ children, ...rest }: ComponentProps<"h2">) => <h2 {...rest} className="text-2xl leading-tight font-semibold tracking-[-.015em] wrap-anywhere">{children}</h2>;
@@ -42,7 +42,7 @@ export const Ask = ({ name, path, question, yes, children }: { name: string; pat
     <div className="flex flex-col gap-4 [&_ul]:flex [&_ul]:list-disc [&_ul]:flex-col [&_ul]:gap-1.5 [&_ul]:pl-5">
       <Heading id={`${name}-title`} tabIndex={-1} autoFocus>{question}</Heading>
       {children}
-      <Buttons><Button data-delete={path}>{yes}</Button><Button plain data-cancel="">Cancel</Button></Buttons>
+      <Buttons><Button final data-delete={path}>{yes}</Button><Button plain data-cancel="">Cancel</Button></Buttons>
       <Status />
     </div>
   </dialog>

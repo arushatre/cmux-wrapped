@@ -31,6 +31,11 @@ export const Board = ({ view, title, what, children }: { view: View; title: Reac
   </div>
 );
 
+/** The first places on a board with nobody on it. */
+export const Open = () => <div aria-hidden="true" className="flex flex-col gap-2">
+  {[1, 2, 3].map((rank) => <div key={rank} className="flex min-h-24 items-center rounded-xl border border-dashed border-line px-6 font-mono text-3xl text-quiet sm:px-10">{rank}</div>)}
+</div>;
+
 /** The ranking itself, for rows that are already in order. The bars compare each number with the first. The roles are what a table has by itself until CSS lays its rows out as grids. */
 export function Ranks({ rows, metric }: { rows: Row[]; metric: Metric }) {
   const most = Math.max(...rows.map(({ value }) => value ?? 0));

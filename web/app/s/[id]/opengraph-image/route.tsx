@@ -52,13 +52,13 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
         <div style={{ marginTop: "auto", fontFamily: "Geist", fontSize: 38 }}>The cmux personality:</div>
         <div style={{ fontFamily: "Geist", fontSize: nameSize, lineHeight: 1, letterSpacing: "-0.04em", marginTop: 10 }}>{name}</div>
       </div>
-      <div style={{ height: 176, display: "flex", gap: 12 }}>
-        {(facts.length ? facts : SHADES.map(() => ["", ""])).map(([value, label], i) => (
+      {facts.length > 0 && <div style={{ height: 176, display: "flex", gap: 12 }}>
+        {facts.map(([value, label], i) => (
           <div key={i} style={{ flexGrow: 1, display: "flex", flexDirection: "column", justifyContent: "center", padding: "0 24px", borderRadius: 16, border: `2px solid ${BORDER}`, background: SURFACE, whiteSpace: "nowrap" }}>
             <div style={{ fontSize: factSize, lineHeight: 1, letterSpacing: "-0.04em", color: SHADES[i] }}>{value}</div>
             <div style={{ fontFamily: "Geist", fontSize: 26, marginTop: 12 }}>{label}</div>
           </div>))}
-      </div>
+      </div>}
     </div>, { width: 1200, height: 630, fonts });
   // Drawn in full before answering. A failure halfway through a stream would be stored as a broken image.
   return new Response(await image.arrayBuffer(), { headers: { "Content-Type": "image/png" } });
