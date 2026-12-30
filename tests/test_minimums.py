@@ -3,7 +3,7 @@
 import unittest
 
 from cmux_wrapped import aggregate
-from tests.helpers import Home, at
+from tests.helpers import Home, at, utc
 
 NOW = "2026-12-28 12:00:00"
 MON, TUE, WED, NEXT = "2026-03-02 ", "2026-03-03 ", "2026-03-04 ", "2026-03-09 "  # NEXT is a Monday too
@@ -54,6 +54,11 @@ class MinimumsTest(Home):
         self.assertEqual(self.key(*typed, few(2, MON, TUE, WED)), "minimalist")
         self.assertEqual(self.key(*typed, few(2, MON, TUE)), "regular")
         self.assertEqual(self.key(*typed, few(2, MON, TUE), few(3, WED)), "regular")
+        # Our own collector counts too, but only when cmux told it which workspaces were open.
+        for seen, key in (["W1", "W2"], "minimalist"), (None, "regular"):
+            self.write(self.home / ".cmux-wrapped" / "workspaces.jsonl",
+                       [{"t": utc(at(WED + "12:00:00")), "state": "present", "open": seen, "active": None}])
+            self.assertEqual(self.key(*typed, few(2, MON, TUE)), key)
 
     def test_a_talent_agent_has_3_agents_with_2_sessions_each(self):
         def sessions(**agents):
