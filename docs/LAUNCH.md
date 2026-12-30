@@ -17,10 +17,24 @@ Record the `--demo` sample deck only, never your own. Full screen, 16:10, no sou
 | 0:07-0:10 | Jump to the heatmap card (6) | And when you're in there |
 | 0:10-0:13 | Jump to "Your agents waited on you for" (12) | And how long your agents waited |
 | 0:13-0:15 | Jump to "While you were elsewhere" (17) | And what they did without you |
-| 0:15-0:18 | Last card: the personality. Click **Save image** | Save any card as an image |
+| 0:15-0:18 | Last card: the personality. Click **Copy image** | Copy or save any card as an image |
 | 0:18-0:20 | End card: repo address | Unofficial community project. Your data stays on your Mac unless you share it. |
 
 To jump to a card, add its number to the deck's address (`demo.html#12`), reload, and cut between recordings.
+
+## Pictures
+
+All of them show the sample deck, and each one says "Sample data". Use these, never your own deck.
+
+| File | Shows | For |
+| --- | --- | --- |
+| [card-waiting.png](card-waiting.png) | Card 12: how long agents waited | X post 1 |
+| [card-heatmap.png](card-heatmap.png) | Card 6: the heatmap | X post 2 |
+| [card-personality.png](card-personality.png) | Card 22: the personality and main numbers | X post 3, LinkedIn |
+| [demo.gif](demo.gif) | Six cards, one after another | The README |
+| [sample.png](sample.png) | Four saved images side by side | The website's link preview |
+
+The three cards are 2400x1350 (16:9), so X shows them whole.
 
 ## X posts
 
@@ -48,7 +62,7 @@ To jump to a card, add its number to the deck's address (`demo.html#12`), reload
 
 > I built a small thing: cmux Wrapped.
 >
-> cmux is a terminal for running coding agents in workspaces. It already keeps logs. This reads them, counts things, and gives you a deck of full-screen cards: how many workspaces you opened, when you were there, how long your agents waited on you for an answer. You can save any card as an image.
+> cmux is a terminal for running coding agents in workspaces. It already keeps logs. This reads them, counts things, and gives you a deck of full-screen cards: how many workspaces you opened, when you were there, how long your agents waited on you for an answer. You can copy or save any card as an image.
 >
 > It runs on your Mac. Your data stays there unless you choose to share it.
 >
@@ -76,7 +90,7 @@ To jump to a card, add its number to the deck's address (`demo.html#12`), reload
 >
 > It's Python with no dependencies. cmux's and Claude Code's files are only read. Prompt text, command arguments and file contents are dropped before anything is saved, and the deck's content security policy blocks network requests. Data stays on your Mac unless you choose to share.
 >
-> [SHARE] `cmux-wrapped share` prints the exact JSON it would upload, asks, then gives you a link. It's numbers, dates, agent types and a personality, no names or prompts, and `unshare` deletes it.
+> [SHARE] Add `share` to the command above and it prints the exact JSON it would upload, asks, then gives you a link. It's numbers, dates, agent types and a personality, no names or prompts, and `unshare` in its place deletes it.
 >
 > [BOARDS] There's an optional leaderboard. The numbers are self-reported and it says so.
 >
