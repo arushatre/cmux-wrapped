@@ -6,6 +6,11 @@ import { PERSONALITIES as NAMES } from "../deck/data.ts";
 
 export { COMMAND } from "../deck/data.ts";
 export const PERSONALITIES = new Map(Object.entries(NAMES).map(([key, [name]]) => [key, name]));
+/** What a shared deck is called. Without a personality, nothing claims one. */
+export const called = (personality = "") => {
+  const name = PERSONALITIES.get(personality);
+  return name ? { title: `${name}: a cmux Wrapped`, lead: "The cmux personality:", name } : { title: "Somebody’s cmux Wrapped", lead: "Somebody’s", name: "cmux Wrapped" };
+};
 
 /** Without the deck's own security rules: a header replaces them. */
 const bare = (page: string) => page.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>\n/, "");

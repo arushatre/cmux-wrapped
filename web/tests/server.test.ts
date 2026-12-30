@@ -190,6 +190,16 @@ test("a share page is the deck with the upload in it, and has a preview image", 
   isImage(await visit(`/s/${id}/opengraph-image`));
 });
 
+test("a share with too little for a personality claims none", async () => {
+  const token = newToken(), id = shareId(token), full = upload(), { personality, ...deck } = full.deck, thin = { ...full, deck };
+  assert.equal(personality, "regular");
+  assert((await call("PUT", token, { body: JSON.stringify(thin) })).status < 300);
+  const page = (await visit(`/s/${id}`)).body.toString();
+  assert.deepEqual(payload(page), { deck: thin.deck });
+  for (const tag of ["<title>Somebody’s cmux Wrapped</title>", '<meta property="og:title" content="Somebody’s cmux Wrapped">']) assert.equal(page.split(tag).length, 2, tag);
+  isImage(await visit(`/s/${id}/opengraph-image`));
+});
+
 test("a share page has one security policy, which allows its own script and styles and no others", async () => {
   const token = newToken(), id = shareId(token);
   await call("PUT", token);

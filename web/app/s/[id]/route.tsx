@@ -1,6 +1,6 @@
 import { reply } from "../../../components/reply.tsx";
 import { Notice } from "../../../components/ui.tsx";
-import { COMMAND, DECK, PERSONALITIES } from "../../../lib/deck.ts";
+import { called, COMMAND, DECK } from "../../../lib/deck.ts";
 import { siteUrl } from "../../../lib/http.ts";
 import { readShare } from "../../../lib/share.ts";
 
@@ -14,8 +14,8 @@ const missing = () => reply({ title: "No cmux Wrapped here", status: 404, alone:
   <p><a href="/">What is cmux Wrapped?</a></p>
 </Notice> });
 
-const head = (id: string, personality: string) => {
-  const title = `${PERSONALITIES.get(personality) ?? "Somebody"}: a cmux Wrapped`, description = "Somebody’s recap of their time in cmux, counted on their own Mac. Unofficial.";
+const head = (id: string, personality?: string) => {
+  const { title } = called(personality), description = "Somebody’s recap of their time in cmux, counted on their own Mac. Unofficial.";
   return `<title>${title}</title>
 <meta name="description" content="${description}">
 <meta property="og:type" content="website">

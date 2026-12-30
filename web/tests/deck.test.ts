@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import { COMMAND, DECK, PERSONALITIES } from "../lib/deck.ts";
+import { called, COMMAND, DECK, PERSONALITIES } from "../lib/deck.ts";
 import { BG, BLACK, contrast, GLOW, GRADIENT, GRADIENT_TEXT, shade, SURFACE } from "../deck/charts.ts";
 import { makeCards } from "../deck/cards.ts";
 import { fit } from "../deck/fit.ts";
@@ -37,7 +37,8 @@ test("everything the website takes from the deck is found", () => {
   const days = { from: "2026-12-28", to: "2026-12-28" };
   for (const personality of PERSONALITIES.keys())
     checkUpload({ schema_version: 1, deck: { range: days, ranges: {}, personality, agents: [], stats: {} }, periods: [] }, Date.parse("2026-12-28T12:00Z"));
-  assert.equal(PERSONALITIES.get("air-traffic"), "The Air Traffic Controller");
+  assert.deepEqual(called("air-traffic"), { title: "The Air Traffic Controller: a cmux Wrapped", lead: "The cmux personality:", name: "The Air Traffic Controller" });
+  for (const none of [undefined, "", "toString", "nope"]) assert.doesNotMatch(Object.values(called(none)).join(" "), /personality|undefined|The /);
   for (const [part, times] of [["__STATS__", 1], ["<title>cmux Wrapped</title>", 1], ["http-equiv", 0]] as const)
     assert.equal(DECK.replace(/<script>[^]*?<\/script>/, "").split(part).length - 1, times, part);
   assert(DECK.includes(COMMAND));

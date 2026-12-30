@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { ImageResponse } from "next/og";
-import { PERSONALITIES } from "../../../../lib/deck.ts";
+import { called } from "../../../../lib/deck.ts";
 import { readShare } from "../../../../lib/share.ts";
 
 export const dynamic = "force-static";
@@ -40,7 +40,7 @@ function headlines(n: Record<string, number>): [string, string][] {
 export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }): Promise<Response> {
   const upload = await readShare((await params).id);
   if (!upload) return new Response(null, { status: 404 });
-  const { personality, range, stats } = upload.deck, name = PERSONALITIES.get(personality) ?? "cmux Wrapped", facts = headlines(stats);
+  const { personality, range, stats } = upload.deck, { lead, name } = called(personality), facts = headlines(stats);
   // Both sizes come from how wide the fonts are: at most 0.62 of the height for a letter of a name, and 0.6 for every character of a number.
   // Above 16 letters a name may need two lines, and there is room for two of 104.
   const nameSize = Math.min(name.length > 16 ? 104 : 128, 1072 / (0.62 * Math.max(...name.split(" ").map((word) => word.length))));
@@ -49,7 +49,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
     <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", gap: 12, padding: 20, background: BG, color: MUTED, fontFamily: "Geist Mono", fontSize: 26 }}>
       <div style={{ flexGrow: 1, display: "flex", flexDirection: "column", padding: "32px 40px 36px", borderRadius: 16, color: "#000", backgroundImage: "linear-gradient(115deg, #12C7F5, #2D8CFF, #6C5CFF)" }}>
         <div style={{ display: "flex", justifyContent: "space-between" }}><span>cmux Wrapped, unofficial</span><span>{dates(range)}</span></div>
-        <div style={{ marginTop: "auto", fontFamily: "Geist", fontSize: 38 }}>The cmux personality:</div>
+        <div style={{ marginTop: "auto", fontFamily: "Geist", fontSize: 38 }}>{lead}</div>
         <div style={{ fontFamily: "Geist", fontSize: nameSize, lineHeight: 1, letterSpacing: "-0.04em", marginTop: 10 }}>{name}</div>
       </div>
       {facts.length > 0 && <div style={{ height: 176, display: "flex", gap: 12 }}>

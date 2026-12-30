@@ -25,7 +25,7 @@ const GROUPS = {
 export const NUMBERS = Object.values(GROUPS).flat();
 
 /** The fields around those numbers. The privacy page describes every one, and tests/landing.test.ts checks that it does. */
-export const FIELDS = { upload: ["schema_version", "deck", "periods"], deck: ["range", "ranges", "personality", "agents", "stats"], optional: ["heatmap"] };
+export const FIELDS = { upload: ["schema_version", "deck", "periods"], deck: ["range", "ranges", "agents", "stats"], optional: ["personality", "heatmap"] };
 
 const PROMPTS_A_DAY = 5000, MOST_AT_ONCE = 1000, COUNT_A_DAY = 100_000, TOOL_CALLS_A_DAY = 1_000_000;
 const OUTPUT_A_DAY = 1e10, CACHE_READ_A_DAY = 1e12;
@@ -149,7 +149,9 @@ function checkDeck(value: unknown, now: number) {
     if (!inside(ranges[group], range)) throw no(`${path} goes outside deck.range.`);
   }
 
-  if (!PERSONALITIES.includes(deck.personality)) throw no("deck.personality isn't one this site knows.");
+  // Left out when there was too little to go on.
+  const named = Object.hasOwn(deck, "personality");
+  if (named && !PERSONALITIES.includes(deck.personality)) throw no("deck.personality isn't one this site knows.");
   const agents = list(deck.agents, "deck.agents", AGENTS.length) as string[];
   if (!agents.every((agent, i) => AGENTS.includes(agent) && agents.indexOf(agent) === i))
     throw no("deck.agents must hold agent types this site knows, once each.");
@@ -178,7 +180,7 @@ function checkDeck(value: unknown, now: number) {
   const years = new Set(openKeys(now).filter((key) => key.startsWith("year:") && key >= year));
   return { range, year, years, deck: {
     range: dates(range), ranges: Object.fromEntries(Object.entries(ranges).map(([group, dated]) => [group, dates(dated)])),
-    personality: deck.personality as string, agents: [...agents], stats, ...(heatmap && { heatmap }),
+    ...(named && { personality: deck.personality as string }), agents: [...agents], stats, ...(heatmap && { heatmap }),
   } };
 }
 

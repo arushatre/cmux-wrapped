@@ -296,7 +296,7 @@ A link that was replaced by another Mac's is no longer attached to the account, 
 | `deck` | One year: the one the local deck shows by default, so last year through January |
 | `deck.range` | The days any number in the deck covers. Two real dates, in order, not in the future (one day of slack for time zones) |
 | `deck.ranges` | The dates each group of numbers covers, inside `range`. A group with no data is left out. Prompt history often reaches back further than the event log, so one range would overstate the rest. Which numbers belong to which group is below |
-| `deck.personality` | One of the built-in keys. The name and text come from our own code |
+| `deck.personality` | One of the built-in keys. The name and text come from our own code. Left out when there was too little activity to name one; the page and its preview image then claim none |
 | `deck.agents` | Known agent types only, most sessions first; empty if none were seen. Anything else becomes one `other` on the Mac, and the API refuses any other name |
 | `deck.stats` | Numbers, each with a name on the list below and an upper limit |
 | `deck.heatmap` | Only with `--heatmap`, 7 x 24 whole numbers, Monday first. Off by default because it reveals a daily schedule. The numbers are seconds of focus if `focus_seconds` is 3,600 or more, or if there are no `prompts`; otherwise they are prompts |

@@ -76,7 +76,7 @@ uv tool uninstall cmux-wrapped
 If you run `share` and say yes, this is everything in the upload. It is built from [one short list](src/cmux_wrapped/online.py), and printed before you are asked:
 
 - **Dates:** the first and last day covered by the whole deck, and by the events, prompts and tokens in it.
-- **Personality:** which one you got.
+- **Personality:** which one you got, if there was enough to tell.
 - **Agents:** which known agents you used, most used first. Any other agent is sent as "other".
 - **Workspaces:** how many, tabs and split panes opened, the most open at once, switches, and the longest time one was neglected.
 - **Focus:** total time, days with any, and the longest block.

@@ -68,9 +68,16 @@ test("a field with another name, or an extra one, is refused at every level", ()
   assert.throws(() => checkUpload(changed((u) => { u.deck.stats["/Users/ann/secret"] = 1; }), NOW), (error: Error) => !error.message.includes("ann"));
 });
 
+test("too little activity for a personality is fine, and anything else in its place is refused", () => {
+  accept(changed((u) => { delete u.deck.personality; }));
+  accept(changed((u) => { delete u.deck.personality; u.deck.stats = {}; delete u.deck.heatmap; u.periods = []; }));
+  for (const wrong of [null, "", "Regular", "toString", "<b>", 0, 7, true, ["regular"], { key: "regular" }])
+    refuse(changed((u) => { u.deck.personality = wrong; }), /deck\.personality isn't one/, NOW, JSON.stringify(wrong));
+});
+
 test("a missing field is refused, and a missing number is fine if nothing rests on it", () => {
-  const required = PLACES.filter((at) => ["schema_version", "deck", "periods", "range", "ranges", "personality", "agents", "stats", "key", "from", "to"].includes(String(at.at(-1))));
-  assert.equal(required.length, 25);
+  const required = PLACES.filter((at) => ["schema_version", "deck", "periods", "range", "ranges", "agents", "stats", "key", "from", "to"].includes(String(at.at(-1))));
+  assert.equal(required.length, 24);
   for (const at of required) refuse(changed((u) => { delete holder(u, at)[at.at(-1)!]; }), at[0] === "schema_version" ? /Update/ : /is missing/, NOW, at.join("."));
   for (const group of ["events", "prompts", "tokens"]) refuse(changed((u) => { delete u.deck.ranges[group]; }), new RegExp(`ranges.${group} is missing, and`));
   for (const name of ["workspaces", "median_answer_seconds", "output_tokens", "sessions"]) accept(changed((u) => { delete u.deck.stats[name]; }));
