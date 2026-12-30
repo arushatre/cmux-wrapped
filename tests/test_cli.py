@@ -370,13 +370,14 @@ class ShareTest(Cli):
             self.assertEqual(code, 0, out)
             self.assertIn("Covers ", out)
             self.assertIn("press Save image", out)
-            self.assertIn("For a link to your %d numbers: cmux-wrapped share\nIt shows what it sends and asks first." % year, out)
+            self.assertEqual(out.split("Your deck: ")[1].count("\n"), 4, "the path, two next steps and how to keep more events")
+            self.assertIn("For a link to your %d numbers, shown to you before anything is sent: cmux-wrapped share\n" % year, out)
         with mock.patch.object(agents, "temporary_copy", return_value=True):
-            self.assertIn("numbers: uvx git+https://github.com/arushatre/cmux-wrapped share\n", self.run_cli()[1])
+            self.assertIn("sent: uvx git+https://github.com/arushatre/cmux-wrapped share\n", self.run_cli()[1])
         self.file.write_text("{")  # damaged: that is for `share` to explain, and the deck still works
         code, out = self.run_cli()
         self.assertEqual(code, 0, out)
-        self.assertIn("To update your link with your %d numbers: cmux-wrapped share" % year, out)
+        self.assertIn("To update your link with your %d numbers, shown to you before anything is sent: cmux-wrapped share" % year, out)
         self.assertEqual(self.site.requests, [])
 
     def test_no_next_step_that_leads_nowhere(self):

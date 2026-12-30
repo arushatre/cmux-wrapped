@@ -104,7 +104,7 @@ def _next_steps(shares_this_year: bool, year: int) -> None:
         return
     linked = (paths.data_dir() / "share.json").exists()
     command = "uvx %s share" % SOURCE if agents.temporary_copy() else "cmux-wrapped share"
-    print("%s your %d numbers: %s\nIt shows what it sends and asks first."
+    print("%s your %d numbers, shown to you before anything is sent: %s"
           % ("To update your link with" if linked else "For a link to", year, command))
 
 
