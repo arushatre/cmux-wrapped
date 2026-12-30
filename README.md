@@ -16,7 +16,7 @@ This is an unofficial community project. It is not affiliated with or endorsed b
 
 | Command | What it does |
 | --- | --- |
-| `cmux-wrapped` | Build this year's deck and open it. In January, last year's. |
+| `cmux-wrapped` | Build this year's deck and open it. In January, last year's, unless you add `--year`. |
 | `--year 2026`, `--month 2026-12` | Show another year, or one month |
 | `--hide-names` | Leave project, workspace and custom agent names out of the whole deck |
 | `--with-zsh` | Add your top commands from zsh history, in all terminals |

@@ -48,7 +48,7 @@ if [ "${1:-}" != "--no-launchd" ]; then
   echo "status";    OUT="$(clean cmux-wrapped status)"; has "$OUT" "Event copier: running"; has "$OUT" "40, the latest"
   has "$OUT" "Last check:   just now"
   echo "doctor";    OUT="$(clean cmux-wrapped doctor || true)"; has "$OUT" "Job: stream          running"
-  if grep -qE "$(id -un)|new user home|/work" <<<"$OUT"; then echo "$OUT"; fail "doctor printed something personal"; fi
+  if grep -qE -- "$(id -un)|new user home|/work" <<<"$OUT"; then echo "$OUT"; fail "doctor printed something personal"; fi
   [ -z "$(find "$NEW_HOME/.cmux-wrapped" -type f ! -perm 600)" ] || fail "a data file isn't private"
   echo "uninstall"; has "$(clean cmux-wrapped uninstall)" "Background collection is off."
   if launchctl list | grep -q "$LABELS"; then fail "a job is still loaded"; fi
@@ -62,7 +62,7 @@ online() { clean env CMUX_WRAPPED_SITE="$(cat "$WORK/site")" cmux-wrapped "$@"; 
 echo "share";     OUT="$(online share --yes 2>&1)"; has "$OUT" "Your link: http://127.0.0.1"
 LINK="$(sed -n 's/^Your link: //p' <<<"$OUT")"
 has "$(online share --yes 2>&1)" "Your link: $LINK"; has "$(online status)" "$LINK"
-if grep -qF "${LINK##*/}" <<<"$(online doctor || true)"; then fail "doctor printed the link"; fi
+if grep -qF -- "${LINK##*/}" <<<"$(online doctor || true)"; then fail "doctor printed the link"; fi
 has "$(online uninstall --purge --yes 2>&1 || true)" "cmux-wrapped unshare"
 echo "unshare";   has "$(online unshare 2>&1)" "Deleted."
 if grep -rq "PRIVATE-PROMPT" "$NEW_HOME/.cmux-wrapped"; then fail "prompt text was saved"; fi

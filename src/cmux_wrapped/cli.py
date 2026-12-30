@@ -148,6 +148,9 @@ def deck(args) -> int:
             print("Couldn't read %s, so its data is missing. Check the file's permissions." % unreadable)
         r = stats["range"]
         print("Covers %s to %s." % (r["from"], r["to"]))
+        today = datetime.fromtimestamp(now)
+        if not args.year and not args.month and year != today.year:
+            print("It's January, so this is last year's deck. For this year so far: " + command("--year %d" % today.year))
     out, page = chosen or folder / name, render(stats)
     try:
         paths.write_atomic(out, page)

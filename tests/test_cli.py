@@ -101,6 +101,39 @@ class CliTest(Cli):
         self.assertEqual(aggregate.default_year(at("2027-01-20 00:00:00")), 2026)
         self.assertEqual(aggregate.default_year(at("2027-02-01 00:00:00")), 2027)
 
+    def test_a_january_deck_of_last_year_says_how_to_see_this_year(self):
+        old = self.hook("2026-11-20 09:00:00", "UserPromptSubmit", request="a")
+        new = self.event("2027-01-10 09:00:00", "workspace.selected", ws="W1")
+
+        def run(day, *args):
+            with mock.patch.object(cli.time, "time", return_value=at(day)):
+                return self.run_cli(*args)
+
+        hint = "It's January, so this is last year's deck. For this year so far: "
+        self.write_events([old, new])
+        for day in ("2027-01-14 12:00:00", "2027-01-31 23:59:59"):
+            for args in ((), ("--hide-names",)):
+                code, out = run(day, *args)
+                self.assertEqual((code, self.stats("deck-no-names.html" if args else "deck.html")["requested"]["year"]), (0, 2026), out)
+                self.assertIn("Covers 2026-11-20 to 2026-11-20.\n%scmux-wrapped --year 2027\nYour deck: " % hint, out)
+        with mock.patch.object(agents, "temporary_copy", return_value=True):
+            self.assertIn(hint + "uvx git+https://github.com/arushatre/cmux-wrapped --year 2027\n", run("2027-01-14 12:00:00")[1])
+        for day, args in (("2027-01-14 12:00:00", ("--year", "2026")), ("2027-01-14 12:00:00", ("--year", "2027")),
+                          ("2027-01-14 12:00:00", ("--month", "11")), ("2027-01-14 12:00:00", ("--month", "2026-11")),
+                          ("2027-01-14 12:00:00", ("--demo",)), ("2027-02-01 00:00:00", ()), ("2026-12-31 23:59:59", ())):
+            code, out = run(day, *args)
+            self.assertEqual(code, 0, out)
+            self.assertNotIn("January", out, (day, args))
+        self.write_events([new])  # no log reaches last year, so this year is the default already
+        code, out = run("2027-01-14 12:00:00")
+        self.assertEqual((code, self.stats("deck.html")["requested"]["year"]), (0, 2027), out)
+        self.assertNotIn("January", out)
+        self.write_events([old])  # minutes after midnight, this year has nothing yet
+        self.assertIn(hint + "cmux-wrapped --year 2027", run("2027-01-01 00:03:00")[1])
+        code, out = run("2027-01-01 00:03:00", "--year", "2027")
+        self.assertEqual(code, 1)
+        self.assertIn("No cmux activity found in 2027. Your logs start on 2026-11-20.", out)
+
     def test_a_month_without_a_year_is_the_latest_one(self):
         self.write_events([self.event("%d-%02d-01 09:00:00" % ym, "workspace.selected", ws="W1")
                            for ym in ((2025, 12), (2026, 1), (2026, 6), (2026, 12))])
