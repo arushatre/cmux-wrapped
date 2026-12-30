@@ -99,6 +99,34 @@ class AggregateTest(Home):
                            self.event("2026-04-01 00:00:00", "workspace.prompt.submitted", ws="W1")])
         self.assertEqual(self.build(month=3)["stats"]["prompts"]["count"], 2)
 
+    def test_older_rows_for_the_workspace_in_front_change_nothing(self):
+        # Present 09:00-10:00 and 11:00-12:00 on three days, with a window in front from 09:00 to 12:00: 6 h.
+        # Alpha is open all day, beta from 09:30. An older poller also saved a row for each switch between them.
+        new, old, one = [], [], {"id": "W1", "name": "alpha", "folder": "/a"}
+        two = [one, {"id": "W2", "name": "beta", "folder": "/b"}]
+        for day in ("2026-03-02 ", "2026-03-03 ", "2026-03-04 "):
+            for clock, row, switches in (
+                    ("09:00:00", {"state": "present", "open": [one]}, 9), ("09:30:00", {"state": "present", "open": two}, 30),
+                    ("10:00:00", {"state": "away", "open": two, "touched": utc(at(day + "10:00:00"))}, 0),
+                    ("11:00:00", {"state": "present", "open": two}, 70), ("11:59:00", {"state": "present", "open": None}, 0),
+                    ("12:00:00", {"state": "asleep", "slept": True}, 0)):
+                t = at(day + clock)
+                new.append({"t": utc(t), **row})
+                old += [{"t": utc(t + 45 * i), **row, **({"active": "W%d" % (i % 2 + 1)} if "open" in row else {})}
+                        for i in range(switches + 1)]
+        self.write_events([e for day in ("2026-03-02 ", "2026-03-03 ", "2026-03-04 ") for e in (
+            self.event(day + "09:00:00", "window.keyed", ws="W1", win="N1"), *self.typed(day + "09:05:00", 10),
+            self.event(day + "12:00:00", "window.unkeyed", ws="W1", win="N1"))])
+        built = []
+        for rows in (new, old):
+            self.write(self.home / ".cmux-wrapped" / "workspaces.jsonl", rows)
+            built.append(self.build())
+        self.assertEqual((len(new), len(old)), (18, 345))
+        self.assertEqual(built[1], built[0])
+        s = built[0]["stats"]
+        self.assertEqual((s["focus"]["seconds"], s["peak_open"]["count"], s["workspaces"]["count"], s["personality"]["key"]),
+                         (6 * 3600, 2, 2, "minimalist"))
+
     def test_a_stretch_without_the_poller_still_uses_the_event_log(self):
         # The poller was off from 2 to 5 March, which reads as asleep. The user clearly was not: 10 min.
         self.write_events(self.keyed("2026-03-03 09:00:00", "2026-03-03 09:10:00"))
