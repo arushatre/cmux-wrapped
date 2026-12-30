@@ -1,22 +1,26 @@
 // The built app in headless Chrome: what the pages' buttons do. Nothing else here runs the script in client/.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
+import { pathToFileURL } from "node:url";
 import { db } from "../lib/db.ts";
 import { browser, share, visit } from "./support/browser.ts";
-import { address, gate, type Site, start, until } from "./support/site.ts";
+import { address, gate, type Site, start, until, web } from "./support/site.ts";
 
 const CHROME = ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/google-chrome"].find((file) => existsSync(file));
 const skip = !CHROME && !process.env.CI && "Chrome isn't installed"; // On GitHub it always is, so there a missing one fails.
 
+// `shaky` has a database that can stop answering, and the stand-in cache, which fails to clear while the file `broken` exists.
+const cache = mkdtempSync(path.join(tmpdir(), "cmux-wrapped-buttons-")), broken = path.join(cache, "broken");
+after(() => rmSync(cache, { recursive: true }));
 let site: Site, shaky: Site, database: Awaited<ReturnType<typeof gate>>, call: (method: string, params?: object, sessionId?: string) => Promise<any>;
 before(async () => {
   if (skip) return;
   database = await gate();
-  [site, shaky, call] = await Promise.all([start(), start({ SUPABASE_URL: database.url }), chrome()]);
+  [site, shaky, call] = await Promise.all([start(), start({ SUPABASE_URL: database.url, CACHE_FOLDER: cache, NODE_OPTIONS: `--import=${pathToFileURL(path.join(web, "tests/support/cache.mjs"))}` }), chrome()]);
   visit(site);
 });
 
@@ -109,7 +113,7 @@ test("a claim link that somebody already used is forgotten", { skip }, async () 
 });
 
 test("a board: made, joined by its link, and only the person chosen in the list is removed", { skip }, async () => {
-  const [ann, bob, cat] = [await person(), await person(), await person()];
+  const [ann, bob, cat, dan] = [await person(), await person(), await person(), await person()];
   await ann.open("/account");
   await ann.click("#create");
   await ann.says("Your board is ready.");
@@ -135,6 +139,48 @@ test("a board: made, joined by its link, and only the person chosen in the list 
   await ann.says(`@${goes} is off the board.`);
   const left = (await db("GET", `friend_board_members?board_id=eq.${board.split("/")[2]}&select=profile_id`)).map((row: any) => row.profile_id);
   assert.deepEqual(left.sort(), [ann.id, stays === bob.name ? bob.id : cat.id].sort());
+
+  // Removing cancelled the first link, so only the new one can let anybody in.
+  await ann.open(board);
+  await ann.click("#renew");
+  await until("the new link shows", () => ann.see(`document.getElementById("invite").checkVisibility() && document.getElementById("invite").textContent`));
+  const [, fresh] = (await ann.see(`document.getElementById("invite").textContent`)).split("#");
+  assert.equal((await dan.me.post("/api/boards/join", { token: fresh })).status, 200);
+});
+
+test("the public boards' tick is what is saved, and goes back if it couldn't be", { skip }, async () => {
+  const who = await person(shaky), says = (words: string) => until(words, () => who.see(`document.getElementById("saved").textContent.includes(${JSON.stringify(words)})`));
+  const both = async () => [await who.see(`document.getElementById("public").checked`), (await db("GET", `profiles?id=eq.${who.id}&select=public`))[0].public];
+  await who.open("/account");
+  await who.click("#public");
+  await says("Your numbers can show on the public boards.");
+  assert.deepEqual(await both(), [true, true]);
+  await who.click("#public");
+  await says("You’re off the public boards.");
+  assert.deepEqual(await both(), [false, false]);
+  database.open = false;
+  try {
+    await who.click("#public");
+    await says("can't be reached");
+  } finally {
+    database.open = true;
+  }
+  assert.deepEqual(await both(), [false, false]);
+});
+
+test("a delete that is done, but left stored copies behind, says both", { skip }, async () => {
+  const who = await person(shaky);
+  await who.open("/account");
+  await who.click("[data-ask=delete-account]");
+  writeFileSync(broken, "");
+  try {
+    await who.click("#delete-account [data-delete]");
+    await who.says("Your account is deleted.");
+  } finally {
+    rmSync(broken);
+  }
+  assert.match(await who.see(`document.querySelector("#delete-account-done [role=status]").textContent`), /^Your account and its data are deleted, but /);
+  assert.equal((await db("GET", `profiles?id=eq.${who.id}&select=id`)).length, 0);
 });
 
 test("deleting after the hour is up leads to sign-in, and deletes nothing", { skip }, async () => {
