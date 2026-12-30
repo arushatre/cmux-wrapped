@@ -57,7 +57,7 @@ class MinimumsTest(Home):
         # Our own collector counts too, but only when cmux told it which workspaces were open.
         for seen, key in (["W1", "W2"], "minimalist"), (None, "regular"):
             self.write(self.home / ".cmux-wrapped" / "workspaces.jsonl",
-                       [{"t": utc(at(WED + "12:00:00")), "state": "present", "open": seen, "active": None}])
+                       [{"t": utc(at(WED + "12:00:00")), "state": "present", "open": seen}])
             self.assertEqual(self.key(*typed, few(2, MON, TUE)), key)
 
     def test_a_talent_agent_has_3_agents_with_2_sessions_each(self):

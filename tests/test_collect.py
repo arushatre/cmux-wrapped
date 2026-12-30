@@ -358,21 +358,52 @@ class CollectTest(Home):
         t = at("2026-03-02 09:00:00")
         for i in range(4):
             p.tick(t + 45 * i)
-        self.assertEqual(self.rows(), [{"t": utc(t), "state": "present", "active": "W1", "open": [
+        self.assertEqual(self.rows(), [{"t": utc(t), "state": "present", "open": [
             {"id": "W1", "name": "alpha", "folder": "/work/alpha"}, {"id": "W2", "name": "Beta", "folder": "/work/beta"}]}])
 
     def test_a_missing_answer_from_cmux_is_not_a_change(self):
         # Answers: A, none, A, none, B, then away without an answer, then B again, also for a poller that just started.
-        a, b = ([{"id": "W1", "name": "x", "folder": "/x"}], "W1"), ([], None)
-        none, p, t = (None, None), self.poller(), at("2026-03-02 09:00:00")
+        a, b = [{"id": "W1", "name": "x", "folder": "/x"}], []
+        none, p, t = None, self.poller(), at("2026-03-02 09:00:00")
         for i, (answer, idle) in enumerate(((a, 0), (none, 0), (a, 0), (none, 0), (b, 0), (none, 2000), (b, 2045), (b, 2090))):
             if i == 7:
                 p = self.poller()
             p.idle = lambda: float(idle)
             with mock.patch.object(collect, "snapshot", lambda: answer):
                 p.tick(t + 45 * i)
-        self.assertEqual([(r["state"], r["open"], r["active"]) for r in self.rows()],
-                         [("present", *a), ("present", *b), ("away", *none)])
+        self.assertEqual([(r["state"], r["open"]) for r in self.rows()],
+                         [("present", a), ("present", b), ("away", none)])
+
+    def test_only_a_change_of_workspaces_or_presence_is_saved(self):
+        fake, p, t = self.server(), self.poller(), at("2026-03-02 09:00:00")
+
+        def tick(front, idle=0.0, **names):
+            nonlocal t
+            t += 45
+            fake.windows = [("N1", True, front, [{"id": i, "custom_title": name} for i, name in names.items()])]
+            p.idle = lambda: idle
+            p.tick(t)
+            return len(self.rows())
+        self.assertEqual([tick("W1", W1="a", W2="b"), tick("W2", W1="a", W2="b"), tick("W1", W1="a", W2="b"), tick(None, W1="a", W2="b")],
+                         [1, 1, 1, 1])  # the workspace in front is no change
+        self.assertEqual([tick("W1", W1="a", W2="b", W3="c"), tick("W1", W1="a", W2="b"), tick("W1", W1="a", W2="new")], [2, 3, 4])
+        self.assertEqual([tick("W1", 2000.0, W1="a", W2="new"), tick("W1", W1="a", W2="new")], [5, 6])
+        # Older rows also hold the workspace in front, which is ignored.
+        self.write(self.data / "workspaces.jsonl", [{**r, "active": "W2"} for r in self.rows()])
+        p = self.poller()
+        self.assertEqual([tick("W1", W1="a", W2="new"), tick("W2", W1="a", W2="new"), tick("W1", W1="a")], [6, 6, 7])
+
+    def test_a_used_day_without_a_change_of_workspaces_still_counts(self):
+        self.server().windows = [("N1", True, "W1", [{"id": "W1", "custom_title": "a"}])]
+        p = self.poller()
+        for day in ("02", "03", "04"):
+            for clock, idle in (("09:00:00", 0.0), ("09:00:45", 0.0), ("17:00:00", 2000.0)):
+                p.idle = lambda: idle
+                p.last_tick = p.last_tick and at("2026-03-%s %s" % (day, clock)) - 45  # it ran throughout
+                p.tick(at("2026-03-%s %s" % (day, clock)))
+        rows = [(at(r["t"][:-1] + "+00:00"), r) for r in self.rows()]
+        self.assertNotIn("asleep", [r["state"] for _, r in rows])
+        self.assertEqual(aggregate._peak([], rows)[::2], (1, 3))
 
     def test_a_lone_surrogate_is_saved_and_still_makes_a_deck(self):
         self.write_events([self.hook("2026-03-02 09:00:00", "UserPromptSubmit", cwd="/work/x\ud800y")])
@@ -460,7 +491,7 @@ class CollectTest(Home):
     def test_away_is_never_dated_ahead_of_now(self):
         # The last row has a date to come, and the file that says when the last check was is gone.
         t = at("2026-03-02 09:00:00")
-        self.write(self.data / "workspaces.jsonl", [{"t": utc(t + 86400), "state": "present", "open": [], "active": None}])
+        self.write(self.data / "workspaces.jsonl", [{"t": utc(t + 86400), "state": "present", "open": []}])
         self.poller(idle=1000.0).tick(t)
         self.assertEqual([(r["t"], r["state"]) for r in self.rows()][1:], [(utc(t), "away")])
 

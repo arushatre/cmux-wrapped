@@ -354,21 +354,19 @@ def slept_seconds() -> float:
     return time.clock_gettime(time.CLOCK_MONOTONIC_RAW) - time.monotonic()
 
 
-def snapshot() -> tuple:
-    """(open workspaces across all windows, active workspace id), or (None, None) if cmux won't say."""
+def snapshot() -> Optional[list]:
+    """The open workspaces across all windows, or None if cmux won't say."""
     try:
-        found, active = [], None
+        found = []
         for window in request("window.list", {}).get("windows", []):
-            if window.get("key"):
-                active = window.get("selected_workspace_id")
             for w in request("workspace.list", {"window_id": window["id"]}).get("workspaces", []):
                 folder = w.get("current_directory") or ""
                 # Never `title`: until it is customised it can hold a command line.
                 found.append({"id": w["id"], "name": (w.get("custom_title") or Path(folder).name)[:80],
                               "folder": folder})
-        return found, active
+        return found
     except (Refused, OSError, ValueError, KeyError, TypeError, AttributeError):
-        return None, None
+        return None
 
 
 class Poller:
@@ -376,7 +374,7 @@ class Poller:
         self.log, self.sessions = Log("workspaces"), Log("sessions")
         rows = self.log.recent(1 << 20)
         self.last = rows[-1] if rows else None
-        self.known = next(((r["open"], r.get("active")) for r in reversed(rows) if r.get("open") is not None), None)
+        self.known = next((r["open"] for r in reversed(rows) if r.get("open") is not None), None)
         self.state_path = paths.data_dir() / "poller-state.json"
         state = paths.read_json(self.state_path)
         self.last_tick = parse_ts(state.get("last_tick"))
@@ -390,7 +388,7 @@ class Poller:
         self.log.write([(t, record)], now)
         self.last = record  # only now, so that a failed write is tried again
         if record.get("open") is not None:
-            self.known = record["open"], record["active"]
+            self.known = record["open"]
 
     def tick(self, now: float) -> None:
         idle, slept = self.idle(), self.slept()
@@ -403,10 +401,10 @@ class Poller:
             real = self.last_slept is not None and (slept - self.last_slept) * 2 > max(now - self.last_tick, 3 * TICK)
             touched = {"touched": iso(self.last_touch)} if self.last_touch is not None else {}
             self._write(self.last_tick, {"state": "asleep", **touched, **({"slept": True} if real else {})}, now)
-        open_now, active = snapshot()
-        record = {"state": "away" if idle > AWAY else "present", "open": open_now, "active": active}
+        open_now = snapshot()
+        record = {"state": "away" if idle > AWAY else "present", "open": open_now}
         # cmux not answering for once is no change, and neither is the same answer after that.
-        if not self.last or self.last["state"] != record["state"] or open_now is not None and (open_now, active) != self.known:
+        if not self.last or self.last["state"] != record["state"] or open_now is not None and open_now != self.known:
             changed = self.last is not None and self.last["state"] not in ("asleep", record["state"])
             # Away starts at the last touch, not 15 minutes later when we notice.
             t = min(now, max(now - idle, last_t)) if changed else now
