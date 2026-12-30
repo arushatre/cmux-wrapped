@@ -344,12 +344,16 @@ def _requests(events, workstream):
 
 def _waits(asks, steps, log_start, lost):
     """{session: [(asked, answered)]}. An answer that isn't logged shows as the session's next step."""
-    waits = defaultdict(list)
+    waits, ordered = defaultdict(list), {}
     for a in asks:
         end = a["answered"]
         if end is None and log_start is not None and a["t"] >= log_start:
-            end, _, hook = min((s for s in steps[a["session"]] if s[0] > a["t"] and s[1] != a["id"]),
-                               key=lambda s: s[0], default=(None, None, None))
+            if a["session"] not in ordered:  # once per session: a long one has thousands of steps and requests
+                rows = sorted(steps[a["session"]], key=lambda s: s[0])
+                ordered[a["session"]] = rows, [s[0] for s in rows]
+            rows, times = ordered[a["session"]]
+            end, _, hook = next((rows[i] for i in range(bisect.bisect_right(times, a["t"]), len(rows))
+                                 if rows[i][1] != a["id"]), (None, None, None))
             # A session that had to start again had stopped waiting at some unknown time before that.
             if end is not None and (hook == "SessionStart" or lost(a["t"], end)):
                 end = None

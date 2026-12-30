@@ -1,7 +1,9 @@
 """Agent runs and the stats built on them. Every expected number was worked out by hand."""
 
+import random
 import time
 import unittest
+from collections import defaultdict
 
 from cmux_wrapped import aggregate
 from tests.helpers import Home, at, utc
@@ -151,6 +153,37 @@ class RunsTest(Home):
                                       self.ask("09:02:00", "b"), self.h("09:03:00", "Notification")]), (60, 1, 1, 60))
         self.assertIsNone(self.waited([self.ask("09:00:00", "a")]))
         self.assertIsNone(self.waited([self.h("09:00:00", "Stop")]))
+
+    def waits(self, asks, steps, log_start=0, lost=lambda a, b: False):
+        return dict(aggregate._waits(asks, defaultdict(list, steps), log_start, lost))
+
+    def test_the_next_step_is_the_first_one_after_the_ask(self):
+        """Against the plain rule, on random sessions whose steps are out of order, share times and share the ask's id."""
+        pick = random.Random(1)
+        lost = lambda a, b: a < 6 < b
+        for _ in range(3000):
+            steps = {name: [(pick.randrange(12), pick.choice(["x", "y", None]), pick.choice(["SessionStart", "Stop"]))
+                            for _ in range(pick.randrange(8))] for name in "ab"}
+            asks = [{"id": pick.choice("xyz"), "t": pick.randrange(12), "session": pick.choice("abc"),
+                     "answered": pick.choice([None, None, 5])} for _ in range(5)]
+            start, expected = pick.choice([None, 0, 4]), {}
+            for a in asks:
+                end = a["answered"]
+                if end is None and start is not None and a["t"] >= start:
+                    after = [s for s in steps.get(a["session"], []) if s[0] > a["t"] and s[1] != a["id"]]
+                    step = min(after, key=lambda s: s[0]) if after else None
+                    if step and step[2] != "SessionStart" and not lost(a["t"], step[0]):
+                        end = step[0]
+                if end is not None:
+                    expected.setdefault(a["session"], []).append((a["t"], max(a["t"], end)))
+            self.assertEqual(self.waits(asks, steps, start, lost), expected, (asks, steps, start))
+
+    def test_a_long_session_does_not_take_the_square_of_the_time(self):
+        steps = {"s": [(i, "r%d" % i, "PreToolUse") for i in range(40000)]}
+        asks = [{"id": "r%d" % i, "t": i, "session": "s", "answered": None} for i in range(0, 39990, 5)]
+        began = time.process_time()
+        self.assertEqual(self.waits(asks, steps), {"s": [(a["t"], a["t"] + 1) for a in asks]})
+        self.assertLess(time.process_time() - began, 2)  # about 0.02 s; reading the whole session for each takes far longer
 
     def test_a_wait_cut_off_by_a_restart_is_unknown(self):
         # The agent was started again at 09:50, so when it stopped waiting isn't known.
