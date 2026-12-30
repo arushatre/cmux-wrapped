@@ -2,7 +2,7 @@
 
 cmux Wrapped is a local command-line tool with an optional website. The tool builds a recap deck from logs cmux already keeps, and works fully offline. The website exists only for people who run `cmux-wrapped share` and say yes.
 
-**Status.** Part 1 (local app) is built, except where marked *planned*. Part 2 (online) is live since 29 December 2026: the share API, share pages, preview images, caching, rate limits, health check, sign-in, claims, the account page, the public leaderboards, friend boards, and the landing, sample deck and privacy pages in `web/` are tested locally, against a stand-in for Supabase and GitHub. Signing in, claiming and the boards still have to be tried live by real people. Statements about Vercel, Supabase and GitHub limits come from the pages in [Sources](#sources), looked up on 28 December 2026. Items marked *to prove* must be shown by a test before release.
+**Status.** Part 1 (local app) is built. Part 2 (online) is live since 29 December 2026: the share API, share pages, preview images, caching, rate limits, health check, sign-in, claims, the account page, the public leaderboards, friend boards, and the landing, sample deck and privacy pages in `web/` are tested locally, against a stand-in for Supabase and GitHub. Signing in, claiming and the boards still have to be tried live by real people. Statements about Vercel, Supabase and GitHub limits come from the pages in [Sources](#sources), looked up on 28 December 2026. Items marked *to prove* must be shown by a test before release.
 
 ## Contents
 
@@ -90,7 +90,7 @@ The deck is made of React components in `web/deck/`. `npm run deck`, in `web/`, 
 
 - **The built file is committed**, because an install straight from GitHub never runs Node. It carries a hash of its source. A Python test fails when the source is newer, and CI rebuilds it and fails if the result differs.
 - **It loads nothing.** Its policy allows its one script and one style by hash, and every request is blocked, so it works offline.
-- **Saved images** are drawn on a canvas by `web/deck/image.ts`, from the same cards and charts as the page.
+- **Saved and copied images** are drawn on a canvas by `web/deck/image.ts`, from the same cards and charts as the page. Copying hands the clipboard a promise inside the click, because Safari refuses a write that starts later.
 - `cards.ts` decides which cards there are and what they say, `charts.ts` draws the charts, and `tokens.css` holds the colours, which the website uses too.
 
 ### Collecting
