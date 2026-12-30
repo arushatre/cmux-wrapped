@@ -302,7 +302,7 @@ A link that was replaced by another Mac's is no longer attached to the account, 
 | `deck.heatmap` | Only with `--heatmap`, 7 x 24 whole numbers, Monday first. Off by default because it reveals a daily schedule, and left out by the Mac when there is too little activity to show a habit. The numbers are seconds of focus if `focus_seconds` is 3,600 or more, or if there are no `prompts`; otherwise they are prompts |
 | `periods` | At most 3, in this order: this week, last week, and the deck's year. In January, when the deck is last year's, a fourth: this year so far. Each has a `key`, and `from` and `to`, the days its numbers really cover. A period with none of the four board numbers is left out |
 
-**Every number.** Whole numbers, except `median_answer_seconds`, which has one decimal. One that isn't known is left out, which is not the same as zero.
+**Every number.** Whole numbers, except `median_answer_seconds`, which has one decimal. One that isn't known is left out, which is not the same as zero. `waited_seconds` is also left out if it rests on a single request, because the card needs two.
 
 | Dates from | Fields in `deck.stats` |
 | --- | --- |

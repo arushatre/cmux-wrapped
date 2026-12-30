@@ -559,12 +559,7 @@ def build(year: Optional[int] = None, month: Optional[int] = None, hide_names: b
     # From here on, a message nobody typed is no sign of anyone being there.
     events = [(t, {**e, "name": ""} if id(e) in automatic else e) for t, e in events]
 
-    # Workspaces, peak, switches
-    for t, r in snapshots:
-        if inside(t):
-            for w in r.get("open") or []:
-                if isinstance(w, dict) and isinstance(w.get("id"), str):
-                    workspaces.setdefault(w["id"], t)
+    # Workspaces, peak, switches. A workspace that was only open, as the poller saves it, is no activity.
     in_range = [(t, e) for t, e in events if inside(t)]
     shots = [(t, r) for t, r in snapshots if inside(t)]
     times = [t for t in (seen_from, seen_to) if t is not None] + [t for t, _ in shots]

@@ -138,7 +138,8 @@ class AggregateTest(Home):
 
     def test_older_rows_for_the_workspace_in_front_change_nothing(self):
         # Present 09:00-10:00 and 11:00-12:00 on three days, with a window in front from 09:00 to 12:00: 6 h.
-        # Alpha is open all day, beta from 09:30. An older poller also saved a row for each switch between them.
+        # Alpha is open all day, beta from 09:30. Only alpha shows up in the events, so one workspace was used and two were
+        # open. An older poller also saved a row for each switch between them.
         new, old, one = [], [], {"id": "W1", "name": "alpha", "folder": "/a"}
         two = [one, {"id": "W2", "name": "beta", "folder": "/b"}]
         for day in ("2026-03-02 ", "2026-03-03 ", "2026-03-04 "):
@@ -162,7 +163,26 @@ class AggregateTest(Home):
         self.assertEqual(built[1], built[0])
         s = built[0]["stats"]
         self.assertEqual((s["focus"]["seconds"], s["peak_open"]["count"], s["workspaces"]["count"], s["personality"]["key"]),
-                         (6 * 3600, 2, 2, "minimalist"))
+                         (6 * 3600, 2, 1, "minimalist"))
+
+    def test_a_workspace_that_was_only_open_was_not_worked_in(self):
+        # Twelve used in November and left open all December, when one of them was used.
+        used = [self.visit("2026-11-10 09:%02d:00" % i, "W%d" % i) for i in range(12)]
+        self.write_events(used + [self.visit("2026-12-02 09:00:00", "W3")])
+        for poller in (True, False):
+            self.write(self.home / ".cmux-wrapped" / "workspaces.jsonl", [
+                {"t": utc(at(day + " 09:00:00")), "state": "present", "open": [{"id": "W%d" % i, "name": "x", "folder": "/x"} for i in range(12)]}
+                for day in ("2026-11-10", "2026-12-02")] if poller else [])
+            counts = [(s["workspaces"]["count"], s.get("peak_open", {}).get("count"))
+                      for s in (self.build(month=12)["stats"], self.build(month=11)["stats"], self.build()["stats"])]
+            self.assertEqual(counts, [(1, 12), (12, 12), (12, 12)] if poller else [(1, None), (12, None), (12, None)])
+        # Open all month and never used: no count of workspaces, and still a peak.
+        self.write_events(used)
+        self.write(self.home / ".cmux-wrapped" / "workspaces.jsonl", [
+            {"t": utc(at("2026-12-02 09:00:00")), "state": "present", "open": [{"id": "W1"}, {"id": "W2"}]}])
+        s = self.build(month=12)["stats"]
+        self.assertNotIn("workspaces", s)
+        self.assertEqual(s["peak_open"]["count"], 2)
 
     def test_a_stretch_without_the_poller_still_uses_the_event_log(self):
         # The poller was off from 2 to 5 March, which reads as asleep. The user clearly was not: 10 min.

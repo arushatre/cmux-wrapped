@@ -10,7 +10,7 @@ One line per requirement. When two conflict, the newest one wins.
 | ID | Requirement | Status | Proof |
 | --- | --- | --- | --- |
 | A1 | One command builds a deck from the logs cmux already has, with no setup | verified | `scripts/new_user_test.sh`: built wheel, clean environment, home folder with a space |
-| A2 | Python 3.9+, standard library only | verified | 233 tests pass on 3.9 and 3.15; nothing outside the standard library is imported |
+| A2 | Python 3.9+, standard library only | verified | 235 tests pass on 3.9 and 3.15; nothing outside the standard library is imported |
 | A3 | `install` explains, asks, then starts two independent launchd jobs | verified | New-user test with real launchd and separate labels; asking first is covered by `test_install_asks_first` |
 | A4 | `install` from a temporary uvx copy is refused, with instructions | verified | New-user test |
 | A5 | Event stream loses and repeats nothing when killed, restarted or gapped | verified | Real launchd: killed 24 times with a live socket, plus a cmux restart. Nothing repeated; the only events missing had left cmux's own log, and each such gap was recorded. An event from a wrong clock no longer hides a later gap (tests) |
@@ -123,7 +123,7 @@ One line per requirement. When two conflict, the newest one wins.
 | F4 | Every page and card viewed at laptop and phone sizes, no overflow or console errors | building | Deck done. Website: 39 states of the signed-in pages and boards and ten public addresses, in the new design, each at 1440 and 390 in Chrome and in WebKit, and at 1024, 861 and 320 in Chrome: no overflow, no accessibility fault that axe finds (contrast included), no console errors but the expected ones (404s, a spent link, the test's own lost connection). Live, 29 Dec: nine public pages at both sizes, no overflow, and no errors but the 404's own. The signed-in pages are still to look at live. Left: R4 |
 | F5 | `uvx cmux-wrapped` works from PyPI on a clean setup | needs owner | The PyPI account's email must be verified, then the publisher added. Left: R5 |
 | F6 | A fresh reviewer who built none of it checks the code against this file | verified | 29 Dec: fresh reviewers read the local app, the website and the migrations. What they found is fixed, except two rare cases left on purpose: an automatic message ends a wait early, and a few addresses still give Next.js's own 404. The last fixes were checked by somebody who didn't write them |
-| F7 | All tests pass from a clean install | verified | 30 Dec, from a clean clone: 233 Python tests on 3.9 and 3.15, 63 database and 145 website tests, the build, `new_user_test.sh` with launchd, and `npm audit` with nothing found. Repeat on the commit that is released |
+| F7 | All tests pass from a clean install | verified | 30 Dec, from a clean clone: 235 Python tests on 3.9 and 3.15, 63 database and 145 website tests, the build, `new_user_test.sh` with launchd, and `npm audit` with nothing found. Repeat on the commit that is released |
 
 ## Later (ideas, not being built)
 

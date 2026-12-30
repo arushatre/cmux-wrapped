@@ -10,7 +10,7 @@ import unittest
 from html import unescape
 from pathlib import Path
 
-from cmux_wrapped import aggregate, deck, demo
+from cmux_wrapped import aggregate, deck, demo, online
 from tests.helpers import Home, at
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -120,12 +120,26 @@ class DeckTest(Home):
         self.assertEqual(s["personality"], shown["stats"]["personality"])  # three agents, however they are shown
         self.assertEqual(s["personality"]["key"], "talent-agent")
 
-    def cards(self):
-        stats = aggregate.build(2026, now=at("2026-03-10 00:00:00"))
+    def cards(self, stats=None):
+        stats = stats or aggregate.build(2026, now=at("2026-03-10 00:00:00"))
         done = subprocess.run(["node", "--input-type=commonjs", "-e", "(async () => {%s})()" % SAVE, str(ROOT / "web/deck")],
                               input=json.dumps(stats), capture_output=True, text=True, encoding="utf-8")
         self.assertEqual(done.returncode, 0, done.stderr[-2000:])
         return json.loads(done.stdout)
+
+    @unittest.skipUnless(runs_typescript(), "needs Node 22.18 or newer to run the deck's source")
+    def test_the_shared_page_has_a_waiting_card_only_if_the_macs_own_deck_does(self):
+        # Five requests in five sessions. Each answer comes after 10 minutes, and the rest have no known end.
+        for answered in range(4):
+            events = [self.hook("2026-03-02 09:0%d:00" % i, "PermissionRequest", "s%d" % i, request="r%d" % i) for i in range(5)]
+            events += [self.hook("2026-03-02 09:1%d:00" % i, "PermissionRequest", "s%d" % i, request="r%d" % i, phase="completed",
+                                 result={"status": "resolved", "decision": {"kind": "permission", "mode": "once"}}) for i in range(answered)]
+            self.write_events(events)
+            sent = online.payload(at("2026-03-05 12:00:00"))
+            self.assertEqual(sent["deck"]["stats"].get("waited_seconds"), 600 * answered if answered > 1 else None)
+            self.assertEqual((sent["deck"]["stats"]["requests"], sent["deck"]["stats"]["answered"]), (5, answered))
+            for data in (aggregate.build(2026, now=at("2026-03-05 12:00:00")), sent):
+                self.assertEqual("Your agents waited on you for" in [c["lead"] for c in self.cards(data)], answered > 1)
 
     @unittest.skipUnless(runs_typescript(), "needs Node 22.18 or newer to run the deck's source")
     def test_an_agent_named_like_a_part_of_javascript_is_a_custom_agent(self):

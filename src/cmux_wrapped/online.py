@@ -76,6 +76,8 @@ def payload(now: float, heatmap: bool = False) -> dict:
     stats = aggregate.build(year, now=now, pairs=pairs())["stats"]
     if not stats:
         return {}
+    if stats.get("waited", {}).get("requests", 0) < 2:
+        stats.pop("waited", None)  # the card needs two measured waits, and the site isn't told how many there were
     stats["tokens"] = stats.get("agents", {}).get("tokens", {})
     ranges = {group: _range(stats, names) for group, names in RANGES.items()}
     deck = {

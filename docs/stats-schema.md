@@ -25,7 +25,7 @@ A key is missing when there wasn't enough data. The [README](../README.md#how-ea
 
 | Key | Fields |
 | --- | --- |
-| `workspaces` | `count`, `created`, `tabs`, `panes` (tabs and split panes opened) |
+| `workspaces` | `count` (with any activity; only being open is none), `created`, `tabs`, `panes` (tabs and split panes opened) |
 | `peak_open` | `count`, `at` |
 | `switches` | `count` |
 | `focus` | `seconds`, `days` (days with any focus), `by_day` `{day: seconds}` |
