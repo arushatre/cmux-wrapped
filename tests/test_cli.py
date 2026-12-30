@@ -9,6 +9,7 @@ import subprocess
 import sys
 import threading
 import time
+import unittest
 from pathlib import Path
 from unittest import mock
 
@@ -108,6 +109,33 @@ class CliTest(Cli):
                 code, out = self.run_cli(*args)
             self.assertEqual(code, 0, out)
             self.assertEqual(self.stats("deck.html")["requested"], dict(zip(("year", "month"), expected)))
+
+    def test_output_goes_where_it_was_asked(self):
+        folder = self.home / "my decks"
+        folder.mkdir()
+        (folder / "old.html").write_text("old")
+        for given in (folder / "deck one.html", folder / "old.html", "~/my decks/home.html"):
+            code, out = self.run_cli("--demo", "--output", str(given))
+            self.assertEqual(code, 0, out)
+        self.assertEqual({p.name for p in folder.iterdir()}, {"deck one.html", "old.html", "home.html"})
+        self.assertTrue(all("cmux" in p.read_text() for p in folder.iterdir()))
+
+    @unittest.skipIf(os.geteuid() == 0, "root may write anywhere")
+    def test_an_output_that_cannot_be_written_says_why(self):
+        folder, locked = self.home / "my decks", self.home / "locked"
+        folder.mkdir()
+        locked.mkdir(mode=0o500)
+        self.write_events([self.hook("2026-03-02 09:00:00", "UserPromptSubmit")])
+        for given, words in ((folder, "needs a file name"), ("~", "needs a file name"), ("", "needs a file name"),
+                             (self.home / "nope" / "deck.html", "doesn't exist"), ("~nobody-here/deck.html", "doesn't exist"),
+                             (locked / "deck.html", "Permission denied")):
+            for demo_or_real in (["--demo"], ["--year", "2026"]):
+                code, out = self.run_cli(*demo_or_real, "--output", str(given))
+                self.assertEqual(code, 1, given)
+                self.assertIn(words, out)
+                self.assertIn("--output", out)
+                self.assertNotIn("GitHub issue", out)
+        self.assertEqual(list(folder.iterdir()) + list(locked.iterdir()), [])
 
     def test_unexpected_errors_have_no_stack_trace(self):
         self.write_events([self.event("2026-03-02 09:00:00", "workspace.selected", ws="W1")])

@@ -513,6 +513,8 @@ def build(year: Optional[int] = None, month: Optional[int] = None, hide_names: b
     snapshots = [(t, r) for path in sources.own_logs("workspaces") for r in sources.read_jsonl(path, warnings)
                  for t in [sources.parse_ts(r.get("t"))] if t is not None]
     last_tick = sources.parse_ts(paths.read_json(paths.data_dir() / "poller-state.json").get("last_tick"))
+    if last_tick is not None and last_tick >= now + AHEAD:
+        last_tick = None  # Saved by a clock that was wrong. Believing it would call everything since the last row watched.
     inside = lambda t: t is not None and start <= t < end
     stats: dict = {}
     holes = [(sources.parse_ts(r.get("from")), sources.parse_ts(r.get("to")), r)

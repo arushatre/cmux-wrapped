@@ -137,6 +137,21 @@ class AggregateTest(Home):
         self.assertEqual(self.build()["stats"]["focus"]["by_day"],
                          {"2026-03-02": 1800, "2026-03-03": 3600, "2026-03-04": 3600})
 
+    def test_a_last_check_in_the_future_hides_no_focus(self):
+        # Away since 09:00 by the last row, then an hour in front with typing every 5 minutes.
+        self.write(self.home / ".cmux-wrapped" / "workspaces.jsonl", [
+            {"t": utc(at("2026-03-02 08:00:00")), "state": "present"}, {"t": utc(at("2026-03-02 09:00:00")), "state": "away"}])
+        self.write_events([self.event("2026-03-02 10:00:00", "window.keyed", ws="W1", win="N1", workspace_count=1)]
+                          + [self.visit("2026-03-02 10:%02d:00" % m, "W1") for m in range(0, 60, 5)]
+                          + [self.event("2026-03-02 10:55:00", "window.unkeyed", ws="W1", win="N1", workspace_count=1)])
+        state, now = self.home / ".cmux-wrapped" / "poller-state.json", at("2026-03-02 11:00:00")
+        focus = lambda: aggregate.build(2026, now=now)["stats"].get("focus", {}).get("seconds")
+        self.assertEqual(focus(), 3300)
+        for tick, seconds in (("2027-01-15 12:00:00", 3300), ("2026-03-02 12:00:00", 3300),  # wrong clocks
+                              ("2026-03-02 11:00:30", None), ("2026-03-02 10:59:00", None)):  # it checks while a deck is built, too
+            self.write(state, [{"last_tick": utc(at(tick))}])
+            self.assertEqual(focus(), seconds, tick)
+
     def test_too_little_focus_for_a_busiest_day(self):
         self.write_events(self.keyed("2026-03-02 09:00:00", "2026-03-02 09:00:15")
                           + self.keyed("2026-03-03 09:00:00", "2026-03-03 09:00:15"))

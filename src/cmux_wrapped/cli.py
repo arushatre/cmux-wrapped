@@ -7,6 +7,7 @@ import json
 import os
 import platform
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -84,9 +85,21 @@ def _log_files() -> list:
     return sources.own_logs("events") + sources.cmux_logs() + [paths.cmux_dir() / "workstream.jsonl"]
 
 
+def _output(given: Path) -> Path:
+    """Where --output points, checked before the logs are read, because that can take a minute."""
+    out = Path(os.path.expanduser(given)).absolute()
+    if out.is_dir():
+        raise Stop("--output needs a file name, and this is a folder: %s\nFor example: --output %s"
+                   % (out, shlex.quote(str(out / "deck.html"))))
+    if not out.parent.is_dir():
+        raise Stop("The folder for --output doesn't exist: %s" % out.parent)
+    return out
+
+
 def deck(args) -> int:
     from . import aggregate, demo
     from .deck import render
+    chosen = _output(args.output) if args.output else None
     folder = paths.ensure_data_dir()
     if args.demo:
         stats, name = demo.stats(), "demo.html"
@@ -125,10 +138,14 @@ def deck(args) -> int:
             print("Couldn't read %s, so its data is missing. Check the file's permissions." % unreadable)
         r = stats["range"]
         print("Covers %s to %s." % (r["from"], r["to"]))
-    out = args.output.expanduser().absolute() if args.output else folder / name
-    if not out.parent.is_dir():
-        raise Stop("The folder for --output doesn't exist: %s" % out.parent)
-    paths.write_atomic(out, render(stats))
+    out, page = chosen or folder / name, render(stats)
+    try:
+        paths.write_atomic(out, page)
+    except OSError as error:
+        if not chosen:
+            raise
+        raise Stop("Couldn't write %s: %s.\nChoose another place with --output, or leave it out to use ~/.cmux-wrapped."
+                   % (out, error.strerror or type(error).__name__))
     print("Your deck: %s" % out if not args.demo else "Sample deck: %s" % out)
     if not args.no_open:
         if sys.platform == "darwin":
