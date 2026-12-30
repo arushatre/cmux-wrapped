@@ -10,7 +10,7 @@ One line per requirement. When two conflict, the newest one wins.
 | ID | Requirement | Status | Proof |
 | --- | --- | --- | --- |
 | A1 | One command builds a deck from the logs cmux already has, with no setup | verified | `scripts/new_user_test.sh`: built wheel, clean environment, home folder with a space |
-| A2 | Python 3.9+, standard library only | verified | 210 tests pass on 3.9 and 3.15; nothing outside the standard library is imported |
+| A2 | Python 3.9+, standard library only | verified | 212 tests pass on 3.9 and 3.15; nothing outside the standard library is imported |
 | A3 | `install` explains, asks, then starts two independent launchd jobs | verified | New-user test with real launchd and separate labels; asking first is covered by `test_install_asks_first` |
 | A4 | `install` from a temporary uvx copy is refused, with instructions | verified | New-user test |
 | A5 | Event stream loses and repeats nothing when killed, restarted or gapped | verified | Real launchd: killed 24 times with a live socket, plus a cmux restart. Nothing repeated; the only events missing had left cmux's own log, and each such gap was recorded. An event from a wrong clock no longer hides a later gap (tests) |
@@ -26,7 +26,7 @@ One line per requirement. When two conflict, the newest one wins.
 | A15 | Card: most neglected workspace | verified | Card viewed; hand-worked tests; runs on real logs. Never claims a workspace that wasn't seen again. Nor does it count a hole in the log, recorded or not (tests) |
 | A16 | Cards without enough data are skipped; the real date range is shown; numbers are never invented | verified | A log with one prompt shows no focus, switch, token or request card, and the right range. Dates from a wrong clock in the future are ignored (tests). A hole shows in every period it reaches into, including the one left by a collector that was turned off (tests). What claims a habit or a favourite has a minimum: see A30 |
 | A17 | Three headline stats match a separate count from the raw logs | verified | Prompts, workspaces and tool calls matched an independent script exactly on 29 Dec, without the automatic messages. After that day's last fixes the deck counts two prompts fewer, both automatic messages that an older collector had saved without saying so |
-| A18 | `--year`, `--month`, `--demo`, `--with-zsh`, `--hide-names` | verified | Each option checked against a hand calculation, including the edge of a year. A month that hasn't started yet means last year's |
+| A18 | `--year`, `--month`, `--demo`, `--with-zsh`, `--hide-names` | verified | Each option checked against a hand calculation, including the edge of a year. A month that hasn't started yet means last year's. Before a command such as `share` they are refused, so `--demo share` can't send real numbers |
 | A19 | `status`, `doctor` (no personal data), `uninstall`, `uninstall --purge` | verified | New-user test |
 | A20 | Every card saves as a 1080x1920 PNG, names hidden by default | verified | All 22 cards exported in Chrome and WebKit; both cards with names hide them by default and show them only when ticked. Custom agent names are hidden the same way, checked in Chrome at both sizes. **Copy image**: see A31 |
 | A21 | One 1080x1350 summary image | verified | Exported in both engines |
@@ -123,7 +123,7 @@ One line per requirement. When two conflict, the newest one wins.
 | F4 | Every page and card viewed at laptop and phone sizes, no overflow or console errors | building | Deck done. Website: 39 states of the signed-in pages and boards and ten public addresses, in the new design, each at 1440 and 390 in Chrome and in WebKit, and at 1024, 861 and 320 in Chrome: no overflow, no accessibility fault that axe finds (contrast included), no console errors but the expected ones (404s, a spent link, the test's own lost connection). Live, 29 Dec: nine public pages at both sizes, no overflow, and no errors but the 404's own. The signed-in pages are still to look at live. Left: R4 |
 | F5 | `uvx cmux-wrapped` works from PyPI on a clean setup | needs owner | The PyPI account's email must be verified, then the publisher added. Left: R5 |
 | F6 | A fresh reviewer who built none of it checks the code against this file | verified | 29 Dec: fresh reviewers read the local app, the website and the migrations. What they found is fixed, except two rare cases left on purpose: an automatic message ends a wait early, and a few addresses still give Next.js's own 404. The last fixes were checked by somebody who didn't write them |
-| F7 | All tests pass from a clean install | verified | 29 Dec, from a clean clone: 210 Python tests on 3.9 and 3.15, 63 database and 145 website tests, the build, `new_user_test.sh` with launchd, and `npm audit` with nothing found. Repeat on the commit that is released |
+| F7 | All tests pass from a clean install | verified | 30 Dec, from a clean clone: 212 Python tests on 3.9 and 3.15, 63 database and 145 website tests, the build, `new_user_test.sh` with launchd, and `npm audit` with nothing found. Repeat on the commit that is released |
 
 ## Later (ideas, not being built)
 

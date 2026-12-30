@@ -271,6 +271,30 @@ class ShareTest(Cli):
         self.assertIn("Your link: ", self.answer("y", "share")[1])
         self.assertEqual(len(self.site.requests), 1)
 
+    def test_a_deck_option_before_a_command_is_refused(self):
+        options = {"year": ["--year", "2025"], "month": ["--month", "2025-12"], "hide_names": ["--hide-names"], "demo": ["--demo"],
+                   "with_zsh": ["--with-zsh"], "output": ["--output", str(self.home / "x.html")], "no_open": ["--no-open"]}
+        self.assertEqual({*options, "command"}, set(vars(cli.parser().parse_args([]))))  # a new option belongs here too
+
+        def refused(*args):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out), self.assertRaises(SystemExit) as stop:
+                cli.main(list(args))
+            self.assertEqual(stop.exception.code, 2)
+            self.assertNotIn("Reading your cmux logs", out.getvalue())
+            return out.getvalue()
+        for option in options.values():
+            self.assertIn("error: only for a deck, not for `share`: %s. Run" % option[0], refused(*option, "share", "--yes"))
+        self.assertIn("`share`: --hide-names, --demo. Run this instead: cmux-wrapped share\n", refused("--demo", "--hide-names", "share", "--yes"))
+        self.assertIn("`doctor`: --output. Run this instead: cmux-wrapped doctor\n", refused(*options["output"], "doctor"))
+        self.assertEqual(self.site.requests, [])
+        self.assertFalse((self.home / ".cmux-wrapped").exists())
+        self.assertFalse((self.home / "x.html").exists())
+        for args in (("--demo",), ("--year", str(time.localtime().tm_year)), ("share", "--heatmap", "--yes")):
+            code, out = self.run_cli(*args)
+            self.assertEqual(code, 0, out)
+        self.assertEqual(len(self.site.requests), 1)
+
     def test_what_is_printed_is_what_is_sent(self):
         out = self.share()
         method, path, headers, body = self.site.requests[0]
@@ -631,6 +655,15 @@ class ZshTest(Home):
 
 
 class DocsTest(Home):
+    def test_the_readme_works_away_from_the_repository(self):
+        """PyPI shows it too, and a relative link is dead there."""
+        text = (Path(__file__).parent.parent / "README.md").read_text(encoding="utf-8")
+        links = re.findall(r"\]\(([^)]*)\)", text)
+        self.assertGreater(len(links), 10)
+        self.assertEqual([link for link in links if not re.match("https://|#", link)], [])
+        for path in re.findall(r"cmux-wrapped/(?:blob/)?main/([^)#]+)\)", text):
+            self.assertTrue((Path(__file__).parent.parent / path).is_file(), path)
+
     def test_shared_decks_use_the_same_personality_names_and_rules(self):
         from cmux_wrapped import aggregate
         source = (Path(__file__).parent.parent / "web/deck/data.ts").read_text(encoding="utf-8")

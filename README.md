@@ -26,7 +26,7 @@ This is an unofficial community project. It is not affiliated with or endorsed b
 | `cmux-wrapped status` | Show what is being collected, and your link if you shared one |
 | `cmux-wrapped doctor` | Check the setup. The report has no personal data, so it's safe to paste into an issue. |
 
-`uvx` leaves nothing behind, so after it there is no `cmux-wrapped` command. Either [install it](#install-for-a-fuller-deck), or put `uvx git+https://github.com/arushatre/cmux-wrapped` where the table says `cmux-wrapped`.
+`uvx` doesn't install a `cmux-wrapped` command. Either [install it](#install-for-a-fuller-deck), or put `uvx git+https://github.com/arushatre/cmux-wrapped` where the table says `cmux-wrapped`. The deck and its numbers stay in `~/.cmux-wrapped`. To delete them, run `uvx git+https://github.com/arushatre/cmux-wrapped uninstall --purge`; if you shared a link, run `unshare` first.
 
 In the deck, use the arrow keys, click, or swipe. **Save image** exports a 1080x1920 PNG, **Copy image** puts the same picture on the clipboard, and on the last card **Save summary** exports a 1080x1350 image with the main numbers. Images show "Project A", "Workspace A" and "Other agents" instead of your own names unless you tick **Names in image**.
 
@@ -71,11 +71,11 @@ uv tool uninstall cmux-wrapped
 
 - Nothing leaves your Mac unless you choose to share. There is no account, telemetry or CDN, and the deck's own security policy blocks network requests. Only `share` and `unshare` use the internet.
 - cmux's and Claude's files are only read. They are never written, locked or moved.
-- Prompt text, previews, command arguments, notification text, question answers and file contents are dropped before anything is saved. [`sanitize.py`](src/cmux_wrapped/sanitize.py) is a short allowlist you can check.
+- Prompt text, previews, command arguments, notification text, question answers and file contents are dropped before anything is saved. [`sanitize.py`](https://github.com/arushatre/cmux-wrapped/blob/main/src/cmux_wrapped/sanitize.py) is a short allowlist you can check.
 - What is saved: event names and times, folder names, agent, model and tool names, counts, and whether a message was typed or automatic (a yes or no, worked out from its first characters). In Automation mode, also the names you or your agents gave workspaces. It lives in `~/.cmux-wrapped`, readable only by you.
 - A normal deck shows project names, one workspace name and the names of any custom agents. Use `--hide-names` for one that contains none.
 
-If you run `share` and say yes, this is everything in the upload. It is built from [one short list](src/cmux_wrapped/online.py), and printed before you are asked:
+If you run `share` and say yes, this is everything in the upload. It is built from [one short list](https://github.com/arushatre/cmux-wrapped/blob/main/src/cmux_wrapped/online.py), and printed before you are asked:
 
 - **Dates:** the first and last day covered by the whole deck, and by the events, prompts and tokens in it.
 - **Personality:** which one you got, if there was enough to tell.
@@ -134,7 +134,7 @@ Every card shows the dates its own data covers. A card without enough data is le
 | The Minimalist | Never more than 2 workspaces open at once, counted on 3 or more days |
 | The Regular | None of the above |
 
-The numbers are also saved to `~/.cmux-wrapped/stats.json`. Its format is versioned and [documented](docs/stats-schema.md).
+The numbers are also saved to `~/.cmux-wrapped/stats.json`. Its format is versioned and [documented](https://github.com/arushatre/cmux-wrapped/blob/main/docs/stats-schema.md).
 
 ## Known limits
 
@@ -149,4 +149,4 @@ The numbers are also saved to `~/.cmux-wrapped/stats.json`. Its format is versio
 
 ## Licence
 
-[MIT](LICENSE). The deck uses the [Geist](https://github.com/vercel/geist-font) typefaces under the [SIL Open Font License](src/cmux_wrapped/assets/OFL.txt), and [React](https://react.dev) under the [MIT licence](src/cmux_wrapped/assets/React-LICENSE.txt). See [CONTRIBUTING](CONTRIBUTING.md) to help out, and the [changelog](CHANGELOG.md) for what's in each version.
+[MIT](https://github.com/arushatre/cmux-wrapped/blob/main/LICENSE). The deck uses the [Geist](https://github.com/vercel/geist-font) typefaces under the [SIL Open Font License](https://github.com/arushatre/cmux-wrapped/blob/main/src/cmux_wrapped/assets/OFL.txt), and [React](https://react.dev) under the [MIT licence](https://github.com/arushatre/cmux-wrapped/blob/main/src/cmux_wrapped/assets/React-LICENSE.txt). See [CONTRIBUTING](https://github.com/arushatre/cmux-wrapped/blob/main/CONTRIBUTING.md) to help out, and the [changelog](https://github.com/arushatre/cmux-wrapped/blob/main/CHANGELOG.md) for what's in each version.

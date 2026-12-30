@@ -471,7 +471,14 @@ def main(argv=None) -> int:
     if argv in (["_stream"], ["_poll"]):  # what the LaunchAgents run
         from . import collect
         return collect.run_stream() if argv == ["_stream"] else collect.run_poller()
-    args = parser().parse_args(argv)
+    p = parser()
+    args = p.parse_args(argv)
+    if args.command:  # otherwise `--demo share` would share the real numbers
+        ignored = ["--" + key.replace("_", "-") for key, default in vars(p.parse_args([])).items()
+                   if key != "command" and getattr(args, key) != default]
+        if ignored:
+            p.error("only for a deck, not for `%s`: %s. Run this instead: %s"
+                    % (args.command, ", ".join(ignored), command(args.command)))
     try:
         return {None: deck, "share": share, "unshare": unshare, "install": install, "uninstall": uninstall,
                 "status": status, "doctor": doctor}[args.command](args)
