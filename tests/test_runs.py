@@ -1,5 +1,6 @@
 """Agent runs and the stats built on them. Every expected number was worked out by hand."""
 
+import time
 import unittest
 
 from cmux_wrapped import aggregate
@@ -67,6 +68,26 @@ class RunsTest(Home):
         s = self.stats(self.keyed(DAY + "09:00:00", DAY + "09:04:00")
                        + [self.h("09:00:00", "UserPromptSubmit"), self.h("09:10:00", "Stop")])
         self.assertEqual((s["unattended"]["seconds"], s["unattended"]["of"]), (360, 600))
+
+    def test_time_outside_the_front_spans(self):
+        front = [(10, 20), (30, 40), (50, 60)]
+        for run, seconds in {(0, 5): 5, (0, 10): 10, (20, 30): 10, (60, 70): 10, (65, 70): 5,  # outside, or touching an edge
+                             (10, 20): 0, (12, 15): 0, (15, 15): 0, (25, 25): 0,  # inside, or no length
+                             (5, 15): 5, (15, 25): 5, (19, 31): 10, (10, 40): 10, (0, 70): 40, (9, 61): 22}.items():
+            self.assertEqual(aggregate._seconds_outside([run], front), seconds, run)
+        self.assertEqual(aggregate._seconds_outside([(0, 15), (5, 25), (5, 25)], front), 10 + 10 + 10)  # each run counts
+        self.assertEqual(aggregate._seconds_outside([(0, 15)], []), 15)
+        self.assertEqual(aggregate._seconds_outside([], front), 0)
+        every = [(a, b) for a in range(71) for b in range(a, 71)]
+        self.assertEqual(aggregate._seconds_outside(every, front),
+                         sum(not any(x <= second < y for x, y in front) for a, b in every for second in range(a, b)))
+
+    def test_a_long_history_does_not_take_the_square_of_the_time(self):
+        front = [(i * 100, i * 100 + 50) for i in range(8000)]
+        runs = [(i * 100 + 25, i * 100 + 75) for i in range(8000)]
+        began = time.process_time()
+        self.assertEqual(aggregate._seconds_outside(runs, front), 8000 * 25)
+        self.assertLess(time.process_time() - began, 2)  # about 0.02 s; holding each run against every span takes far longer
 
     def test_unattended_needs_window_events(self):
         s = self.stats([self.h("09:00:00", "UserPromptSubmit"), self.h("09:10:00", "Stop")])

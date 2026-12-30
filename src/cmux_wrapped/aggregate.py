@@ -65,6 +65,14 @@ def _subtract(xs, ys):
     return _intersect(xs, list(zip(edges[::2], edges[1::2])))
 
 
+def _seconds_outside(runs, front):
+    """Time in `runs`, which may overlap, that isn't in `front`. Each run is held against only the spans it touches,
+    because a long history has thousands of both."""
+    starts, ends = [a for a, _ in front], [b for _, b in front]
+    return sum(y - x for a, b in runs for x, y in _subtract(
+        [(a, b)], front[bisect.bisect_right(ends, a):bisect.bisect_left(starts, b)]))
+
+
 # Focus
 
 def _key_spans(events):
@@ -612,7 +620,7 @@ def build(year: Optional[int] = None, month: Optional[int] = None, hide_names: b
               agent=_agent(agent or "unknown", hide_names))
         front = _merge(_key_spans(events))
         if front:  # without any window events there is no telling
-            elsewhere = sum(y - x for a, b, _ in runs for x, y in _subtract([(a, b)], front))
+            elsewhere = _seconds_outside([(a, b) for a, b, _ in runs], front)
             dated("unattended", first, last, seconds=round(elsewhere), of=round(agent_total))
     if tools or made["SubagentStop"]:
         dated("tools", first, last, count=sum(tools.values()), subagents=made["SubagentStop"],
