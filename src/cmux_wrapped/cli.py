@@ -19,6 +19,7 @@ from pathlib import Path
 from . import __version__, paths, sources
 
 DAY = "%Y-%m-%d"
+SOURCE = "git+https://github.com/arushatre/cmux-wrapped"
 
 
 class Stop(Exception):
@@ -96,6 +97,17 @@ def _output(given: Path) -> Path:
     return out
 
 
+def _next_steps(shares_this_year: bool, year: int) -> None:
+    from . import agents
+    print("To post a card: open it and press Save image.")
+    if not shares_this_year:  # `share` has one year, so it may have nothing from this deck
+        return
+    linked = (paths.data_dir() / "share.json").exists()
+    command = "uvx %s share" % SOURCE if agents.temporary_copy() else "cmux-wrapped share"
+    print("%s your %d numbers: %s\nIt shows what it sends and asks first."
+          % ("To update your link with" if linked else "For a link to", year, command))
+
+
 def deck(args) -> int:
     from . import aggregate, demo
     from .deck import render
@@ -152,6 +164,8 @@ def deck(args) -> int:
             subprocess.run(["/usr/bin/open", str(out)], capture_output=True)
         else:
             webbrowser.open(out.as_uri())
+    if not args.demo:
+        _next_steps(year == aggregate.default_year(now), year)
     if not args.demo and not stats["sources"]["collector"]:
         print("cmux keeps only its last 32 MB of events. For a fuller deck next time: cmux-wrapped install")
     return 0
@@ -217,8 +231,8 @@ def install(args) -> int:
     if agents.temporary_copy():
         raise Stop("This is a temporary copy (uvx or pipx run), and its files can vanish, "
                    "which would break background collection.\nInstall it properly first:\n\n"
-                   "  uv tool install git+https://github.com/arushatre/cmux-wrapped\n"
-                   "  cmux-wrapped install")
+                   "  uv tool install %s\n"
+                   "  cmux-wrapped install" % SOURCE)
     print("""This turns on two small background jobs for your account:
 
   1. An event copier. It keeps cmux's events, which cmux itself deletes after about 32 MB.

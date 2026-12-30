@@ -14,7 +14,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from unittest import mock
 
-from cmux_wrapped import agents, cli, demo, online, zsh
+from cmux_wrapped import agents, aggregate, cli, demo, online, zsh
 from tests.fake_site import FakeSite, id_for
 from tests.helpers import Home, at
 
@@ -361,6 +361,34 @@ class ShareTest(Cli):
     def test_private_files(self):
         self.share()
         self.assertEqual((self.file.stat().st_mode & 0o777, self.file.parent.stat().st_mode & 0o777), (0o600, 0o700))
+
+    def test_a_deck_says_what_to_do_next(self):
+        year = aggregate.default_year(time.time())
+        month = datetime.fromtimestamp(time.time() - 300).strftime("%Y-%m")
+        for args in ((), ("--hide-names",), ("--month", month)):
+            code, out = self.run_cli(*args)
+            self.assertEqual(code, 0, out)
+            self.assertIn("Covers ", out)
+            self.assertIn("press Save image", out)
+            self.assertIn("For a link to your %d numbers: cmux-wrapped share\nIt shows what it sends and asks first." % year, out)
+        with mock.patch.object(agents, "temporary_copy", return_value=True):
+            self.assertIn("numbers: uvx git+https://github.com/arushatre/cmux-wrapped share\n", self.run_cli()[1])
+        self.file.write_text("{")  # damaged: that is for `share` to explain, and the deck still works
+        code, out = self.run_cli()
+        self.assertEqual(code, 0, out)
+        self.assertIn("To update your link with your %d numbers: cmux-wrapped share" % year, out)
+        self.assertEqual(self.site.requests, [])
+
+    def test_no_next_step_that_leads_nowhere(self):
+        for args in (("--demo",), ("--year", "2001"), ("--output", str(self.home))):
+            _, out = self.run_cli(*args)
+            self.assertNotIn("Save image", out)
+            self.assertNotIn("cmux-wrapped share", out)
+        self.write_events([self.hook("2020-03-02 09:00:00", "UserPromptSubmit")])
+        code, out = self.run_cli("--year", "2020")  # `share` would not cover it
+        self.assertEqual(code, 0, out)
+        self.assertIn("Save image", out)
+        self.assertNotIn("cmux-wrapped share", out)
 
     def test_a_damaged_file_is_left_alone(self):
         self.file.parent.mkdir()
