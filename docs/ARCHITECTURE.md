@@ -124,10 +124,10 @@ The folder is readable only by its owner.
 
 | File | Holds |
 | --- | --- |
-| `events*.jsonl` | cmux events, without text; one archive per year |
-| `workspaces*.jsonl` | Open workspaces, and present, away or asleep (`slept: true` when the Mac really slept, and the poller wasn't just off). Away and asleep rows also have `touched`, the time of the last input |
-| `sessions*.jsonl` | Agent sessions and token counts |
-| `gaps.jsonl`, `cursor.json`, `poller-state.json` | Bookkeeping |
+| `events*.jsonl` | cmux events, without text, but with full folder paths, the length of each prompt, and whether a request was approved or denied; one archive per year |
+| `workspaces*.jsonl` | Open workspaces with their names and folders, and present, away or asleep (`slept: true` when the Mac really slept, and the poller wasn't just off). Away and asleep rows also have `touched`, the time of the last input |
+| `sessions*.jsonl` | Agent sessions: agent, workspace, folder, first and last time, and the model, day and token counts of each message |
+| `gaps.jsonl`, `cursor.json`, `poller-state.json` | Bookkeeping: missing stretches, how far the copier got, and when the poller last ran and last saw input |
 | `stats.json`, `deck*.html` | The latest output |
 | `share.json` | The edit token for the user's link |
 

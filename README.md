@@ -72,7 +72,13 @@ uv tool uninstall cmux-wrapped
 - Nothing leaves your Mac unless you choose to share. There is no account, telemetry or CDN, and the deck's own security policy blocks network requests. Only `share` and `unshare` use the internet.
 - cmux's and Claude's files are only read. They are never written, locked or moved.
 - Prompt text, previews, command arguments, notification text, question answers and file contents are dropped before anything is saved. [`sanitize.py`](https://github.com/arushatre/cmux-wrapped/blob/main/src/cmux_wrapped/sanitize.py) is a short allowlist you can check.
-- What is saved: event names and times, folder names, agent, model and tool names, counts, and whether a message was typed or automatic (a yes or no, worked out from its first characters). In Automation mode, also the names you or your agents gave workspaces. It lives in `~/.cmux-wrapped`, readable only by you.
+- What the background collector saves, in `~/.cmux-wrapped`, readable only by you:
+  - event names and times, and ids (of sessions, workspaces and so on)
+  - full folder paths, and agent, model and tool names; in Automation mode also workspace names
+  - token counts, how many tabs and workspaces were open, and how long each prompt was
+  - whether a prompt was typed or automatic (a yes or no, worked out from its first characters), and whether you approved or denied a request (never what you typed)
+  - when you were at your Mac, when it slept, and when you last used the keyboard or mouse
+- The latest deck and its numbers are saved there too, and the key to your link if you share one.
 - A normal deck shows project names, one workspace name and the names of any custom agents. Use `--hide-names` for one that contains none.
 
 If you run `share` and say yes, this is everything in the upload. It is built from [one short list](https://github.com/arushatre/cmux-wrapped/blob/main/src/cmux_wrapped/online.py), and printed before you are asked:

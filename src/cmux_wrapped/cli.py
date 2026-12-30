@@ -245,8 +245,12 @@ It adds two files to ~/Library/LaunchAgents:
   %s
 
 It stores, in ~/.cmux-wrapped, readable only by you:
-  event names and times, workspace and folder names, agent and tool names, token counts.
-It never stores prompt text, command arguments or file contents, and sends nothing anywhere.
+  - event names and times, and ids (of sessions, workspaces and so on)
+  - workspace names, full folder paths, and agent, model and tool names
+  - token counts, how many tabs and workspaces were open, and how long each prompt was
+  - whether a prompt was typed or automatic, and whether you approved or denied a request
+  - when you were at your Mac, when it slept, and when you last used the keyboard or mouse
+It never stores prompt text, your typed answers, command arguments or file contents, and sends nothing anywhere.
 
 Optional: cmux only answers programs started inside cmux, so the poller can't list workspaces by
 default. Everything else still works from cmux's log. To add workspace snapshots, choose

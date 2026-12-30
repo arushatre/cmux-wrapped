@@ -1,3 +1,5 @@
+import contextlib
+import io
 import json
 import os
 import shutil
@@ -10,7 +12,7 @@ import tracemalloc
 from pathlib import Path
 from unittest import mock
 
-from cmux_wrapped import aggregate, collect, socketclient, sources
+from cmux_wrapped import agents, aggregate, cli, collect, sanitize, socketclient, sources
 from tests.fake_cmux import FakeCmux
 from tests.helpers import Home, at, utc
 
@@ -739,6 +741,61 @@ class CollectTest(Home):
         self.server(refuse=True)
         self.poller().tick(at("2026-03-02 09:00:00"))
         self.assertEqual(self.rows()[0]["open"], None)
+
+    def test_install_and_the_readme_name_everything_that_is_saved(self):
+        # Every kind of row a collector writes, with every field filled. A new field needs a word here, and in both lists.
+        words = {
+            "event names and times": "name category source occurred_at hook_event_name phase status kind t first last from to last_tick sessions_day",
+            "ids (of sessions": "boot_id id seq workspace_id window_id surface_id session_id _opencode_request_id previous_workspace_id "
+                                "item_id request_id session workspace",
+            "workspace names": "open", "full folder paths": "cwd folder", "agent, model and tool names": "_source tool_name agent",
+            "token counts": "messages", "how many tabs and workspaces were open": "tab_count workspace_count",
+            "how long each prompt was": "message_length prompt_length", "typed or automatic": "automatic",
+            "whether you approved or denied a request": "mode", "when you were at your Mac": "state", "when it slept": "slept",
+            "when you last used the keyboard or mouse": "touched last_touch"}
+        around = {"payload", "result", "decision", "params"}  # these only hold the others
+        t = at("2026-03-02 09:00:00")
+        full = {key: 1 if key in sanitize.NUMBERS else "x" for key in sanitize.ENVELOPE}
+        full.update(occurred_at=utc(t), payload={
+            **{key: 1 if key in sanitize.NUMBERS else "x" for key in sanitize.PAYLOAD}, "message_preview": "secret",
+            "result": {"status": "x", "item_id": "x", "decision": {"kind": "x", "mode": "once"}}, "params": {"request_id": "x", "mode": "once"}})
+        self.write_events([full])
+        store = collect.EventStore()
+        collect.DiskTail().sync(store)
+        store.close()
+        self.write(self.cmux / "codex-hook-sessions.json", [{"sessions": {"s": {
+            "sessionId": "s", "workspaceId": "W1", "cwd": "/work/a", "startedAt": t, "updatedAt": t}}}])
+        self.server().windows = [("N1", True, "W1", [{"id": "W1", "custom_title": "a", "current_directory": "/work/a"}])]
+        p = self.poller()
+        for later, idle, slept in ((0, 0.0, 0.0), (45, 2000.0, 0.0), (3600, 0.0, 3500.0)):
+            p.idle, p.slept = lambda: idle, lambda: slept
+            p.tick(t + later)
+        saved = set()
+
+        def fields(value):
+            for item in value if isinstance(value, list) else value.values() if isinstance(value, dict) else ():
+                fields(item)
+            saved.update(value if isinstance(value, dict) else ())
+        for name in ("events.jsonl", "workspaces.jsonl", "sessions.jsonl"):
+            for line in (self.data / name).read_text().splitlines():
+                fields(json.loads(line))
+        fields(json.loads((self.data / "poller-state.json").read_text()))
+        known = {key for keys in words.values() for key in keys.split()} | around
+        self.assertEqual(saved - known, set())
+        self.assertEqual(known - saved, {"from", "to"})  # gaps.jsonl, which has only these
+
+        shown = io.StringIO()
+        with mock.patch("sys.platform", "darwin"), mock.patch.object(agents, "temporary_copy", return_value=False), \
+                mock.patch("sys.stdin.isatty", return_value=True), mock.patch("builtins.input", return_value="n"), \
+                mock.patch.object(agents, "start") as start, contextlib.redirect_stdout(shown):
+            cli.main(["install"])
+        start.assert_not_called()
+        listed = shown.getvalue().split("It stores, in")[1].split("It never stores")[0]
+        readme = (Path(__file__).parent.parent / "README.md").read_text(encoding="utf-8")
+        readme = readme[readme.index("- What the background collector saves"):readme.index("- The latest deck and its numbers")]
+        for word in words:
+            self.assertIn(word, listed)
+            self.assertIn(word, readme)
 
     def test_sessions_saved_daily_and_only_when_changed(self):
         t = at("2026-03-02 09:00:00")
