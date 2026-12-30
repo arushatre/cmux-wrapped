@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { called, COMMAND, DECK, PERSONALITIES } from "../lib/deck.ts";
-import { BG, BLACK, contrast, GLOW, GRADIENT, GRADIENT_TEXT, shade, SURFACE } from "../deck/charts.ts";
+import { BG, BLACK, contrast, GLOW, GRADIENT, GRADIENT_TEXT, shade, SURFACE, tiles, waffle } from "../deck/charts.ts";
 import { makeCards } from "../deck/cards.ts";
 import { fit } from "../deck/fit.ts";
 import { readData } from "../deck/data.ts";
@@ -126,4 +126,22 @@ test("the sample deck has enough for every card", () => {
   const stats = JSON.parse(/<script id="stats" type="application\/json">(.*?)<\/script>/.exec(readFileSync(`${web}/../docs/demo.html`, "utf8"))![1]);
   const tabs = makeCards(readData(stats)).cards.map((card) => card.tab);
   for (const tab of ["Standing date", "Busiest day", "Models", "Tools", "Top project", "Agents", "You"]) assert(tabs.includes(tab), tab);
+});
+
+test("one block sits in the middle, and a field of them stays inside its pane", () => {
+  for (const [w, h] of [[330, 290], [330, 330], [640, 700], [900, 200]]) {
+    const [one] = waffle(1, w, h, () => GLOW);
+    assert(Math.abs(one.x + one.w / 2 - w / 2) < .01 && Math.abs(one.y + one.h / 2 - h / 2) < .01, `${w}x${h}`);
+    for (const n of [2, 3, 10, 1500]) for (const b of waffle(n, w, h, () => GLOW))
+      assert(b.x >= 0 && b.y >= 0 && b.x + b.w <= w && b.y + b.h <= h, `${n} in ${w}x${h}`);
+  }
+});
+
+test("the numbers in the last card line up, also in the wide last pane", () => {
+  for (const n of [1, 2, 3, 5, 7, 8]) {
+    const marks = tiles(Array.from({ length: n }, () => ["40", "prompts"] as [string, string]), 614, 778);
+    const left = marks.flatMap((m, i) => m.text === undefined ? [marks[i + 1].x - m.x] : []);
+    assert.equal(left.length, n);
+    for (const pad of left) assert(Math.abs(pad - left[0]) < .01, `${n} panes: ${left}`);
+  }
 });

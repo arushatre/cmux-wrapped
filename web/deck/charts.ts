@@ -76,8 +76,8 @@ export const each = (shape: string, n: number, cap: number, one: string, many = 
 export function waffle(count: number, w: number, h: number, fill: (i: number, place: number) => string) {
   let cols = 1;
   while (Math.ceil(count / cols) * (w / cols) > h) cols++;
-  const c = w / cols, g = Math.max(1, c * .18), top = Math.max(0, (h - Math.ceil(count / cols) * c) / 2);
-  return Array.from({ length: count }, (_, i) => rect(i % cols * c + g / 2, top + Math.floor(i / cols) * c + g / 2, c - g, c - g, fill(i, i / count), { r: c * .2, mid: 1 }));
+  const c = w / cols, g = Math.max(1, c * .18), left = Math.max(0, (w - count * c) / 2), top = Math.max(0, (h - Math.ceil(count / cols) * c) / 2);
+  return Array.from({ length: count }, (_, i) => rect(left + i % cols * c + g / 2, top + Math.floor(i / cols) * c + g / 2, c - g, c - g, fill(i, i / count), { r: c * .2, mid: 1 }));
 }
 const field = (_: number, place: number) => shade(place);
 /** Blocks that change shade with each new `turn`. */
@@ -195,7 +195,7 @@ export function shares(list: Share[], w: number, h: number) {
 export function tiles(facts: [value: string, what: string][], w: number, h: number) {
   const cols = facts.length > 3 ? 2 : 1, n = Math.ceil(facts.length / cols), gap = 10, cw = (w - gap * (cols - 1)) / cols, ph = (h - gap * (n - 1)) / n;
   return facts.flatMap(([value, what], i) => {
-    const pw = i === facts.length - 1 && facts.length % cols ? w : cw, x = i % cols * (cw + gap), y = Math.floor(i / cols) * (ph + gap), pad = Math.min(pw * .08, 40);
+    const pw = i === facts.length - 1 && facts.length % cols ? w : cw, x = i % cols * (cw + gap), y = Math.floor(i / cols) * (ph + gap), pad = Math.min(cw * .08, 40);
     const fs = Math.min(ph * .4, (cw - pad * 2) / (value.length * .58), 84), ls = Math.max(12, Math.min(ph * .2, cw * .075, 32)), base = y + (ph + fs * .72 - ls * 1.7) / 2;
     return [rect(x, y, pw, ph, BG, { r: 12, mid: 1 }), label(x + pad, base, fs, value, GLOW, { mono: 1, bold: 1 }), label(x + pad, base + ls * 1.7, ls, what, MUTED)];
   });
