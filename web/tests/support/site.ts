@@ -72,12 +72,13 @@ export async function keeping(database: { url: string }, env: Record<string, str
   const on = await start({ SUPABASE_URL: database.url, CLOCK_FILE: file, NODE_OPTIONS: `--import=${pathToFileURL(path.join(import.meta.dirname, "clock.mjs"))}`, ...env }, app);
   return { ...on, wind };
 }
-export async function until(what: string, check: () => unknown) {
+/** Waits for `check`. If it never comes true, the error also has what `shown` gives. */
+export async function until(what: string, check: () => unknown, shown?: () => unknown) {
   for (let i = 0; i < 100; i++) {
     if (await check()) return;
     await new Promise((done) => setTimeout(done, 50));
   }
-  throw new Error(`never happened: ${what}`);
+  throw new Error(`never happened: ${what}${shown ? `\nshown instead: ${await shown()}` : ""}`);
 }
 /** The count starts again on the hour, so a test that fills it up waits if the hour is about to end. */
 export async function sameHour() {

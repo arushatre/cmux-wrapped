@@ -63,7 +63,11 @@ async function person(on = site) {
   const see = async (expression: string) => (await tab("Runtime.evaluate", { expression, returnByValue: true }).catch(() => null))?.result.value;
   const place = () => see("location.pathname + location.search + location.hash");
   const heading = () => see(`[...document.querySelectorAll("h1")].find((h) => h.checkVisibility())?.textContent`);
-  return { me, name, id: id as string, see, place, heading,
+  /** For a wait that ran out: enough to tell a lost press, a refused request and a lost move to another page apart. */
+  const shown = () => see(`JSON.stringify({ at: location.href, heading: [...document.querySelectorAll("h1")].find((h) => h.checkVisibility())?.textContent,
+    says: [...document.querySelectorAll("[role=status]")].map((line) => line.textContent).filter(Boolean), disabled: [...document.querySelectorAll("button:disabled")].map((button) => button.id),
+    asked: performance.getEntriesByType("resource").filter((entry) => entry.initiatorType === "fetch").map((entry) => [new URL(entry.name).pathname, entry.responseStatus]) })`);
+  return { me, name, id: id as string, see, place, heading, shown,
     open: async (to: string) => {
       await tab("Page.navigate", { url: "about:blank" }); // Otherwise a new #token alone loads nothing.
       await tab("Page.navigate", { url: on.url + to });
@@ -78,10 +82,10 @@ async function person(on = site) {
         button.scrollIntoView({ block: "center", behavior: "instant" });
         const { x, y, width, height } = button.getBoundingClientRect(), at = { x: x + width / 2, y: y + height / 2 };
         if (button.contains(document.elementFromPoint(at.x, at.y))) return at;
-      })()`));
+      })()`), shown);
       for (const type of ["mousePressed", "mouseReleased"]) await tab("Input.dispatchMouseEvent", { type, ...at, button: "left", clickCount: 1 });
     },
-    says: (words: string) => until(`the heading says "${words}"`, async () => (await heading())?.includes(words)),
+    says: (words: string) => until(`the heading says "${words}"`, async () => (await heading())?.includes(words), shown),
     /** The last address the tab was sent to, even if nothing answers there. */
     sent: async () => { const past = await tab("Page.getNavigationHistory").catch(() => null); return past?.entries[past.currentIndex].url; },
     clear: () => tab("Network.clearBrowserCookies") };
@@ -126,7 +130,7 @@ test("a board: made, joined by its link, and only the person chosen in the list 
     await who.says(`Join @${ann.name}`);
     assert.equal(await who.place(), "/join");
     await who.click("#join");
-    await until("joining leads to the board", async () => await who.sent() === `https://wrapped.example${board}`);
+    await until("joining leads to the board", async () => await who.sent() === `https://wrapped.example${board}`, async () => `${await who.sent()} ${await who.shown()}`);
     await who.open(board); // By hand, because Chrome can't reach the site's public address from here.
     assert.equal(await held(who, "join"), null);
   }
