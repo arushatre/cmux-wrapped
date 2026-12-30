@@ -5,6 +5,7 @@ import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
+import { setTimeout as wait } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 import { db } from "../lib/db.ts";
 import { browser, share, visit } from "./support/browser.ts";
@@ -24,6 +25,8 @@ before(async () => {
   visit(site);
 });
 
+/** Chrome may never answer, so nothing waits for it longer than this. */
+const soon = <T>(what: string, work: Promise<T>) => Promise.race([work, wait(30_000, undefined, { ref: false }).then(() => { throw new Error(`took too long: ${what}`); })]);
 let stop = async () => {};
 after(() => stop()); // Not inside chrome(): what a "before" hook adds runs when that hook ends.
 /** Starts Chrome, which can reach only this machine. Returns what sends it a command of its debugging protocol. */
@@ -31,18 +34,17 @@ async function chrome(): Promise<typeof call> {
   const folder = mkdtempSync(path.join(tmpdir(), "cmux-wrapped-chrome-"));
   const child = spawn(CHROME!, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${folder}`, "--no-first-run", "--use-mock-keychain",
     "--force-prefers-reduced-motion", "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1", "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
-  const gone = new Promise((done) => child.on("exit", done));
-  stop = async () => { child.kill(); await gone; rmSync(folder, { recursive: true, force: true, maxRetries: 5 }); };
+  const gone = new Promise((done) => child.on("close", done)); // Not "exit": its helpers hold the pipe, and still write to the folder.
+  stop = async () => { child.kill(); await soon("closing Chrome", gone).catch(() => {}); rmSync(folder, { recursive: true, force: true, maxRetries: 5 }); };
   let log = "";
-  child.stderr.on("data", (text) => { log += text; });
-  await until("Chrome starts", () => /listening on ws:/.test(log));
-  const socket = new WebSocket(/ws:\S+/.exec(log)![0]), waiting = new Map<number, (reply: any) => void>();
-  await new Promise((done) => socket.addEventListener("open", done));
+  const place = await soon("starting Chrome", new Promise<string>((done) => child.stderr.on("data", (text) => { log += text; const [url] = /ws:\S+(?=\s)/.exec(log) ?? []; if (url) done(url); })));
+  const socket = new WebSocket(place), waiting = new Map<number, (reply: any) => void>();
+  await soon("reaching Chrome", new Promise((done) => socket.addEventListener("open", done)));
   socket.addEventListener("message", ({ data }) => { const reply = JSON.parse(data); waiting.get(reply.id)?.(reply); });
   socket.addEventListener("close", () => { for (const done of waiting.values()) done({ error: { message: "Chrome is gone" } }); });
   let last = 0;
   return async (method, params = {}, sessionId) => {
-    const id = ++last, reply = await new Promise<any>((done) => { waiting.set(id, done); socket.send(JSON.stringify({ id, method, params, sessionId })); });
+    const id = ++last, reply = await soon(method, new Promise<any>((done) => { waiting.set(id, done); socket.send(JSON.stringify({ id, method, params, sessionId })); }));
     waiting.delete(id);
     if (reply.error) throw new Error(`${method}: ${reply.error.message}`);
     return reply.result;
