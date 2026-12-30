@@ -29,7 +29,7 @@ const account = <a href="/account">your account page</a>;
 const PARTS: [id: string, tab: string, heading: string, body: ReactNode][] = [
   ["sends", "What is sent", "What sharing sends", <>
     <p>All of it is printed before you’re asked, and this is everything it can hold:</p>
-    <dl className="border-b border-line *:grid *:gap-x-8 *:border-t *:border-line *:py-3 sm:*:grid-cols-[15rem_minmax(0,1fr)] [&_dt]:font-mono [&_dt]:text-sm/6 [&_dt]:text-quiet">
+    <dl className="border-b border-line *:grid *:gap-x-8 *:border-t *:border-line *:py-3 sm:*:grid-cols-[15rem_minmax(0,1fr)] [&_dt]:font-mono [&_dd]:max-w-[62ch] [&_dt]:text-sm/6 [&_dt]:text-quiet">
       {Object.entries(UPLOAD).map(([name, what]) => <div key={name}><dt>{name}</dt><dd>{what}.</dd></div>)}
     </dl>
     <p>Names of workspaces, projects, folders, commands, models and custom tools are never sent, nor are prompts. The key that lets you change or delete the link goes along, and the site keeps only a one-way hash of it.</p>

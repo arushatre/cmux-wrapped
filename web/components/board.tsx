@@ -47,7 +47,7 @@ export function Ranks({ rows, metric }: { rows: Row[]; metric: Metric }) {
           <td role="cell">{row.rank}</td>
           <th scope="row" role="rowheader">
             <div><img src={avatar(row)} alt="" width="48" height="48" loading="lazy" /><p><a href={`https://github.com/${row.username}`}>{`@${row.username}`}</a>{row.value !== null && <small>{`${span(row.from_day, row.to_day)}, updated ${date(row.updated_at)}`}</small>}</p></div>
-            {row.rank !== null && row.rank > 1 && <svg aria-hidden="true" width="100%" height="4"><rect width={`${most ? Math.max(1, Math.round(row.value! / most * 100)) : 1}%`} height="4" rx="2" fill={shade(i / rows.length)} /></svg>}
+            {row.rank !== null && row.rank > 1 && <svg aria-hidden="true" width="100%" height="4"><rect width={`${most ? Math.max(1, Math.round(row.value! / most * 100)) : 1}%`} height="4" rx="2" className="swell" fill={shade(i / rows.length)} /></svg>}
           </th>
           <td role="cell">{row.value === null ? "no data" : METRICS[metric].format(row.value)}</td>
         </tr>))}</tbody>

@@ -39,7 +39,7 @@ const Mine = ({ person, link, boards }: { person: Person; link?: Link; boards?: 
       <Face src={avatar(person)} />
       <div className="min-w-0 flex-1">
         <h1 tabIndex={-1} className="lit pb-1 text-[clamp(30px,4.4vw,62px)] leading-[1.06] font-semibold tracking-[-.035em] wrap-anywhere">{`@${person.username}`}</h1>
-        <p>You’re signed in with GitHub. A sign-in lasts an hour.</p>
+        <p className="mt-2">You’re signed in with GitHub. A sign-in lasts an hour.</p>
       </div>
       <div><Buttons><Button plain data-signout="">Sign out</Button></Buttons><Status id="message" /></div>
     </Pane>
