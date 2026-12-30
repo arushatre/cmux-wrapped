@@ -125,7 +125,7 @@ test("outsiders and members can't do what the owner can, and nobody acts for som
 test("a member's page has no other member's id and nothing for the owner, and the owner's has both", async () => {
   const [ann, bob, cat] = await people(3), { at } = await board(ann, bob, cat), [owner, member] = [(await ann.get(at)).text, (await bob.get(at)).text];
   assert.deepEqual([ann, bob, cat].map(({ id }) => member.includes(id)), [false, true, false]);
-  assert(new RegExp(`data-delete="/api${at}/members/${bob.id}"[^>]*>Leave<`).test(member));
+  assert(new RegExp(`data-delete="/api${at}/members/${bob.id}"[^>]*>Leave this board<`).test(member));
   assert.doesNotMatch(member, /<select|id="renew"|id="delete"/);
   assert.deepEqual([ann, bob, cat].map(({ id }) => owner.includes(id)), [false, true, true]);
   assert.match(owner, /<select.*id="renew"|id="renew".*<select/s);

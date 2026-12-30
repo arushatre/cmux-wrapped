@@ -42,7 +42,7 @@ const Manage = ({ others }: { others: Member[] }) => <>
 const Chosen = ({ children }: { children: string }) => <span data-member="" className="wrap-anywhere">{`@${children}`}</span>;
 const OwnersDialogs = ({ at, name, others: [first] }: { at: string; name: string; others: Member[] }) => <>
   {first && <>
-    <Ask name="remove" path={`/api${at}/members/${first.id}`} question={<>Remove <Chosen>{first.username}</Chosen>?</>} yes="Remove">
+    <Ask name="remove" path={`/api${at}/members/${first.id}`} question={<>Remove <Chosen>{first.username}</Chosen>?</>} yes="Remove from the board">
       <p>They stop seeing this board, and it stops showing them. This also cancels the invite link, so they can’t come back with it. Make a new one to invite anyone else.</p>
     </Ask>
     <Done name="remove" heading={<><Chosen>{first.username}</Chosen> is off the board.</>} text="The invite link has stopped working too." link={<a href={at}>Back to the board</a>} />
@@ -57,7 +57,7 @@ const Leave = () => <Pane className="flex flex-col gap-3">
   <Buttons><Button plain data-ask="leave">Leave this board</Button></Buttons>
 </Pane>;
 const LeaveDialogs = ({ at, name, me }: { at: string; name: string; me: string }) => <>
-  <Ask name="leave" path={`/api${at}/members/${me}`} question={`Leave ${name}?`} yes="Leave"><p>You stop seeing the board, and it stops showing you. To come back you need an invite link.</p></Ask>
+  <Ask name="leave" path={`/api${at}/members/${me}`} question={`Leave ${name}?`} yes="Leave this board"><p>You stop seeing the board, and it stops showing you. To come back you need an invite link.</p></Ask>
   <Done name="leave" heading="You’ve left the board." text="It doesn’t show you or your numbers any more." link={<Account />} />
 </>;
 
