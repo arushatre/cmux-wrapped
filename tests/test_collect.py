@@ -418,16 +418,16 @@ class CollectTest(Home):
         self.assertEqual(self.ids(), [e["id"] for e in bad[:4] + [good]])
         self.assertEqual(store.last[1:], ("B1", good["seq"]))
 
-    def test_an_id_with_thousands_of_digits_stops_nothing(self):
-        events = [self.prompt() for _ in range(3)]
-        events[1]["id"] = "B1-" + "9" * 5000
+    def test_odd_ids_are_kept_apart_and_stop_nothing(self):
+        events = [self.prompt() for _ in range(4)]
+        events[1]["id"], events[3]["id"] = "B1-" + "9" * 5000, "B1-03"  # the third is B1-3
         self.write_events(events)
         for _ in range(2):  # and it is known at the next start
             store = collect.EventStore()
             collect.DiskTail().sync(store)
             store.close()
         self.assertEqual(self.ids(), [e["id"][:1024] for e in events])
-        self.assertEqual(aggregate.build(2026, now=at("2026-03-03 09:00:00"))["stats"]["prompts"]["count"], 3)
+        self.assertEqual(aggregate.build(2026, now=at("2026-03-03 09:00:00"))["stats"]["prompts"]["count"], 4)
 
     def test_new_year_archives_and_late_events_go_to_their_own_year(self):
         old, late = self.prompt("2026-12-31 23:00:00"), self.prompt("2026-12-31 23:59:59")
