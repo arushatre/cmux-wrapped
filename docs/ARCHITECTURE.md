@@ -335,7 +335,7 @@ These stop absurd values, not plausible lies. Every board says "Self-reported".
 
 ## 6. Database
 
-Migrations will live in `supabase/migrations/`. The brief names five tables; `rate_limits` is a sixth, because serverless functions share no memory.
+Migrations are in `supabase/migrations/`. The brief names five tables; `rate_limits` is a sixth, because serverless functions share no memory.
 
 ```mermaid
 erDiagram
@@ -543,7 +543,7 @@ The privacy page mentions the email address, although nothing displays it, and s
 | `SITE_URL`, the address used in links | No |
 | `BOARDS_ENABLED` | No |
 
-In Supabase, GitHub is the only sign-in method. Email sign-up is off.
+In Supabase, GitHub should be the only sign-in method. Email stays on until the last live test run, whose test users sign in by email; then the owner turns it off (section 1 of [RELEASE.md](RELEASE.md)).
 
 ### Daily check
 

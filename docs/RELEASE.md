@@ -26,6 +26,7 @@ Nothing below happens until the owner says yes to this list. **Owner** marks a s
 ## 3. Repo and site
 
 - [x] (29 Dec) Push `main` over HTTPS. This starts the CI and a deployment
+- [ ] Merge the branch `one-point-oh` (the new design) into `main` and push it. The site online is still the version before it, so repeat the two checks below, CI and the live site against a local build, and put the front page, the sample deck and the privacy page next to local ones
 - [x] **Owner.** (on since 29 Dec) GitHub repo > Settings > Advanced Security > Private vulnerability reporting > Enable. [SECURITY.md](../SECURITY.md) relies on it, and so does the privacy page, for people who lost the key to their link
 - [ ] CI is green, `web` job included. The README's GIF loads from GitHub (29 Dec)
 - [x] (29 Dec) Compare the live site with a local build. `/api/health` answers 200. The Vercel cron is listed. Run the `health` workflow by hand once and see it pass.
