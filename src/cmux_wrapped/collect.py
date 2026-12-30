@@ -15,8 +15,9 @@ import subprocess
 import sys
 import time
 from datetime import datetime
+from itertools import chain, islice
 from pathlib import Path
-from typing import Optional
+from typing import Iterator, Optional
 
 from . import paths, sources
 from .aggregate import AHEAD
@@ -26,6 +27,7 @@ from .sources import event_key, iso, local_day, parse_ts
 
 TICK = 45
 AWAY = 15 * 60
+BATCH = 1000  # events held and saved at a time: both of cmux's logs at once took over 200 MB
 
 
 class NotSaved(Exception):
@@ -115,29 +117,30 @@ class Log:
             os.truncate(path, size)  # leave no half-written line behind
             raise
 
-    def recent(self, size: int) -> list:
-        """Records from about the last `size` bytes, across archives, oldest first."""
-        out: list = []
+    def recent(self, size: int) -> Iterator[dict]:
+        """Records from about the last `size` bytes, across archives, oldest first, read one at a time."""
+        parts = []
         for path in reversed(sources.own_logs(self.stem)):
             if size <= 0:
                 break
             try:
-                with open(path, "rb") as f:
-                    length = f.seek(0, os.SEEK_END)
-                    f.seek(max(0, length - size))
-                    if length > size:
-                        f.readline()
-                    chunk = []
-                    for line in f:
-                        try:
-                            chunk.append(paths.parse_json(line))
-                        except ValueError:
-                            continue
+                length = path.stat().st_size
             except FileNotFoundError:
                 continue
-            out[:0] = [r for r in chunk if isinstance(r, dict)]
+            parts.append((path, length - size))
             size -= length
-        return out
+        for path, skip in reversed(parts):
+            with open(path, "rb") as f:
+                if skip > 0:
+                    f.seek(skip)
+                    f.readline()
+                for line in f:
+                    try:
+                        record = paths.parse_json(line)
+                    except ValueError:
+                        continue
+                    if isinstance(record, dict):
+                        yield record
 
 
 class EventStore:
@@ -199,8 +202,9 @@ class EventStore:
             return
         if oldest.get("boot_id") == last[1] and oldest.get("seq") == last[2] + 1:
             return
-        line = json.dumps({"from": iso(last[0]), "to": iso(t)}) + "\n"
-        Log._append(paths.data_dir() / "gaps.jsonl", line.encode())
+        path, line = paths.data_dir() / "gaps.jsonl", json.dumps({"from": iso(last[0]), "to": iso(t)}).encode() + b"\n"
+        if not path.exists() or line not in path.read_bytes():  # noted already if the save after it failed
+            Log._append(path, line)
 
     def close(self) -> None:
         self.lock.close()
@@ -221,13 +225,8 @@ class DiskTail:
             except FileNotFoundError:
                 return
             with handle:  # opened before .1, so a rotation in between can't hide it
-                events = list(sources.read_jsonl(rotated, sources.Warnings()))
                 self.inode, self.offset = os.fstat(handle.fileno()).st_ino, 0
-                events += self._read(handle)
-            if events:
-                before = store.last
-                self._add(store, events)
-                store.note_gap(before, events[0])
+                self._add(store, chain(sources.read_jsonl(rotated, sources.Warnings()), self._read(handle)), True)
             try:
                 if os.stat(current).st_ino == self.inode:
                     return
@@ -248,16 +247,20 @@ class DiskTail:
                 handle.seek(self.offset)
                 self._add(store, self._read(handle))
 
-    def _add(self, store: EventStore, events: list) -> None:
+    def _add(self, store: EventStore, events: Iterator[dict], whole: bool = False) -> None:
+        """Save events a batch at a time. `whole` means they start with the oldest one cmux still has."""
         try:
-            store.add(events)
-        except NotSaved:
+            for batch in iter(lambda: list(islice(events, BATCH)), []):
+                if whole:  # before the first save, which moves store.last and with it hides the gap
+                    store.note_gap(store.last, batch[0])
+                    whole = False
+                store.add(batch)
+        except Exception:
             self.inode = None  # read it all again next time
             raise
 
-    def _read(self, handle) -> list:
+    def _read(self, handle) -> Iterator[dict]:
         """Whole lines from here on. A half-written last line waits for the next read."""
-        out = []
         for line in handle:
             if not line.endswith(b"\n"):
                 break
@@ -267,8 +270,7 @@ class DiskTail:
             except ValueError:
                 continue
             if isinstance(value, dict):
-                out.append(value)
-        return out
+                yield value
 
 
 def _stream_live(store: EventStore, tail: DiskTail, connected) -> None:
@@ -372,7 +374,7 @@ def snapshot() -> Optional[list]:
 class Poller:
     def __init__(self) -> None:
         self.log, self.sessions = Log("workspaces"), Log("sessions")
-        rows = self.log.recent(1 << 20)
+        rows = list(self.log.recent(1 << 20))
         self.last = rows[-1] if rows else None
         self.known = next((r["open"] for r in reversed(rows) if r.get("open") is not None), None)
         self.state_path = paths.data_dir() / "poller-state.json"

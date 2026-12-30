@@ -6,6 +6,7 @@ import subprocess
 import sys
 import threading
 import time
+import tracemalloc
 from pathlib import Path
 from unittest import mock
 
@@ -174,6 +175,152 @@ class CollectTest(Home):
         store.close()
         gap = json.loads((self.data / "gaps.jsonl").read_text())
         self.assertEqual((gap["from"], gap["to"]), (first["occurred_at"], last["occurred_at"]))
+
+    def interrupt(self, step, error):
+        """Raise `error` instead of the write number `step`, counting our log, the gap notes and the cursor."""
+        count = iter(range(1, 1000))
+
+        def wrap(real):
+            def write(*a):
+                if next(count) == step:
+                    raise error
+                return real(*a)
+            return write
+
+        return (mock.patch.object(collect.Log, "_append", staticmethod(wrap(collect.Log._append))),
+                mock.patch.object(collect.paths, "write_atomic", wrap(collect.paths.write_atomic)))
+
+    def test_stopped_at_any_write_a_long_log_is_still_saved_once_in_order_with_its_gap(self):
+        class Killed(BaseException):
+            pass
+
+        first = self.prompt("2026-03-01 09:00:00")
+        self.seq += 5
+        events = [self.prompt("2026-03-02 09:00:%02d" % i) for i in range(9)]
+        gap = {"from": first["occurred_at"], "to": events[0]["occurred_at"]}
+        full = OSError(28, "No space left on device")
+        with mock.patch.object(collect, "BATCH", 2):
+            for error in (full, Killed()):
+                for step in range(1, 13):  # the gap, then a save and a cursor for each of 5 batches: 11 writes
+                    shutil.rmtree(self.data, True)
+                    self.write(self.cmux / "events.jsonl.1", [])
+                    self.write_events([first])
+                    store, tail = collect.EventStore(), collect.DiskTail()
+                    tail.sync(store)
+                    self.write(self.cmux / "events.jsonl.1", events[:5])
+                    self.write_events(events[5:])
+                    append, cursor = self.interrupt(step, error)
+                    with self.subTest(error=error, step=step), append, cursor:
+                        if step == 12:
+                            tail.sync(store)
+                        else:
+                            self.assertRaises((OSError, collect.NotSaved, Killed), tail.sync, store)
+                        saved = self.ids()
+                        self.assertEqual(saved, [e["id"] for e in [first] + events][:1 + (step - 1) // 2 * 2])
+                        self.assertIn("B1-%d" % json.loads((self.data / "cursor.json").read_text())["seq"], saved)
+                        if error is not full:
+                            store.close()
+                            store, tail = collect.EventStore(), collect.DiskTail()
+                        tail.poll(store)
+                        self.assertEqual(self.ids(), [e["id"] for e in [first] + events])
+                        notes = (self.data / "gaps.jsonl").read_text().splitlines()
+                        self.assertEqual([json.loads(n) for n in notes], [gap])
+                    store.close()
+
+    def test_every_gap_is_noted_and_a_restart_of_cmux_between_two_batches_is_not_one(self):
+        def day(d, boot):
+            return [self.prompt("2026-03-%02d 09:00:0%d" % (d, i), boot) for i in range(2)]
+
+        first, second, third = day(1, "B1") + day(2, "B2"), day(4, "B3") + day(5, "B4"), day(7, "B5")
+        with mock.patch.object(collect, "BATCH", 2):
+            store, tail = collect.EventStore(), collect.DiskTail()
+            self.write_events(first)
+            tail.sync(store)
+            with open(self.cmux / "events.jsonl", "a") as f:
+                f.writelines(json.dumps(e) + "\n" for e in day(3, "B6"))
+            tail.poll(store)
+            self.assertFalse((self.data / "gaps.jsonl").exists())
+            before = store.last[0]
+            for events in (second, third):
+                self.write_events(events)
+                collect.DiskTail().sync(store)
+            store.close()
+        self.assertEqual([json.loads(n) for n in (self.data / "gaps.jsonl").read_text().splitlines()], [
+            {"from": utc(before), "to": second[0]["occurred_at"]},
+            {"from": second[-1]["occurred_at"], "to": third[0]["occurred_at"]}])
+
+    def test_a_log_that_stops_being_readable_halfway_is_read_again(self):
+        events = [self.prompt() for _ in range(5)]
+        self.write_events(events)
+        store, tail = collect.EventStore(), collect.DiskTail()
+        real = tail._read
+
+        def broken(handle):
+            yield from list(real(handle))[:3]
+            raise OSError(5, "Input/output error")
+
+        with mock.patch.object(collect, "BATCH", 2):
+            with mock.patch.object(tail, "_read", broken):
+                self.assertRaises(OSError, tail.sync, store)
+            self.assertEqual(self.ids(), [e["id"] for e in events[:2]])
+            tail.poll(store)
+        store.close()
+        self.assertEqual(self.ids(), [e["id"] for e in events])
+
+    def test_a_rotation_between_two_batches_loses_nothing(self):
+        events = [self.prompt() for _ in range(12)]
+        for turn in (1, 2, 3, 4):
+            shutil.rmtree(self.data, True)
+            self.write(self.cmux / "events.jsonl.1", events[:4])
+            self.write_events(events[4:8])
+            store, tail = collect.EventStore(), collect.DiskTail()
+            real, turns = store.add, iter(range(1, 100))
+
+            def add(batch):
+                if next(turns) == turn:
+                    os.replace(self.cmux / "events.jsonl", self.cmux / "events.jsonl.1")
+                    self.write_events(events[8:10])
+                return real(batch)
+
+            with mock.patch.object(collect, "BATCH", 2), mock.patch.object(store, "add", add):
+                tail.sync(store)  # sees the rotation itself: with a live socket no poll follows
+                self.assertEqual(self.ids(), [e["id"] for e in events[:10]], turn)
+                with open(self.cmux / "events.jsonl", "a") as f:
+                    f.writelines(json.dumps(e) + "\n" for e in events[10:])
+                tail.poll(store)
+            store.close()
+            self.assertEqual(self.ids(), [e["id"] for e in events], turn)
+
+    def test_the_copier_holds_neither_log_in_memory(self):
+        # 20,000 events are 6 MB in cmux's log. Held as whole records they took 75 MB.
+        events = [self.prompt() for _ in range(20000)]
+        self.write(self.cmux / "events.jsonl.1", events[:10000])
+        self.write_events(events[10000:])
+        for start in ("with nothing saved", "with all of it saved"):
+            tracemalloc.start()
+            try:
+                store = collect.EventStore()
+                collect.DiskTail().sync(store)
+                peak = tracemalloc.get_traced_memory()[1]
+            finally:
+                tracemalloc.stop()
+            store.close()
+            self.assertEqual(len(store.seen), 20000)
+            self.assertLess(peak, 12e6, start)
+        self.assertEqual(self.ids(), [e["id"] for e in events])
+
+    def test_the_last_part_of_our_log_is_read_across_archives(self):
+        log = collect.Log("events")
+        files = [b"".join(b'{"n":%d}\n' % n for n in range(i, i + 4)) for i in (0, 4, 8)]
+        for name, text in zip(("events-2025.jsonl", "events-2026.jsonl", "events.jsonl"), files):
+            (self.data / name).write_bytes(text)
+        for size in range(len(b"".join(files)) + 3):
+            want, left = b"", size
+            for text in reversed(files):
+                if left > 0:  # the file it starts in gives only its whole lines after that point
+                    want = (text if left >= len(text) else text[-left:].partition(b"\n")[2]) + want
+                left -= len(text)
+            self.assertEqual(list(log.recent(size)), [json.loads(line) for line in want.splitlines()], size)
 
     def test_an_event_from_a_wrong_clock_does_not_hide_a_gap(self):
         # It is 3 March. The second event says May, then cmux's log rotates past us. The third is 59 minutes ahead.
