@@ -380,6 +380,37 @@ class ShareTest(Cli):
         self.assertIn("To update your link with your %d numbers, shown to you before anything is sent: cmux-wrapped share" % year, out)
         self.assertEqual(self.site.requests, [])
 
+    def test_a_temporary_copy_never_names_a_command_it_did_not_leave_behind(self):
+        def run():
+            said = [self.run_cli()[1], self.run_cli("share", "--yes")[1], self.answer("n", "share")[1]]
+            said += [self.run_cli("uninstall")[1], self.run_cli("uninstall", "--purge", "--yes")[1]]
+            self.site.answer = (503, {}, b'{"error": "Try later."}')
+            said += [self.run_cli("share", "--yes")[1], self.run_cli("unshare")[1]]
+            self.site.answer = None
+            kept = self.file.read_text()
+            self.file.write_text("{")
+            said.append(self.run_cli("share", "--yes")[1])
+            self.file.write_text(kept)
+            with mock.patch("cmux_wrapped.aggregate.build", side_effect=KeyError):
+                said.append(self.run_cli()[1])
+            with mock.patch("cmux_wrapped.online.payload", return_value={}):
+                said.append(self.run_cli("share")[1])
+            with mock.patch("cmux_wrapped.cli._log_files", return_value=[]):
+                said.append(self.run_cli()[1])
+            with mock.patch("sys.platform", "linux"):
+                said.append(self.run_cli("install")[1])
+            return said
+
+        plain = r"(?<![\w/~.])cmux-wrapped(?: (?:share|unshare|install|uninstall|doctor|--\w+)|$)"
+        with mock.patch("sys.platform", "darwin"):
+            for text in run():
+                self.assertRegex(text, re.compile(plain, re.M))
+                self.assertNotIn("uvx", text)
+            with mock.patch.object(agents, "temporary_copy", return_value=True):
+                for text in run():
+                    self.assertNotRegex(text, re.compile(plain, re.M))
+                    self.assertIn("uvx git+https://github.com/arushatre/cmux-wrapped", text)
+
     def test_no_next_step_that_leads_nowhere(self):
         for args in (("--demo",), ("--year", "2001"), ("--output", str(self.home))):
             _, out = self.run_cli(*args)

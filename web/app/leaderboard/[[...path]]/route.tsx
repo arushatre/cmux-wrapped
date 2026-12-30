@@ -3,6 +3,7 @@ import { Heading } from "../../../components/parts.tsx";
 import { closedPage, pageRoute, reply } from "../../../components/reply.tsx";
 import { Notice, Pane } from "../../../components/ui.tsx";
 import { boardsOpen } from "../../../lib/boards.ts";
+import { COMMAND } from "../../../lib/deck.ts";
 import { readBoard } from "../../../lib/share.ts";
 import { choose, METRICS } from "../../../lib/standings.ts";
 
@@ -19,7 +20,7 @@ export const GET = pageRoute(async (request) => {
     children: <Board view={view} title={title} what={`${name}, ${dates}`}>
       {rows.length ? <Ranks rows={rows} metric={metric} /> : <><Pane className="ringed flex flex-col gap-3 bg-surface">
         <Heading>Nobody is on this board yet.</Heading>
-        <p className="max-w-[60ch]">Run <code>cmux-wrapped share</code> on your Mac, open the claim link it prints, and tick “Show me on the public boards”.</p>
+        <p className="max-w-[60ch]">Run <code className="wrap-anywhere">{`${COMMAND} share`}</code> on your Mac, open the claim link it prints, and tick “Show me on the public boards”.</p>
       </Pane><Open /></>}
     </Board> });
 });

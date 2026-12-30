@@ -3,8 +3,9 @@ import { closedPage, pageRoute, reply } from "../../components/reply.tsx";
 import { Pane } from "../../components/ui.tsx";
 import { avatar, signedIn, type Person } from "../../lib/auth.ts";
 import { boardsOpen } from "../../lib/boards.ts";
+import { COMMAND } from "../../lib/deck.ts";
 
-const None = () => <State name="none" heading="This page needs a claim link."><p>Run <code>cmux-wrapped share</code> on your Mac and open the claim link it prints.</p><p><Account /></p></State>;
+const None = () => <State name="none" heading="This page needs a claim link."><p>Run <code className="wrap-anywhere">{`${COMMAND} share`}</code> on your Mac and open the claim link it prints.</p><p><Account /></p></State>;
 
 const Claim = ({ person }: { person: Person }) => <>
   <State name="start" shown heading="Looking at the link…" />

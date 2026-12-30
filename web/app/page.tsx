@@ -83,7 +83,7 @@ export default () => <>
       <dl className="flex flex-col gap-5 [&_dd]:mt-1 [&_dd]:max-w-[58ch] [&_dd]:text-quiet [&_dt]:font-semibold">
         <div><dt>I don’t use Claude Code.</dt><dd>You still get a deck. Every agent cmux reports is counted. Only the token card needs Claude Code.</dd></div>
         <div><dt>Will it cover my whole year?</dt><dd>Only if it was collecting all year. Every card shows the dates it really covers.</dd></div>
-        <div><dt>Can my team see mine?</dt><dd>Only what you send them. <code>cmux-wrapped share</code> makes a link with numbers and no names, after showing you all of it. <code>--hide-names</code> makes a deck with no project or workspace names in it.</dd></div>
+        <div><dt>Can my team see mine?</dt><dd>Only what you send them. Add <code>share</code> to the end of the command for a link with numbers and no names. It shows you all of it and asks first. <code>--hide-names</code> makes a deck with no project or workspace names in it.</dd></div>
       </dl>
     </Pane>
   </div>

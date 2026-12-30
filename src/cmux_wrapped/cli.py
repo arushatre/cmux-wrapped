@@ -17,9 +17,9 @@ from datetime import datetime
 from pathlib import Path
 
 from . import __version__, paths, sources
+from .agents import SOURCE, command
 
 DAY = "%Y-%m-%d"
-SOURCE = "git+https://github.com/arushatre/cmux-wrapped"
 
 
 class Stop(Exception):
@@ -77,7 +77,7 @@ def _confirm(question: str, yes: bool) -> bool:
 def _need_mac() -> None:
     if sys.platform != "darwin":
         raise Stop("Background collection needs macOS, because cmux and launchd do. "
-                   "`cmux-wrapped --demo` works anywhere.")
+                   "`%s` works anywhere." % command("--demo"))
 
 
 # The deck
@@ -98,14 +98,12 @@ def _output(given: Path) -> Path:
 
 
 def _next_steps(shares_this_year: bool, year: int) -> None:
-    from . import agents
     print("To post a card: open it and press Save image or Copy image.")
     if not shares_this_year:  # `share` has one year, so it may have nothing from this deck
         return
     linked = (paths.data_dir() / "share.json").exists()
-    command = "uvx %s share" % SOURCE if agents.temporary_copy() else "cmux-wrapped share"
     print("%s your %d numbers, shown to you before anything is sent: %s"
-          % ("To update your link with" if linked else "For a link to", year, command))
+          % ("To update your link with" if linked else "For a link to", year, command("share")))
 
 
 def deck(args) -> int:
@@ -120,7 +118,7 @@ def deck(args) -> int:
         if not starts:
             raise Stop("No cmux logs found in ~/.cmuxterm, so there is nothing to recap yet.\n"
                        "If you use cmux, open it, do some work and try again.\n"
-                       "To see what a deck looks like, run: cmux-wrapped --demo")
+                       "To see what a deck looks like, run: " + command("--demo"))
         now = time.time()
         year, month = args.month if args.month else (None, None)
         if year and args.year and year != args.year:
@@ -167,7 +165,7 @@ def deck(args) -> int:
     if not args.demo:
         _next_steps(year == aggregate.default_year(now), year)
     if not args.demo and not stats["sources"]["collector"]:
-        print("cmux keeps only its last 32 MB of events. For a fuller deck next time: cmux-wrapped install")
+        print("cmux keeps only its last 32 MB of events. For a fuller deck next time: " + command("install"))
     return 0
 
 
@@ -181,22 +179,22 @@ def share(args) -> int:
         data = online.payload(time.time(), args.heatmap)
         if not data:
             raise Stop("There is nothing to share yet, so nothing was sent. `share` covers the same year as your deck.\n"
-                       "Use cmux for a while and try again, or see what is there with: cmux-wrapped")
+                       "Use cmux for a while and try again, or see what is there with: " + command().strip())
         body = json.dumps(data, indent=2)
         print("\nThis is exactly what will be sent to %s:\n\n%s\n" % (online.site(), body))
         if "heatmap" in data["deck"]:
             print("It includes the heatmap, which reveals your daily schedule: the hours you usually work, and when you don't.")
         elif args.heatmap:
             print("The heatmap is left out: there isn't enough activity yet to show a habit.")
-        print("Anyone with the link can see it. To delete it, run: cmux-wrapped unshare\n"
-              "Chat apps and social sites may keep their own copy of the preview image.\n")
+        print("Anyone with the link can see it. To delete it, run: %s\n"
+              "Chat apps and social sites may keep their own copy of the preview image.\n" % command("unshare"))
         if not _confirm("Update your link with this?" if old else "Put this online?", args.yes):
             print("Nothing was sent.")
             return 0
         try:
             url, claim = online.publish(body)
         except online.Failed as failed:
-            raise Stop("%s\nRunning `cmux-wrapped share` again is safe: it always uses the same link." % failed)
+            raise Stop("%s\nRunning `%s` again is safe: it always uses the same link." % (failed, command("share")))
     except online.Failed as failed:
         raise Stop(failed)
     print("Your link: %s" % url)
@@ -217,8 +215,8 @@ def unshare(_args) -> int:
     try:
         online.remove()
     except online.Failed as failed:
-        raise Stop("%s\nYour link may still be online. The key to it was kept, so you can try again: cmux-wrapped unshare"
-                   % failed)
+        raise Stop("%s\nYour link may still be online. The key to it was kept, so you can try again: %s"
+                   % (failed, command("unshare")))
     print("Deleted. Your link no longer works.")
     return 0
 
@@ -275,7 +273,7 @@ def uninstall(args) -> int:
     folder = paths.data_dir()
     if args.purge and (folder / "share.json").exists():
         warning = ("You have shared a link, and the only key to it is in ~/.cmux-wrapped. If you delete that, the link "
-                   "stays online and this Mac can't delete it.\nTo delete the link first: cmux-wrapped unshare")
+                   "stays online and this Mac can't delete it.\nTo delete the link first: " + command("unshare"))
         if args.yes:
             raise Stop(warning + "\nNothing was changed. To purge anyway, run this again without --yes.")
         print(warning)
@@ -296,7 +294,7 @@ def uninstall(args) -> int:
         shutil.rmtree(folder, ignore_errors=True)
         print("Deleted ~/.cmux-wrapped." if not folder.exists() else "Some files in ~/.cmux-wrapped couldn't be deleted.")
     elif folder.is_dir():
-        print("Your data is still in ~/.cmux-wrapped. To delete it: cmux-wrapped uninstall --purge")
+        print("Your data is still in ~/.cmux-wrapped. To delete it: " + command("uninstall --purge"))
     return 0
 
 
@@ -487,6 +485,6 @@ def main(argv=None) -> int:
         if os.environ.get("CMUX_WRAPPED_DEBUG"):
             raise
         reason = error.strerror if isinstance(error, OSError) and error.strerror else type(error).__name__
-        print("Something went wrong: %s.\nRun `cmux-wrapped doctor` and include its report in a GitHub issue.\n"
-              "Set CMUX_WRAPPED_DEBUG=1 to see the details." % reason, file=sys.stderr)
+        print("Something went wrong: %s.\nRun `%s` and include its report in a GitHub issue.\n"
+              "Set CMUX_WRAPPED_DEBUG=1 to see the details." % (reason, command("doctor")), file=sys.stderr)
         return 1

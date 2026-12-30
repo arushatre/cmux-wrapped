@@ -14,6 +14,7 @@ from typing import Optional
 from . import paths
 
 JOBS = {"stream": "_stream", "poller": "_poll"}
+SOURCE = "git+https://github.com/arushatre/cmux-wrapped"
 
 
 def label(job: str) -> str:
@@ -33,6 +34,11 @@ def temporary_copy() -> bool:
     """True inside a uvx or `pipx run` environment, which can be cleaned up at any time."""
     parts = set(Path(sys.prefix).parts)
     return bool(parts & {"archive-v0", "environments-v2", "builds-v0", ".cache", "Caches"})
+
+
+def command(arguments: str = "") -> str:
+    """How to run this again. A temporary copy leaves no `cmux-wrapped` command behind."""
+    return ("uvx " + SOURCE if temporary_copy() else "cmux-wrapped") + " " + arguments
 
 
 def plist(job: str) -> dict:

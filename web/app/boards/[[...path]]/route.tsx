@@ -5,6 +5,7 @@ import { Notice, Pane } from "../../../components/ui.tsx";
 import { signedIn } from "../../../lib/auth.ts";
 import { boardsOpen } from "../../../lib/boards.ts";
 import { rpc } from "../../../lib/db.ts";
+import { COMMAND } from "../../../lib/deck.ts";
 import { isId } from "../../../lib/http.ts";
 import { choose, METRICS, type Row } from "../../../lib/standings.ts";
 
@@ -75,7 +76,7 @@ export const GET = pageRoute(async (request) => {
     <Board view={view} title={<><Name>{owners}</Name>{` ${rest.join(" ")}`}</>} what={`${METRICS[metric].name}, ${period.name.toLowerCase()}, ${period.dates}`}>
       {rows.every(({ value }) => value === null) && <Pane className="ringed flex flex-col gap-3 bg-surface">
         <Heading>No numbers here yet.</Heading>
-        <p>Run <code>cmux-wrapped share</code> on your Mac, and open the claim link it prints.</p>
+        <p>Run <code className="wrap-anywhere">{`${COMMAND} share`}</code> on your Mac, and open the claim link it prints.</p>
       </Pane>}
       <Ranks rows={rows} metric={metric} />
       <div className="grid gap-2 xl:grid-cols-2">{mine ? <Manage others={others} /> : <Leave />}</div>

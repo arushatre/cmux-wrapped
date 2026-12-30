@@ -134,7 +134,7 @@ test("deleting only the link keeps the account and its boards, and is safe to re
   const [profile, , , board, places] = before.rows;
   assert.deepEqual(await holdings(ann), { rows: [profile, [], [], board, places], user: "23505" });
   assert.deepEqual([await statuses(ann.link), await holdings(bob), await statuses(bob.link)], [[404, 404], bobs, [200, 200]]);
-  assert.match((await ann.me.get("/account")).text, /None yet\. Run <code>cmux-wrapped share<\/code>/);
+  assert.match((await ann.me.get("/account")).text, /None yet\. Run <code[^>]*>uvx git\+https:\S+ share<\/code>/);
 });
 
 test("the public listing changes only for a real true or false, and only for oneself", async () => {

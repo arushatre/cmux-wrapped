@@ -5,6 +5,7 @@ import { Notice, Pane, ReportForm } from "../../components/ui.tsx";
 import { avatar, signedIn, type Person } from "../../lib/auth.ts";
 import { boardsOpen } from "../../lib/boards.ts";
 import { db, rpc } from "../../lib/db.ts";
+import { COMMAND } from "../../lib/deck.ts";
 import { siteUrl } from "../../lib/http.ts";
 
 const NOTICES: Record<string, ReactNode> = {
@@ -20,7 +21,7 @@ const YourLink = ({ link }: { link?: Link }) => link ? <>
   <p className="font-mono text-[15px]/6 wrap-anywhere"><a href={`/s/${link.id}`}>{siteUrl(`/s/${link.id}`)}</a></p>
   <p>{`Online since ${date(link.created_at)}. Last updated ${date(link.updated_at)}.`}</p>
   <Buttons><Button plain data-ask="delete-link">Delete my link</Button></Buttons>
-</> : boardsOpen() ? <p>None yet. Run <code>cmux-wrapped share</code> on your Mac and open the claim link it prints.</p>
+</> : boardsOpen() ? <p>None yet. Run <code className="wrap-anywhere">{`${COMMAND} share`}</code> on your Mac and open the claim link it prints.</p>
   : <p>None. Links can’t be attached while leaderboards are closed.</p>;
 
 type Board = { id: string; name: string; mine: boolean; members: number };

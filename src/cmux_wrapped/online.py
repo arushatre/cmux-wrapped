@@ -11,7 +11,7 @@ import secrets
 from datetime import datetime, timedelta
 from typing import Optional
 
-from . import aggregate, paths, sources
+from . import agents, aggregate, paths, sources
 
 SITE = "https://cmux-wrapped.vercel.app"
 TIMEOUT = 20  # seconds
@@ -121,7 +121,7 @@ def saved() -> dict:
     if not re.fullmatch(r"[A-Za-z0-9_-]{43}", str(state.get("token"))):
         raise Failed("~/.cmux-wrapped/share.json is damaged or can't be read. It holds the only key that can change or "
                      "delete your link, so it was left alone.\nRestore the file from a backup if you have one. If you "
-                     "move it away, `cmux-wrapped share` makes a new link, but the old one stays online.")
+                     "move it away, `%s` makes a new link, but the old one stays online." % agents.command("share"))
     return state
 
 
