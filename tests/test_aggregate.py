@@ -74,12 +74,14 @@ class AggregateTest(Home):
         self.assertEqual(self.build()["stats"]["focus"]["seconds"], 3600)
 
     def test_midnight_splits_days_but_not_the_block(self):
-        self.write_events(self.keyed("2026-03-02 23:50:00", "2026-03-03 00:05:00"))
+        # The same quarter of an hour on 4 Mondays, and 5 minutes more on the first: enough for a heatmap and a busiest day.
+        nights = [self.keyed("2026-03-%02d 23:50:00" % d, "2026-03-%02d 00:05:00" % (d + 1)) for d in (2, 9, 16, 23)]
+        self.write_events(self.keyed("2026-03-02 12:00:00", "2026-03-02 12:05:00") + sum(nights, []))
         s = self.build()["stats"]
         self.assertEqual(s["longest_block"]["seconds"], 900)
         # 2 March 2026 is a Monday (0). Minutes land in Monday 23h and Tuesday 0h.
-        self.assertEqual(s["heatmap"]["cells"][0][23], 600)
-        self.assertEqual(s["heatmap"]["cells"][1][0], 300)
+        self.assertEqual(s["heatmap"]["cells"][0][23], 4 * 600)
+        self.assertEqual(s["heatmap"]["cells"][1][0], 4 * 300)
         self.assertEqual(s["busiest_day"]["day"], "2026-03-02")
 
     def test_year_boundary_is_local_midnight(self):
@@ -298,7 +300,7 @@ class AggregateTest(Home):
         s = out["stats"]
         self.assertEqual(s["prompts"]["by_day"], {"2026-03-02": 1})
         self.assertEqual(s["prompts"]["longest_characters"], len("<pasted_content>secret"))
-        self.assertEqual((s["streak"]["days"], s["busiest_day"]["prompts"], s["focus"]["seconds"]), (1, 1, 300))
+        self.assertEqual((s["streak"]["days"], s["prompts"]["count"], s["focus"]["seconds"]), (1, 1, 300))
         self.assertEqual(s["projects"]["list"], [{"name": "alpha", "count": 1}])
         self.assertEqual([a["prompts"] for a in s["agents"]["list"]], [1])
         # An agent that such a message woke still worked: 3 March, 2 minutes.

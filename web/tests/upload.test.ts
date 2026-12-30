@@ -70,6 +70,8 @@ test("a field with another name, or an extra one, is refused at every level", ()
 
 test("too little activity for a personality is fine, and anything else in its place is refused", () => {
   accept(changed((u) => { delete u.deck.personality; }));
+  // Older versions named one for a single prompt, and drew its heatmap. Their uploads still work.
+  accept(changed((u) => { u.deck.stats = { prompts: 1 }; u.deck.heatmap = u.deck.heatmap.map((row: number[], d: number) => row.map((_, h) => +(d === 1 && h === 17))); u.periods = []; }));
   accept(changed((u) => { delete u.deck.personality; u.deck.stats = {}; delete u.deck.heatmap; u.periods = []; }));
   for (const wrong of [null, "", "Regular", "toString", "<b>", 0, 7, true, ["regular"], { key: "regular" }])
     refuse(changed((u) => { u.deck.personality = wrong; }), /deck\.personality isn't one/, NOW, JSON.stringify(wrong));

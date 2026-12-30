@@ -209,8 +209,8 @@ def _streak(days):
 # Counting
 
 def _peak(events, snapshots):
-    """Most workspaces open at once: the latest count per window, added up."""
-    best, when, boot, windows, closed = 0, None, None, {}, set()
+    """(most workspaces open at once, when, on how many days they were counted): the latest count per window, added up."""
+    best, when, boot, windows, closed, days = 0, None, None, {}, set(), set()
     for t, e in events:
         if e.get("boot_id") != boot:
             boot, windows, closed = e.get("boot_id"), {}, set()
@@ -227,12 +227,15 @@ def _peak(events, snapshots):
             total = p["tab_count"]  # one window's count, so a lower bound
         else:
             continue
+        days.add(local_day(t))
         if total > best:
             best, when = total, t
     for t, record in snapshots:
+        if record.get("open"):
+            days.add(local_day(t))
         if len(record.get("open") or []) > best:
             best, when = len(record["open"]), t
-    return best, when
+    return best, when, len(days)
 
 
 def _take(rows, times, t, reach, fits=lambda row: True):
@@ -397,7 +400,13 @@ def _alias(i: int) -> str:
     return "Project " + (chr(65 + i) if i < 26 else str(i + 1))
 
 
+def _standing(cells, dates):
+    """Whether the brightest hour was active on 2 dates. The card, too, shows the first of equals."""
+    return len(dates[max(((d, h) for d in range(7) for h in range(24)), key=lambda at: cells[at[0]][at[1]])]) >= 2
+
+
 # Personality. First match wins. The README lists the same rules in the same order.
+# None at all without activity on 3 days, and 20 prompts or an hour of focus.
 
 PERSONALITIES = [
     ("night-shift", "The Night Shift", "30% or more of your prompts came between 10 pm and 5 am",
@@ -406,7 +415,7 @@ PERSONALITIES = [
      lambda f: f["at_once"] >= 4),
     ("air-traffic", "The Air Traffic Controller", "10 or more workspaces open at once",
      lambda f: f["peak"] >= 10),
-    ("talent-agent", "The Talent Agent", "3 or more different agents on the payroll",
+    ("talent-agent", "The Talent Agent", "3 or more different agents on the payroll, with 2 or more sessions each",
      lambda f: f["agents"] >= 3),
     ("delegator", "The Delegator", "half or more of your agents' hours came while cmux wasn't in front",
      lambda f: f["agent_time"] >= 3 * 3600 and f["unattended"] * 2 >= f["agent_time"]),
@@ -417,7 +426,7 @@ PERSONALITIES = [
     ("conversationalist", "The Conversationalist", "25 or more prompts a day on the days you prompted",
      lambda f: f["prompt_days"] >= 3 and f["prompts"] / f["prompt_days"] >= 25),
     ("minimalist", "The Minimalist", "never more than 2 workspaces open at once",
-     lambda f: 1 <= f["peak"] <= 2),
+     lambda f: 1 <= f["peak"] <= 2 and f["peak_days"] >= 3),
     ("regular", "The Regular", "none of the extreme patterns, which is a pattern", lambda f: True),
 ]
 
@@ -546,14 +555,14 @@ def build(year: Optional[int] = None, month: Optional[int] = None, hide_names: b
     in_range = [(t, e) for t, e in events if inside(t)]
     shots = [(t, r) for t, r in snapshots if inside(t)]
     times = [t for t in (seen_from, seen_to) if t is not None] + [t for t, _ in shots]
-    peak = 0
+    peak = peak_days = 0
     if times:
         first, last = min(times), max(times)
         if workspaces:
             created = sum(e["name"] == "workspace.created" for _, e in in_range)
             dated("workspaces", first, last, count=len(workspaces), created=created,
                   tabs=made["surface.created"], panes=made["pane.created"])
-        peak, when = _peak(in_range, shots)
+        peak, when, peak_days = _peak(in_range, shots)
         if peak:
             dated("peak_open", first, last, count=peak, at=iso(when))
         switches = [t for t, e in in_range if e["name"] == "workspace.selected"
@@ -567,9 +576,11 @@ def build(year: Optional[int] = None, month: Optional[int] = None, hide_names: b
     focus_total = sum(b - a for a, b in focus)
     cells = [[0.0] * 24 for _ in range(7)]
     focus_days: Counter = Counter()
+    hours: Counter = Counter()
     for a, b in _split_hours(focus):
         here = datetime.fromtimestamp(a)
         cells[here.weekday()][here.hour] += b - a
+        hours[here.weekday(), here.hour, local_day(a)] += b - a
         focus_days[here.strftime("%Y-%m-%d")] += b - a
     longest = 0
     if focus_total >= 60:
@@ -633,21 +644,31 @@ def build(year: Optional[int] = None, month: Optional[int] = None, hide_names: b
                   seconds=round(sum(b - a for rows in measured.values() for a, b in _merge(rows))),
                   longest_seconds=round(max(b - a for a, b in spans)))
 
-    # When: focus if there is an hour of it, otherwise prompts. A shared deck works this out again from the rounded number.
-    if round(focus_total) >= 3600 or (focus_total >= 60 and not prompts):
-        dated("heatmap", first, last, unit="focus_seconds", cells=[[round(c) for c in row] for row in cells])
-    elif prompts:
+    # When: focus if there is an hour of it, otherwise prompts if there are 20. A shared deck works the unit out again
+    # from the rounded number, so focus that fails the test for a habit isn't replaced by prompts.
+    dates = defaultdict(set)
+    if round(focus_total) >= 3600:
+        cells = [[round(c) for c in row] for row in cells]
+        for (weekday, hour, day), seconds in hours.items():
+            if seconds >= 60:
+                dates[weekday, hour].add(day)
+        if _standing(cells, dates):
+            dated("heatmap", first, last, unit="focus_seconds", cells=cells)
+    elif len(prompts) >= 20:
         cells = [[0] * 24 for _ in range(7)]
         for p in prompts:
             here = datetime.fromtimestamp(p["t"])
             cells[here.weekday()][here.hour] += 1
-        dated("heatmap", min(known), max(known), unit="prompts", cells=cells)
-    ranking = prompt_days or (focus_days if "focus" in stats else None)
-    if ranking:
-        # Most prompts wins, then most focus, then the earlier day.
-        day = min(ranking, key=lambda d: (-ranking[d], -focus_days[d], d))
+            dates[here.weekday(), here.hour].add(local_day(p["t"]))
+        if _standing(cells, dates):
+            dated("heatmap", min(known), max(known), unit="prompts", cells=cells)
+    focused = {day for day, seconds in focus_days.items() if seconds >= 60}
+    # Most prompts wins, then most focus. It takes 3 days, and one ahead of all others, to call a day the busiest.
+    ranking = sorted(((prompt_days[d], round(focus_days[d]), d) for d in prompt_days or focused), reverse=True)
+    if len(ranking) >= 3 and ranking[0][:2] > ranking[1][:2]:
+        count, seconds, day = ranking[0]
         span = (min(known), max(known)) if prompt_days else (first, last)
-        dated("busiest_day", *span, day=day, prompts=prompt_days[day], focus_seconds=round(focus_days[day]))
+        dated("busiest_day", *span, day=day, prompts=count, focus_seconds=seconds)
 
     # Projects
     cache: dict = {}
@@ -708,7 +729,7 @@ def build(year: Optional[int] = None, month: Optional[int] = None, hide_names: b
             sessions[named[session], session] += sessions.pop(("", session))
     if sessions:
         spans = [t for times in sessions.values() for t in times]
-        agent_count = len({agent or "unknown" for agent, _ in sessions})
+        agent_count = sum(n >= 2 for n in Counter(agent for agent, _ in sessions if agent).values())
         by_agent = Counter(_agent(agent or "unknown", hide_names) for agent, _ in sessions)
         talk = Counter(_agent(p.get("agent") or "unknown", hide_names) for p in prompts)
         agents = {"sessions": len(sessions), "list": [
@@ -729,10 +750,10 @@ def build(year: Optional[int] = None, month: Optional[int] = None, hide_names: b
                                 "models": [{"model": m, "output": n} for m, n in models.most_common(3)]}
         dated("agents", min(spans), max(spans), **agents)
 
-    if stats:
+    if len(focused | set(prompt_days)) >= 3 and (len(prompts) >= 20 or round(focus_total) >= 3600):
         night = sum(datetime.fromtimestamp(p["t"]).hour in (22, 23, 0, 1, 2, 3, 4) for p in prompts)
         facts = {"prompts": len(prompts), "night": night / len(prompts) if prompts else 0, "peak": peak,
-                 "agents": agent_count, "block": longest, "focus": focus_total,
+                 "peak_days": peak_days, "agents": agent_count, "block": longest, "focus": focus_total,
                  "switches": stats.get("switches", {}).get("count", 0), "prompt_days": len(prompt_days),
                  "at_once": at_once, "agent_time": agent_total, "unattended": elsewhere}
         key, name, rule, _ = next(p for p in PERSONALITIES if p[3](facts))

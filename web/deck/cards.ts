@@ -1,7 +1,7 @@
 // The cards, in order: their words, and which chart each has. Null means there wasn't enough data, so the card is left out.
 import { blocks, busyPanes, calendar, type Chart, dayBars, dayOf, dayStrip, dwindle, each, heatmap, lit, minutes, mosaic, per, rows, type Share, shares, stripes, tiles, turns, waffle } from "./charts.ts";
 import { COMMAND, type Data, type Dates, type Stats } from "./data.ts";
-import { agentName, clock, custom, date, DAYS, dayNo, fromNo, isoDay, known, modelName, num, own, pick, plural, short, span, time, topDay, wait, weekday } from "./words.ts";
+import { agentName, ahead, clock, custom, date, DAYS, dayNo, fromNo, isoDay, known, modelName, num, own, pick, plural, short, span, time, topDay, wait, weekday } from "./words.ts";
 
 export type Card = { tab: string; lead: string; big: string; tail: string; quip: string; unit?: string; fine?: string; when: Dates | null; alt: string; chart: Chart;
   /** `named`: the big words are somebody's own name for something. `names`: such a name is elsewhere on the card. */
@@ -46,7 +46,7 @@ function make(DATA: Data, S: Stats): Card[] {
         quip: hr < 5 ? "Most people are asleep. Your agents aren’t, and apparently neither are you." : hr < 9 ? "Before breakfast. The agents respect you, or fear you." : hr < 18 ? "Office hours. How respectable." : "“Just one more prompt” has claimed another evening.",
         unit: s.unit === "prompts" ? "Brighter means more prompts sent in that hour." : "Brighter means more focus time in that hour.", fine: SHARED ? "Their local time." : "Your local time.", when: s,
         alt: "Heatmap of activity by hour and weekday. The brightest hour is " + DAYS[d] + " at " + clock(hr), chart: (w, h) => heatmap(s, w, h) }; }],
-    ["Busiest day", (s = S.busiest_day) => s && s.from !== s.to && ({ lead: "Your busiest day was", big: date(s.day, false),
+    ["Busiest day", (s = S.busiest_day) => s && ({ lead: "Your busiest day was", big: date(s.day, false),
       tail: s.prompts ? num(s.prompts) + plural(s.prompts, " prompt") + (s.focus_seconds >= 60 ? " and " + span(s.focus_seconds) + " of focus" : "") : span(s.focus_seconds) + " of focus",
       quip: "It was a " + DAYS[weekday(s.day)] + ". " + (weekday(s.day) > 4 ? "Weekends are a social construct." : "You had other plans that day. Allegedly."),
       unit: "Each block is a day. A bigger block means more " + (s.prompts ? "prompts." : "focus time."), fine: "", when: s, alt: "Calendar with " + date(s.day) + " highlighted",
@@ -70,7 +70,7 @@ function make(DATA: Data, S: Stats): Card[] {
       return { ring: true, lead: "Your agents stopped to ask you", big: num(s.count), tail: plural(s.count, "time"),
         quip: m == null ? "They asked in cmux’s feed. The feed is still waiting to hear back." : m < 10 ? "You answered in " + wait(m) + ". Nobody reads that fast. We won’t tell." : m < 120 ? "You answered in " + wait(m) + ". For an agent, that’s an eternity." : "You answered in " + wait(m) + ". The agent has taken up knitting.",
         unit: (s.kinds ? "Requests by kind." : "Requests by outcome.") + (s.approved || s.denied ? " You approved " + num(s.approved) + " and denied " + num(s.denied) + "." : ""),
-        fine: s.answered ? num(s.answered) + " answered in cmux’s feed, with a median wait of " + wait(m) + ". Answers typed in the terminal aren’t logged." : "None were answered in cmux’s feed. Answers typed in the terminal aren’t logged, so there is no response time.", when: s,
+        fine: s.answered ? num(s.answered) + " answered in cmux’s feed, with a " + (s.answered > 1 ? "median " : "") + "wait of " + wait(m) + ". Answers typed in the terminal aren’t logged." : "None were answered in cmux’s feed. Answers typed in the terminal aren’t logged, so there is no response time.", when: s,
         alt: list.map((l: Share) => l.name + " " + l.text).join(", "), chart: (w, h) => shares(list, w, h) }; }],
     ["Waiting", (s = S.waited) => { if (!s || s.requests < 2 || s.seconds < 60) return null;
       const minutes = Math.round(s.seconds / 60), k = per(minutes, 1500), longest = s.longest_seconds === undefined ? 0 : Math.max(1, Math.round(s.longest_seconds / 60 / k));
@@ -78,7 +78,7 @@ function make(DATA: Data, S: Stats): Card[] {
         quip: pick(s.seconds, [[600, "They have waited longer for npm install."], [7200, "They said to take your time. They were being polite."], [ALL, "They could have just done it. They were raised better than that."]]),
         unit: each("block", minutes, 1500, "minute") + (longest ? " The brightest blocks are the longest wait." : ""), fine: (longest ? "The longest was " + span(s.longest_seconds) + ". " : "") + "A wait ends when you answer, or at the agent’s next step if the answer wasn’t logged." + (s.unknown ? " Left out: " + num(s.unknown) + plural(s.unknown, " request") + " with no known end." : ""), when: s,
         alt: "A field of blocks", chart: (w, h) => waffle(Math.max(1, Math.round(minutes / k)), w, h, lit(longest)) }; }],
-    ["Models", (t = S.agents && S.agents.tokens) => { if (!t || t.models.length < 2) return null;
+    ["Models", (t = S.agents && S.agents.tokens) => { if (!t || t.models.length < 2 || t.output < 1e4 || !ahead(t.models.map((m: any) => m.output))) return null;
       const list = t.models.map((m: any) => ({ name: modelName(m.model), value: m.output, text: Math.round(m.output / t.output * 100) + "%" }));
       return { lead: "Your go-to Claude model was", big: list[0].name, tail: "with " + list[0].text + " of the output",
         quip: t.models[0].output > t.output * .8 ? "The others are on the bench. They have noticed." : "You do see other models. It’s an open relationship.",
@@ -103,11 +103,11 @@ function make(DATA: Data, S: Stats): Card[] {
         unit: "Agent time, by whether cmux was in front.", fine: share + "% of agent time came while cmux wasn’t the window in front. The logs can’t say where you were.", when: s,
         alt: list.map((l: Share) => l.name + " " + l.text).join(", "), chart: (w, h) => shares(list, w, h) }; }],
     ["Tools", (s = S.tools) => s && s.count >= 10 && ({ lead: "Your agents reached for tools", big: num(s.count), tail: "times",
-      quip: !s.list ? "Somebody has to do the typing." : own({ Bash: "Mostly Bash. Give an agent a terminal and it will use the terminal.", Read: "Mostly reading. Somebody has to.", Edit: "Mostly edits. Some of them even stayed.", Write: "Mostly writing. The files are multiplying." }, s.list[0].name) ?? "Their favourite was " + s.list[0].name + ".",
+      quip: !s.list || !ahead(s.list.map((l: Count) => l.count)) ? "Somebody has to do the typing." : own({ Bash: "Most of all, Bash. Give an agent a terminal and it will use the terminal.", Read: "Most of all, they read. Somebody has to.", Edit: "Most of all, they edited. Some of the edits even stayed.", Write: "Most of all, they wrote. The files are multiplying." }, s.list[0].name) ?? "Most of all, " + s.list[0].name + ".",
       fine: s.subagents ? "They also sent out " + num(s.subagents) + plural(s.subagents, " subagent") + " that finished " + plural(s.subagents, "its", "their") + " work." : "", when: s,
       ...(s.list ? { unit: "The top tools, by number of calls.", alt: s.list.map((l: Count) => l.name + " " + l.count).join(", "), chart: (w, h) => rows(s.list.map((l: Count) => ({ name: l.name, value: l.count, text: num(l.count) })), w, h) }
         : blocks(s.count, "call")) })],
-    ["Top project", (s = S.projects) => s && ({ named: true, lead: "Your top project was", big: s.list[0].name, tail: "with " + num(s.list[0].count) + plural(s.list[0].count, " " + s.unit.slice(0, -1)),
+    ["Top project", (s = S.projects) => s && s.list[0].count >= 10 && ahead(s.list.map((l: Count) => l.count)) && ({ named: true, lead: "Your top project was", big: s.list[0].name, tail: "with " + num(s.list[0].count) + plural(s.list[0].count, " " + s.unit.slice(0, -1)),
       quip: s.total === 1 ? "Your only project, in fact. Commitment looks good on you." : pick(s.total, [[4, "The others know they aren’t the favourite."], [10, "The rest were side projects. So was this one, once."], [ALL, "Out of " + s.total + ". Finishing one is also allowed."]]),
       unit: (s.unit === "prompts" ? "Prompts" : "Visits") + " by project" + (s.total > s.list.length ? ", top " + s.list.length + "." : "."), fine: "A project is a Git repository, or a folder if there isn’t one. Ranked by " + (s.unit === "prompts" ? "prompts sent there." : "visits."), when: s,
       alt: s.list.map((l: Count) => l.name + " " + l.count).join(", "), chart: (w, h) => rows(s.list.map((l: Count) => ({ name: l.name, value: l.count, text: num(l.count) })), w, h) })],
@@ -126,18 +126,20 @@ function make(DATA: Data, S: Stats): Card[] {
       const list = s.list.map((a: any) => ({ name: agentName(a.agent), value: a.sessions, text: num(a.sessions || 0) + plural(a.sessions, " session") })).slice(0, 7);
       if (SHARED) list.forEach((l: Share) => { l.value = 1; l.text = ""; });
       return { names: custom(s.list.map((a: any) => a.agent)), lead: t ? "Claude Code wrote you" : "You ran", big: t ? short(t.output) : num(s.sessions), tail: t ? "tokens" + (SHARED ? "" : " in " + num(mine) + plural(mine, " session")) : plural(s.sessions, "agent session"),
-        quip: t ? (books >= 1.5 ? "That’s about " + num(Math.round(books)) + " copies of War and Peace. You skimmed the diff." : "Not quite War and Peace. Give it time.") : one ? "All with the same agent. Monogamy isn’t dead." : s.list.length < 2 ? "" : "One of them is your favourite. The others can tell.",
+        quip: t ? (books >= 1.5 ? "That’s about " + num(Math.round(books)) + " copies of War and Peace. You skimmed the diff." : "Not quite War and Peace. Give it time.") : s.sessions < 10 ? "Every crew starts somewhere." : one ? "All with the same agent. Monogamy isn’t dead." : s.list.length < 2 ? "" : "One of them is your favourite. The others can tell.",
         unit: SHARED ? "Agents used, most sessions first." : t && one ? "Tokens by kind." : "Sessions by agent.", fine: (t ? "Output tokens only, and only sessions cmux saw. Another " + short(t.cache_read) + " were re-read from cache." + (one ? "" : " Token counts exist only for Claude Code.") : "Only sessions cmux saw.") + (s.list.length > 7 ? " Showing the top 7 agents." : ""), when: s,
         alt: list.map((l: Share) => l.name + " " + l.text).join(", "),
         chart: t && one && !SHARED ? (w, h) => rows([["Written to cache", t.cache_write], ["Output", t.output], ["Fresh input", t.input]].filter((k) => k[1]).sort((a, b) => b[1] - a[1]).map(([name, value]) => ({ name, value, text: short(value) })), w, h) : (w, h) => shares(list, w, h) }; }],
-    ["Commands", (s = S.commands) => s && ({ lead: "Your most typed command was", big: s.list[0].name, tail: num(s.list[0].count) + plural(s.list[0].count, " time"),
+    ["Commands", (s = S.commands) => s && s.list[0].count >= 10 && ahead(s.list.map((l: Count) => l.count)) && ({ lead: "Your most typed command was", big: s.list[0].name, tail: num(s.list[0].count) + plural(s.list[0].count, " time"),
       quip: own({ git: "Mostly “git status”, we assume. For comfort.", ls: "Still there. All of it. You checked.", cd: "You do get around.", claude: "Asking for help is a strength.", vim: "Did you ever get out?", nvim: "The config is nearly finished." }, s.list[0].name) ?? "Your fingers know it better than your PIN.",
       unit: "Your top commands, by times typed.", fine: "From zsh history in all terminals, not just cmux. Command names only." + (s.dated ? "" : " This history has no timestamps, so it covers everything in the file."), when: s.from ? s : null,
       alt: s.list.map((l: Count) => l.name + " " + l.count).join(", "), chart: (w, h) => rows(s.list.map((l: Count) => ({ name: l.name, value: l.count, text: num(l.count) })), w, h) })],
-    ["You", (s = S.personality) => { if (!s) return null;
+    ["You", (s = S.personality) => {
       const facts = [S.agent_time && [span(S.agent_time.seconds), "of agent work"], S.agents_at_once && S.agents_at_once.count > 1 && [num(S.agents_at_once.count), "agents at once"], S.workspaces && [num(S.workspaces.count), plural(S.workspaces.count, "workspace")], S.focus && [span(S.focus.seconds), "in focus"], S.prompts && [num(S.prompts.count), plural(S.prompts.count, "prompt")], S.switches && [num(S.switches.count), plural(S.switches.count, "switch", "switches")], S.agents && S.agents.sessions && [num(S.agents.sessions), plural(S.agents.sessions, "agent session")], S.peak_open && [num(S.peak_open.count), "open at once"]].filter(Boolean) as [string, string][];
+      if (!s && !facts.length) return null;
       const QUIPS: Record<string, string> = { orchestrator: "You don’t play an instrument. You wave, and things happen.", delegator: "You set the work in motion, then went to find a snack. Leadership.", "night-shift": "The agents never sleep. You took it as a challenge.", "air-traffic": "Everything is in the air and nothing has collided. Yet.", "talent-agent": "You don’t write code. You manage talent.", "deep-diver": "You went in after lunch and came out in another season.", "channel-surfer": "Nothing on? Try the next one. And the next one.", conversationalist: "You’d have been great at letters.", minimalist: "One pane. One purpose. Unsettling calm.", regular: "Balanced in all things. The panes speak highly of you." };
-      return { lead: "Your cmux personality:", big: s.name, tail: "", quip: QUIPS[s.key], fine: "The rule: " + s.rule + "." + (SHARED ? " Get yours: " + COMMAND : DATA.sources.collector ? "" : " Want a fuller deck next time? cmux-wrapped install keeps counting."), when: DATA.range, finale: true, gradient: true, alt: facts.map((f) => f.join(" ")).join(", "),
+      return { ...(s ? { lead: "Your cmux personality:", big: s.name, quip: QUIPS[s.key] } : { lead: "Too early to call your cmux personality.", big: "Ask again later.", quip: "" }), tail: "",
+        fine: (s ? "The rule: " + s.rule + "." : "It takes activity on 3 days, and 20 prompts or an hour of focus.") + (SHARED ? " Get yours: " + COMMAND : DATA.sources.collector ? "" : " Want a fuller deck next time? cmux-wrapped install keeps counting."), when: DATA.range, finale: true, gradient: true, alt: facts.map((f) => f.join(" ")).join(", "),
         chart: (w, h) => tiles(facts, w, h) }; }],
   ];
   return cards.flatMap(([tab, card]) => { const made = card(); return made ? [{ tab, ...made }] : []; });

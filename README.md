@@ -92,7 +92,7 @@ Names of workspaces, projects, folders, commands, models and custom tools are ne
 
 ## How each stat is calculated
 
-Every card shows the dates its own data covers. A card without enough data is left out. Days and hours are in your local time zone.
+Every card shows the dates its own data covers. A card without enough data is left out, and a card that claims a habit or a favourite needs the minimum given here. Days and hours are in your local time zone.
 
 | Card | Calculation |
 | --- | --- |
@@ -100,35 +100,36 @@ Every card shows the dates its own data covers. A card without enough data is le
 | Peak open | The most workspaces open at once, added up across windows |
 | Focus time | Time with a cmux window as the key window, while you were there. With the collector, "there" comes from macOS idle time: after 15 minutes without input, or when the Mac sleeps, it ends at your last input. Without it, a stretch ends at your last action if the next one is over 15 minutes later. Agent activity never counts as you. |
 | Longest focus block | Focus joined across breaks of up to 2 minutes. The breaks don't count towards it. |
-| Heatmap | Focus time per hour and weekday, or prompts if there is under an hour of focus |
-| Busiest day | The day with the most prompts, or the most focus if there are none |
+| Heatmap | Focus time per hour and weekday, or prompts if there is under an hour of focus. The card needs that hour or 20 prompts, and activity on 2 dates in its brightest hour. |
+| Busiest day | The day with the most prompts, or the most focus if there are none. Focus settles a tie. The card needs 3 days with activity, and one ahead of all others. |
 | Switches | Selections of a different workspace |
 | Prompts | Prompts sent to any agent cmux reports. The same prompt in two logs counts once. Messages nobody typed (agent reports, background task notices and messages from other sessions) don't count, here or as a sign that you were there. |
 | Streak | The most days in a row with at least one prompt. The card needs 3. |
 | Requests | Permissions, plans and questions from agents. The response time is the median wait for those answered in cmux's feed. Approvals and denials are counted only where cmux logged the decision. A plan sent back with feedback is a denial. |
 | Time agents waited on you | From each request to its logged answer. If no answer was logged, the wait ends at the first tool call, tool result, prompt, finish or session end from the same agent session. Notifications and finished subagents don't end it. Overlapping waits in one session count once. Requests with no known end, or cut off by the agent restarting, are left out. The card needs 2 requests and a minute of waiting. |
-| Claude models | Share of Claude Code output tokens per model, top 3, in sessions cmux saw. The card needs at least 2 models. |
+| Claude models | Share of Claude Code output tokens per model, top 3, in sessions cmux saw. The card needs at least 2 models, 10,000 output tokens, and one model ahead. |
 | Agent hours | All agent runs added up. A run starts at a prompt or tool call and ends when the agent finishes. More than 10 quiet minutes ends it at the last activity. Parallel agents each count. Agents whose finishes mostly aren't logged are left out. |
 | Most agents at once | The most runs going at the same moment. Subagents aren't counted. |
 | Longest run | The longest single run |
 | While you were elsewhere | Agent run time while no cmux window was the key window |
 | Agent tools and subagents | Tool calls, with the top 5 names, and subagents that finished. Tool names outside a built-in list are counted as "Custom tools". |
-| Projects | Prompts per Git repository, or per folder outside one |
+| Projects | Prompts per Git repository, or per folder outside one. If no prompt has a folder, visits to workspaces there. The card needs 10 in the top project, and more than in any other. |
 | Most neglected workspace | The longest time between two visits to a workspace (selecting it or sending a prompt there), or from the last visit until it was closed. One you never returned to or closed isn't counted, nor is time that overlaps a hole in the log. The card needs 24 hours. |
 | Agents and tokens | Sessions per agent. Tokens are Claude Code output tokens, including subagents, in sessions cmux saw. Each message counts once. |
-| Personality | The first rule below that fits |
+| Most typed command | Only with `--with-zsh`: command names in your zsh history. The card needs one typed 10 times, and more than any other. |
+| Personality | The first rule below that fits. It takes activity on 3 days (a prompt, or a minute of focus), and 20 prompts or an hour of focus. With less, the last card says it is too early to call. |
 
 | Personality | Rule |
 | --- | --- |
 | The Night Shift | 30% or more of your prompts between 10 pm and 5 am (at least 20 prompts) |
 | The Orchestrator | 4 or more agents working at the same moment |
 | The Air Traffic Controller | 10 or more workspaces open at once |
-| The Talent Agent | 3 or more different agents |
+| The Talent Agent | 3 or more different agents, with 2 or more sessions each |
 | The Delegator | At least 3 agent hours, half or more of them while cmux wasn't in front |
 | The Deep Diver | A focus block of 90 minutes or more |
 | The Channel Surfer | 20 or more switches per hour of focus (at least an hour) |
 | The Conversationalist | 25 or more prompts a day, on 3 or more days with prompts |
-| The Minimalist | Never more than 2 workspaces open at once |
+| The Minimalist | Never more than 2 workspaces open at once, counted on 3 or more days |
 | The Regular | None of the above |
 
 The numbers are also saved to `~/.cmux-wrapped/stats.json`. Its format is versioned and [documented](docs/stats-schema.md).

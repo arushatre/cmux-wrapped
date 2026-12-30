@@ -78,7 +78,8 @@ class DeckTest(Home):
         self.assertIn('<meta name="deck-source" content="%s">' % source.hexdigest(), deck.render({}), "run: npm run deck, in web/")
 
     def custom_agents(self):
-        """20 minutes of one custom agent, 1 of another and 1 of Claude, in two projects, with W1 left alone for 3 days."""
+        """20 minutes of one custom agent, 1 of another and 1 of Claude, with W1 left alone for 3 days.
+        Each has a second session the next day, and there are 20 prompts on 3 days: enough for a personality and a top project."""
         records = [self.event("2026-03-0%d 08:00:00" % day, "workspace.selected", ws="W1", cwd="/work/spacesecret")
                    for day in (2, 5)]
         for clock, agent in ((9, "botsecret"), (10, "acmesecret"), (11, "claude")):
@@ -87,6 +88,8 @@ class DeckTest(Home):
                         self.hook("2026-03-02 %02d:10:00" % clock, "PreToolUse", agent, agent, tool_name="Bash")
                         if end == "20" else self.hook("2026-03-02 %02d:00:30" % clock, "PreToolUse", agent, agent, tool_name="Bash"),
                         self.hook("2026-03-02 %02d:%s:00" % (clock, end), "Stop", agent, agent)]
+            records.append(self.hook("2026-03-03 %02d:00:00" % clock, "UserPromptSubmit", agent + "2", agent, cwd="/work/projectsecret"))
+        records += [self.hook("2026-03-04 12:%02d:00" % i, "UserPromptSubmit", cwd="/work/projectsecret") for i in range(14)]
         self.write_events(records)
 
     def test_hidden_names_include_custom_agents(self):
@@ -95,8 +98,8 @@ class DeckTest(Home):
         self.assertIn("botsecret", json.dumps(shown))
         self.assertNotIn("secret", deck.render(hidden))
         s = hidden["stats"]
-        self.assertEqual(s["agents"]["list"], [{"agent": "other", "sessions": 2, "prompts": 2},
-                                               {"agent": "claude", "sessions": 1, "prompts": 1}])
+        self.assertEqual(s["agents"]["list"], [{"agent": "other", "sessions": 4, "prompts": 4},
+                                               {"agent": "claude", "sessions": 3, "prompts": 16}])
         self.assertEqual(s["longest_run"]["agent"], "other")
         self.assertEqual(s["personality"], shown["stats"]["personality"])  # three agents, however they are shown
         self.assertEqual(s["personality"]["key"], "talent-agent")
@@ -131,7 +134,7 @@ class DeckTest(Home):
         self.assertEqual(set(named), {"projectsecret", "spacesecret", "botsecret", "acmesecret"})
         self.assertIn("Project A", named["projectsecret"])
         self.assertIn("Workspace A", named["spacesecret"])
-        self.assertIn("Other agents|2 sessions", named["acmesecret"])
+        self.assertIn("Other agents|4 sessions", named["acmesecret"])
         self.assertIn("one of your other agents", "".join(c["images"][0] for c in cards))
 
     @unittest.skipUnless(Path(CHROME).exists(), "needs Google Chrome")

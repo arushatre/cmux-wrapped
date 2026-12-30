@@ -10,6 +10,7 @@ import sys
 import threading
 import time
 import unittest
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest import mock
 
@@ -60,7 +61,9 @@ class CliTest(Cli):
             self.hook("2026-03-02 09:02:00", "PermissionRequest", request="b"),
             self.hook("2026-03-02 09:02:09", "PermissionRequest", request="b", phase="completed",
                       result={"status": "resolved", "decision": {"kind": "permission", "mode": "once"}}),
-            self.event("2026-03-02 09:09:00", "workspace.selected", ws="W2", previous_workspace_id="W1", cwd="/work/alpha")])
+            self.event("2026-03-02 09:09:00", "workspace.selected", ws="W2", previous_workspace_id="W1", cwd="/work/alpha")]
+            # Enough for a heatmap, a busiest day and a personality.
+            + self.typed("2026-03-09 09:30:00", 18) + self.typed("2026-03-10 09:00:00"))
         self.write(self.home / ".claude" / "projects" / "x" / "s1.jsonl", [
             {"type": "assistant", "timestamp": "2026-03-02T15:00:00Z", "message": {"id": "m", "model": "x", "usage": {"output_tokens": 5}}}])
         real, sample = aggregate.build(2026), demo.stats()
@@ -299,8 +302,16 @@ class ShareTest(Cli):
         out = self.share()
         self.assertNotIn("heatmap", out)
         out = self.run_cli("share", "--heatmap", "--yes")[1]
+        self.assertIn("The heatmap is left out", out)  # nine minutes are no habit
+        self.assertNotIn("reveals your daily schedule", out)
+        # Noon on the same weekday, twice, in the year that the deck covers: in January, that is last year.
+        today = datetime.now()
+        noon = (datetime(today.year - 1, 12, 8) if today.month == 1 else today - timedelta(days=1)).replace(hour=12, minute=0)
+        self.write_events(self.typed(str(noon - timedelta(days=7)), 10) + self.typed(str(noon), 10))
+        out = self.run_cli("share", "--heatmap", "--yes")[1]
         self.assertIn("reveals your daily schedule", out)
-        self.assertEqual(["heatmap" in json.loads(r[3])["deck"] for r in self.site.requests], [False, True])
+        self.assertNotIn("left out", out)
+        self.assertEqual(["heatmap" in json.loads(r[3])["deck"] for r in self.site.requests], [False, False, True])
 
     def test_nothing_to_share(self):
         (self.cmux / "events.jsonl").unlink()

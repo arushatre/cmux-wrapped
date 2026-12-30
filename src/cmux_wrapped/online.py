@@ -81,7 +81,7 @@ def payload(now: float, heatmap: bool = False) -> dict:
     deck = {
         "range": _range(stats, stats),
         "ranges": {group: covered for group, covered in ranges.items() if covered},
-        "personality": stats["personality"]["key"],
+        **({"personality": stats["personality"]["key"]} if "personality" in stats else {}),
         "agents": list(dict.fromkeys(a["agent"] if a["agent"] in sources.AGENTS else "other"
                                      for a in stats.get("agents", {}).get("list", []))),
         "stats": _numbers(stats, NUMBERS)}

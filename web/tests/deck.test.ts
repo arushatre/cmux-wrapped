@@ -81,3 +81,49 @@ test("every label on every chart can be read on what is behind it", () => {
   assert(labels > 200, "too few labels to prove anything");
   for (let t = 0; t <= 1; t += .02) assert(contrast(BLACK, shade(t)) >= 4.5, `black on the gradient at ${t}`);
 });
+
+/** The cards of a deck with only these stats, by tab. */
+const cardsOf = (stats: object, more: object = {}) => {
+  const dates = { from: "2026-03-02", to: "2026-03-04" }, dated = Object.fromEntries(Object.entries(stats).map(([key, stat]) => [key, { ...dates, ...stat }]));
+  return Object.fromEntries(makeCards({ stats: dated, range: { ...dates, days: 3 }, gaps: [], sources: { collector: true }, names_hidden: false, ...more }).cards.map((card) => [card.tab, card]));
+};
+const counts = (...n: number[]) => n.map((count, i) => ({ name: `n${i}`, count }));
+
+test("a favourite needs its minimum, and to be ahead of the rest", () => {
+  const project = (...n: number[]) => "Top project" in cardsOf({ projects: { unit: "prompts", total: n.length, list: counts(...n) } });
+  const command = (...n: number[]) => "Commands" in cardsOf({ commands: { dated: true, list: counts(...n) } });
+  for (const shown of [project, command])
+    assert.deepEqual([shown(10), shown(10, 9), shown(9), shown(9, 1), shown(10, 10), shown(11, 10, 10), shown(500, 500, 3)], [true, true, false, false, false, true, false], String(shown));
+  const model = (...n: number[]) => "Models" in cardsOf({ agents: { sessions: 1, list: [{ agent: "claude", sessions: 1 }],
+    tokens: { output: n.reduce((a, b) => a + b, 0), input: 0, cache_read: 0, cache_write: 0, models: n.map((output, i) => ({ model: `m${i}`, output })) } } });
+  assert.deepEqual([model(5001, 4999), model(5001, 4998), model(5000, 5000), model(10000), model(9e6, 1)], [true, false, false, false, true]);
+});
+
+test("no line claims more than its numbers show", () => {
+  const tools = (...list: { name: string; count: number }[]) => cardsOf({ tools: { count: 20, subagents: 0, list } }).Tools.quip;
+  assert.match(tools({ name: "Bash", count: 6 }, { name: "Read", count: 5 }), /^Most of all, Bash/);
+  assert.equal(tools({ name: "WebSearch", count: 6 }), "Most of all, WebSearch.");
+  for (const tie of ["Bash", "WebSearch"]) assert.equal(tools({ name: tie, count: 5 }, { name: "Read", count: 5 }), "Somebody has to do the typing.");
+  const agents = (...n: number[]) => cardsOf({ agents: { sessions: n.reduce((a, b) => a + b, 0), list: n.map((sessions, i) => ({ agent: ["claude", "codex"][i], sessions })) } }).Agents.quip;
+  assert.match(agents(10), /same agent/);
+  assert.match(agents(6, 4), /favourite/);
+  for (const few of [agents(9), agents(5, 4), agents(1)]) assert.doesNotMatch(few, /agent|favourite/);
+  const waits = (answered: number) => cardsOf({ requests: { count: 3, answered, kinds: { permission: 3 }, median_seconds: 5 } }).Requests.fine;
+  assert.match(waits(2)!, /a median wait of 5s/);
+  assert.match(waits(1)!, /with a wait of 5s/);
+});
+
+test("without a personality, the last card says it is too early and keeps the numbers", () => {
+  const { You: card } = cardsOf({ prompts: { count: 19 } });
+  assert.deepEqual([card.big, card.finale, card.alt], ["Ask again later.", true, "19 prompts"]);
+  assert.match(card.lead + card.fine, /Too early .* 3 days, and 20 prompts or an hour/);
+  assert.doesNotMatch(JSON.stringify(card), /undefined|rule/);
+  assert.match(cardsOf({ prompts: { count: 19 } }, { shared: true }).You.fine!, new RegExp("Get yours: "));
+  assert.deepEqual(Object.keys(cardsOf({})), ["Hello"], "nothing counted, nothing to sum up");
+});
+
+test("the sample deck has enough for every card", () => {
+  const stats = JSON.parse(/<script id="stats" type="application\/json">(.*?)<\/script>/.exec(readFileSync(`${web}/../docs/demo.html`, "utf8"))![1]);
+  const tabs = makeCards(readData(stats)).cards.map((card) => card.tab);
+  for (const tab of ["Standing date", "Busiest day", "Models", "Tools", "Top project", "Agents", "You"]) assert(tabs.includes(tab), tab);
+});

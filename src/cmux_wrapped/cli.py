@@ -172,6 +172,8 @@ def share(args) -> int:
         print("\nThis is exactly what will be sent to %s:\n\n%s\n" % (online.site(), body))
         if "heatmap" in data["deck"]:
             print("It includes the heatmap, which reveals your daily schedule: the hours you usually work, and when you don't.")
+        elif args.heatmap:
+            print("The heatmap is left out: there isn't enough activity yet to show a habit.")
         print("Anyone with the link can see it. To delete it, run: cmux-wrapped unshare\n"
               "Chat apps and social sites may keep their own copy of the preview image.\n")
         if not _confirm("Update your link with this?" if old else "Put this online?", args.yes):

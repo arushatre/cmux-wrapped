@@ -175,11 +175,13 @@ class RunsTest(Home):
     def test_new_personalities(self):
         four = [r for i in range(4) for r in (self.h("09:00:0%d" % i, "UserPromptSubmit", "s%d" % i),
                                               self.h("09:05:00", "Stop", "s%d" % i))]
-        self.assertEqual(self.stats(four)["personality"]["key"], "orchestrator")
+        # 20 prompts on 3 later days, without which nobody gets a personality.
+        known = [r for d in (9, 10, 11) for r in self.typed("2026-03-%02d 12:00:00" % d, 7)]
+        self.assertEqual(self.stats(four + known)["personality"]["key"], "orchestrator")
         # 3 h of agent time in tool calls 10 min apart, with cmux in front for the first minute only.
         steps = [self.h("%02d:%02d:00" % (9 + m // 60, m % 60), "PreToolUse", tool_name="Bash") for m in range(0, 180, 10)]
         late = self.keyed(DAY + "09:00:00", DAY + "09:01:00") + steps + [self.h("12:00:00", "Stop")]
-        self.assertEqual(self.stats(late)["personality"]["key"], "delegator")
+        self.assertEqual(self.stats(late + known)["personality"]["key"], "delegator")
 
 
 if __name__ == "__main__":

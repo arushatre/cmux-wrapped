@@ -299,7 +299,7 @@ A link that was replaced by another Mac's is no longer attached to the account, 
 | `deck.personality` | One of the built-in keys. The name and text come from our own code. Left out when there was too little activity to name one; the page and its preview image then claim none |
 | `deck.agents` | Known agent types only, most sessions first; empty if none were seen. Anything else becomes one `other` on the Mac, and the API refuses any other name |
 | `deck.stats` | Numbers, each with a name on the list below and an upper limit |
-| `deck.heatmap` | Only with `--heatmap`, 7 x 24 whole numbers, Monday first. Off by default because it reveals a daily schedule. The numbers are seconds of focus if `focus_seconds` is 3,600 or more, or if there are no `prompts`; otherwise they are prompts |
+| `deck.heatmap` | Only with `--heatmap`, 7 x 24 whole numbers, Monday first. Off by default because it reveals a daily schedule, and left out by the Mac when there is too little activity to show a habit. The numbers are seconds of focus if `focus_seconds` is 3,600 or more, or if there are no `prompts`; otherwise they are prompts |
 | `periods` | At most 3, in this order: this week, last week, and the deck's year. In January, when the deck is last year's, a fourth: this year so far. Each has a `key`, and `from` and `to`, the days its numbers really cover. A period with none of the four board numbers is left out |
 
 **Every number.** Whole numbers, except `median_answer_seconds`, which has one decimal. One that isn't known is left out, which is not the same as zero.

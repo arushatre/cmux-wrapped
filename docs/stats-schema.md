@@ -21,7 +21,7 @@ Times ending in `Z` are UTC. Days (`YYYY-MM-DD`), hours and weekdays are local. 
 
 ## stats
 
-A key is missing when there wasn't enough data. Every entry except `personality` has its own `from` and `to` days. `commands` has them only if `dated` is true.
+A key is missing when there wasn't enough data. The [README](../README.md#how-each-stat-is-calculated) has the minimums for `heatmap`, `busiest_day` and `personality`. Counts, such as those in `projects`, are here at any size, and the deck decides whether they are enough for a card. Every entry except `personality` has its own `from` and `to` days. `commands` has them only if `dated` is true.
 
 | Key | Fields |
 | --- | --- |

@@ -38,4 +38,6 @@ export const custom = (list: string[]) => list.some((a) => !known(a));
 
 /** `map[key]`, but only if it is really in there: `key` can be a word from the logs, such as "constructor". */
 export const own = <T>(map: Record<string, T>, key: string): T | undefined => Object.hasOwn(map, key) ? map[key] : undefined;
+/** Whether the first number is ahead of the second, or alone. A tie has no favourite. */
+export const ahead = ([first, second = 0]: number[]) => first > second;
 export const pick = <T>(n: number, steps: [limit: number, value: T][]) => steps.find(([limit]) => n < limit)![1];

@@ -56,6 +56,10 @@ class Home(unittest.TestCase):
                           session_id="%s-%s" % (agent, session), cwd=cwd, phase=phase,
                           _opencode_request_id=request or "r%d" % self.seq, **extra)
 
+    def typed(self, when, count=1):
+        """Prompts a second apart, in no workspace, so that they are a visit to none."""
+        return [self.event(at(when) + i, "workspace.prompt.submitted", message_length=4) for i in range(count)]
+
     def keyed(self, start, end, win="N1", ws="W1", count=1, boot="B1"):
         return [self.event(start, "window.keyed", boot, ws, win, workspace_count=count),
                 self.event(end, "window.unkeyed", boot, ws, win, workspace_count=count)]

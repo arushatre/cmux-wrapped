@@ -49,6 +49,7 @@ class OnlineTest(Home):
             self.event(old + "09:00:00", "window.keyed", ws="W1", win="N1", workspace_count=3, title=text("title")),
             self.event(old + "09:00:30", "workspace.selected", ws="W1"),
             hook(old + "09:01:00", "UserPromptSubmit"),
+            *self.typed(old + "08:30:00", 14),  # 20 prompts in all, just enough for a heatmap and a personality
             hook(old + "09:02:00", "PreToolUse", tool_name="Bash"),
             hook(old + "09:02:10", "PreToolUse", tool_name="Read"),
             hook(old + "09:02:20", "PreToolUse", tool_name="Read"),
@@ -112,12 +113,12 @@ class OnlineTest(Home):
             "ranges": {"events": {"from": "2026-12-22", "to": "2026-12-28"},
                        "prompts": {"from": "2026-11-24", "to": "2026-12-28"},
                        "tokens": {"from": "2026-12-22", "to": "2026-12-28"}},
-            "personality": "talent-agent",  # four agent names, and none of the rules before it
+            "personality": "regular",  # one session for most agents, and none of the other rules
             "agents": ["claude", "codex", "other"],  # the two invented names become one "other"
             "stats": {
                 "workspaces": 2, "tabs": 3, "panes": 1, "peak_workspaces": 5, "switches": 2,
                 "focus_seconds": 17 * 60, "focus_days": 2, "longest_block_seconds": 12 * 60,  # 12 + 5 minutes
-                "prompts": 6, "prompt_days": 3, "streak_days": 1,  # 1 in November, 2 on the 22nd, 3 on the 28th
+                "prompts": 20, "prompt_days": 3, "streak_days": 1,  # 1 in November, 16 on the 22nd, 3 on the 28th
                 "requests": 4, "answered": 3, "median_answer_seconds": 9.4,  # 5 s, 9.4 s and 20 s
                 "approved": 2, "denied": 1, "waited_seconds": 34,
                 "neglected_seconds": 6 * 86400 + 3840,  # W1, from the 22nd at 09:00:30 to the 28th at 10:04:30
@@ -130,9 +131,9 @@ class OnlineTest(Home):
             {"key": "week:2026-W53", "from": "2026-12-28", "to": "2026-12-28",
              "focus_seconds": 300, "prompts": 3, "peak_workspaces": 5, "agents_at_once": 2},
             {"key": "week:2026-W52", "from": "2026-12-22", "to": "2026-12-22",
-             "focus_seconds": 720, "prompts": 2, "peak_workspaces": 3, "agents_at_once": 2},
+             "focus_seconds": 720, "prompts": 16, "peak_workspaces": 3, "agents_at_once": 2},
             {"key": "year:2026", "from": "2026-11-24", "to": "2026-12-28",
-             "focus_seconds": 1020, "prompts": 6, "peak_workspaces": 5, "agents_at_once": 2}])
+             "focus_seconds": 1020, "prompts": 20, "peak_workspaces": 5, "agents_at_once": 2}])
 
     def test_same_keys_as_the_shared_example(self):
         self.rich()
@@ -167,8 +168,15 @@ class OnlineTest(Home):
         cells = self.payload(heatmap=True)["deck"]["heatmap"]
         self.assertEqual([len(row) for row in cells], [24] * 7)
         self.assertTrue(all(type(cell) is int for row in cells for cell in row))
-        # Under an hour of focus, so it counts prompts: Tuesday 09h, Monday 10h and a Tuesday in November at 08h.
-        self.assertEqual((cells[1][9], cells[0][10], cells[1][8], sum(map(sum, cells))), (2, 3, 1, 6))
+        # Under an hour of focus, so it counts prompts: Tuesday 09h, Monday 10h, and 08h on two Tuesdays, one in November.
+        self.assertEqual((cells[1][9], cells[0][10], cells[1][8], sum(map(sum, cells))), (2, 3, 15, 20))
+
+    def test_thin_data_sends_no_heatmap_and_no_personality(self):
+        """The site can't tell how many days are behind a heatmap, so the Mac has to hold it back."""
+        self.write_events(self.typed("2026-12-22 09:00:00", 300))
+        deck = self.payload(heatmap=True)["deck"]
+        self.assertEqual(deck["stats"]["prompts"], 300)
+        self.assertFalse({"heatmap", "personality"} & set(deck))
 
     # Weeks and years
 
@@ -238,7 +246,7 @@ class OnlineTest(Home):
              "workstreamId": "codex-s1", "payload": {}}])
         day = {"from": "2026-12-28", "to": "2026-12-28"}
         p = self.payload()
-        self.assertEqual(p["deck"], {"range": day, "ranges": {"prompts": day}, "personality": "regular", "agents": ["codex"],
+        self.assertEqual(p["deck"], {"range": day, "ranges": {"prompts": day}, "agents": ["codex"],
                                      "stats": {"prompts": 1, "prompt_days": 1, "streak_days": 1, "sessions": 1}})
         self.assertEqual(p["periods"], [{"key": k, **day, "prompts": 1} for k in ("week:2026-W53", "year:2026")])
 
@@ -247,7 +255,7 @@ class OnlineTest(Home):
         day = {"from": "2026-12-28", "to": "2026-12-28"}
         p = self.payload()
         self.assertEqual(p["deck"], {
-            "range": day, "ranges": {"events": day}, "personality": "regular", "agents": [],
+            "range": day, "ranges": {"events": day}, "agents": [],
             "stats": {"workspaces": 1, "tabs": 0, "panes": 0, "peak_workspaces": 3, "focus_seconds": 600, "focus_days": 1,
                       "longest_block_seconds": 600}})
         self.assertEqual(p["periods"], [{"key": k, **day, "focus_seconds": 600, "peak_workspaces": 3}

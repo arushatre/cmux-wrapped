@@ -7,7 +7,7 @@ export const PERSONALITIES: Record<string, [name: string, rule: string]> = {
   "night-shift": ["The Night Shift", "30% or more of your prompts came between 10 pm and 5 am"],
   "orchestrator": ["The Orchestrator", "4 or more agents working at the same moment"],
   "air-traffic": ["The Air Traffic Controller", "10 or more workspaces open at once"],
-  "talent-agent": ["The Talent Agent", "3 or more different agents on the payroll"],
+  "talent-agent": ["The Talent Agent", "3 or more different agents on the payroll, with 2 or more sessions each"],
   "delegator": ["The Delegator", "half or more of your agents' hours came while cmux wasn't in front"],
   "deep-diver": ["The Deep Diver", "a focus block of 90 minutes or more"],
   "channel-surfer": ["The Channel Surfer", "20 or more workspace switches per hour of focus"],
