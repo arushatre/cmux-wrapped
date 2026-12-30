@@ -366,7 +366,8 @@ def snapshot() -> Optional[list]:
                 # Never `title`: until it is customised it can hold a command line.
                 found.append({"id": w["id"], "name": (w.get("custom_title") or Path(folder).name)[:80],
                               "folder": folder})
-        return found
+        # Not in the sidebar's order: a notification moves its workspace up, and that is no change worth a row.
+        return sorted(found, key=lambda w: w["id"])
     except (Refused, OSError, ValueError, KeyError, TypeError, AttributeError):
         return None
 

@@ -19,8 +19,10 @@ PAYLOAD = ("hook_event_name", "phase", "_source", "session_id", "tool_name", "cw
            "tab_count", "workspace_count", "previous_workspace_id",
            "message_length", "prompt_length", "_opencode_request_id")
 
-# How messages that nobody typed begin: agent reports, background task notices and messages from other sessions.
-AUTOMATIC = ("<agent-message", "<task-notification", "<cross-session", "[Cross-session")
+# How messages that nobody typed begin: agent reports, background task notices, messages from other sessions, and the one
+# with which Claude Code goes on by itself after a usage limit.
+AUTOMATIC = ("<agent-message", "<task-notification", "<cross-session", "[Cross-session",
+             "Your claude.ai usage limit has reset.")
 
 NUMBERS = {"seq", "tab_count", "workspace_count", "message_length", "prompt_length"}  # every other field is text
 

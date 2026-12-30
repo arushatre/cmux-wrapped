@@ -571,6 +571,25 @@ class CollectTest(Home):
         p = self.poller()
         self.assertEqual([tick("W1", W1="a", W2="new"), tick("W2", W1="a", W2="new"), tick("W1", W1="a")], [6, 6, 7])
 
+    def test_a_new_order_of_workspaces_is_no_change(self):
+        fake, p, t = self.server(), self.poller(), at("2026-03-02 09:00:00")
+
+        def tick(*windows):
+            nonlocal t
+            t += 45
+            fake.windows = [("N%d" % n, n == 0, None, [{"id": i, "custom_title": "x", "current_directory": folder} for i, folder in w])
+                            for n, w in enumerate(windows)]
+            p.tick(t)
+            return len(self.rows())
+        a, b, c = ("W1", "/a"), ("W2", "/b"), ("W3", "/a")  # two in one folder
+        self.assertEqual([tick([a, b], [c]), tick([b, a], [c]), tick([c], [a, b]), tick([c, b, a])], [1, 1, 1, 1])
+        self.assertEqual([tick([c, b, ("W1", "/moved")]), tick([b, ("W1", "/moved")]), tick([]), tick([]), tick([b])], [2, 3, 4, 4, 5])
+        # An older poller saved the sidebar's order: one more row at most, then none.
+        self.write(self.data / "workspaces.jsonl", [{"t": utc(t), "state": "present", "open": [
+            {"id": i, "name": "x", "folder": folder} for i, folder in (c, a, b)]}])
+        p = self.poller()
+        self.assertEqual([tick([c, a, b]), tick([a, c, b]), tick([b, c, a])], [2, 2, 2])
+
     def test_a_used_day_without_a_change_of_workspaces_still_counts(self):
         self.server().windows = [("N1", True, "W1", [{"id": "W1", "custom_title": "a"}])]
         p = self.poller()

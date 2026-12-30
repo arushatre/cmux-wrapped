@@ -116,7 +116,7 @@ sequenceDiagram
 - **Duplicates:** each event is checked against the ids already on file, so being killed or restarted neither loses nor repeats one.
 - **Gaps:** if cmux's log starts after our newest event, the lost stretch goes in `gaps.jsonl` and the deck says so.
 - **Short-lived sources:** once a day the poller saves each session's agent, dates and token counts, before hook sessions (about 7 days) and Claude Code transcripts (about 30) are pruned. It never copies transcript text.
-- **Being there:** focus needs a cmux window in front *and* a person present. The poller reads macOS idle time. Sleep and away time never count, and agent activity never counts as the user.
+- **Being there:** focus needs a cmux window in front *and* a person present. The poller reads macOS idle time. Sleep and away time never count. For time the poller didn't watch, `HUMAN` in `aggregate.py` lists the events taken as a person. Agent hooks, notifications and the reordering they cause aren't on it. A script that opens, closes or switches tabs, panes or workspaces logs the same events as a person, so there it can count as focus.
 
 ### Files in `~/.cmux-wrapped`
 

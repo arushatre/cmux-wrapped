@@ -100,12 +100,12 @@ Every card shows the dates its own data covers. A card without enough data is le
 | --- | --- |
 | Workspaces | Distinct workspace ids with any activity. Also the tabs and split panes opened. |
 | Peak open | The most workspaces open at once, added up across windows |
-| Focus time | Time with a cmux window as the key window, while you were there. With the collector, "there" comes from macOS idle time: after 15 minutes without input, or when the Mac sleeps, it ends at your last input. Without it, a stretch ends at your last action if the next one is over 15 minutes later. Agent activity never counts as you. |
+| Focus time | Time with a cmux window as the key window, while you were there. With the collector, "there" comes from macOS idle time: after 15 minutes without input, or when the Mac sleeps, it ends at your last input. Without it, a stretch ends at your last action if the next one is over 15 minutes later. Agents working and notifications coming in don't count as you. |
 | Longest focus block | Focus joined across breaks of up to 2 minutes. The breaks don't count towards it. |
 | Heatmap | Focus time per hour and weekday, or prompts if there is under an hour of focus. The card needs that hour or 20 prompts, and activity on 2 dates in its brightest hour. |
 | Busiest day | The day with the most prompts, or the most focus if there are none. Focus settles a tie. The card needs 3 days with activity, and one ahead of all others. |
 | Switches | Selections of a different workspace |
-| Prompts | Prompts sent to any agent cmux reports. The same prompt in two logs counts once. Messages nobody typed (agent reports, background task notices and messages from other sessions) don't count, here or as a sign that you were there. |
+| Prompts | Prompts sent to any agent cmux reports. The same prompt in two logs counts once. Messages nobody typed (agent reports, background task notices, messages from other sessions, and Claude Code's own when a usage limit resets) don't count, here or as a sign that you were there. |
 | Streak | The most days in a row with at least one prompt. The card needs 3. |
 | Requests | Permissions, plans and questions from agents. The response time is the median wait for those answered in cmux's feed. Approvals and denials are counted only where cmux logged the decision. A plan sent back with feedback is a denial. |
 | Time agents waited on you | From each request to its logged answer. If no answer was logged, the wait ends at the first tool call, tool result, prompt, finish or session end from the same agent session. Notifications and finished subagents don't end it. Overlapping waits in one session count once. Requests with no known end, or cut off by the agent restarting, are left out. The card needs 2 requests and a minute of waiting. |
@@ -140,6 +140,7 @@ The numbers are also saved to `~/.cmux-wrapped/stats.json`. Its format is versio
 
 - Without the collector, focus, switches and workspaces go back only as far as cmux's event log. Prompts, sessions and requests go back further.
 - Reading without touching anything for over 15 minutes isn't counted as focus.
+- Without the collector, a script or agent that opens, closes or switches tabs, panes or workspaces looks like you, so it can count as focus while cmux is in front. While the collector runs, only keyboard and mouse input counts.
 - A prompt that an agent types into a terminal with `cmux send` looks like one of yours, so it counts.
 - Answers you type in the terminal, rather than in cmux's feed, aren't logged by cmux. They count as requests, but not towards the response time, approvals or denials.
 - When an answer isn't logged, other tool calls running in the same session can make a wait look shorter than it was.

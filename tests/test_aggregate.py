@@ -36,6 +36,43 @@ class AggregateTest(Home):
         self.write_events(events)
         self.assertEqual(self.build()["stats"]["focus"]["seconds"], 600)
 
+    def test_what_cmux_does_by_itself_is_not_a_person(self):
+        # Two Mondays 09:00-10:00 with a prompt every 10 minutes: 2 h. Then the window stays key from 22:00 to 08:00, with
+        # one prompt at 22:01: 1 min. All night, a notification moves a workspace up or a command asks for the window.
+        base = self.keyed("2026-03-02 22:00:00", "2026-03-03 08:00:00") + self.typed("2026-03-02 22:01:00")
+        for day in ("02", "09"):
+            base += self.keyed("2026-03-%s 09:00:00" % day, "2026-03-%s 10:00:00" % day)
+            for minute in range(10, 60, 10):
+                base += self.typed("2026-03-%s 09:%d:00" % (day, minute))
+        self.write_events(base)
+        quiet = self.build()["stats"]
+        self.assertEqual((quiet["focus"]["seconds"], quiet["longest_block"]["seconds"]), (2 * 3600 + 60, 3600))
+        self.assertIn("heatmap", quiet)
+        for name in ("workspace.reordered", "window.focused"):
+            with self.subTest(name):
+                self.write_events(base + [self.event(at("2026-03-02 22:05:00") + 600 * i, name, ws="W1", win="N1") for i in range(59)])
+                self.assertEqual(self.build()["stats"], quiet)
+
+    def test_what_a_person_does_bridges_a_quiet_half_hour(self):
+        # Key 09:00-09:30 and one event at 09:15. Without it the half hour is too long to count.
+        for name, seconds in (("workspace.selected", 1800), ("workspace.prompt.submitted", 1800), ("surface.selected", 1800),
+                              ("surface.focused", 1800), ("pane.focused", 1800), ("feed.item.resolved", 1800),
+                              ("window.keyed", 1800), ("workspace.reordered", 0), ("window.focused", 0), ("notification.created", 0)):
+            with self.subTest(name):
+                self.write_events(self.keyed("2026-03-02 09:00:00", "2026-03-02 09:30:00")
+                                  + [self.event("2026-03-02 09:15:00", name, ws="W1", win="N1")])
+                self.assertEqual(self.build()["stats"].get("focus", {}).get("seconds", 0), seconds)
+
+    def test_the_poller_beats_events_from_a_script(self):
+        # Key 09:00-12:00 with a tab opened every 10 minutes. The poller saw the user leave at 10:00.
+        self.write_events(self.keyed("2026-03-02 09:00:00", "2026-03-02 12:00:00")
+                          + [self.event(at("2026-03-02 09:00:00") + 600 * i, "surface.selected", ws="W1") for i in range(1, 18)])
+        self.assertEqual(self.build()["stats"]["focus"]["seconds"], 3 * 3600)
+        self.write(self.home / ".cmux-wrapped" / "workspaces.jsonl", [
+            {"t": utc(at("2026-03-02 08:00:00")), "state": "present"}, {"t": utc(at("2026-03-02 10:00:00")), "state": "away"},
+            {"t": utc(at("2026-03-02 13:00:00")), "state": "asleep"}])
+        self.assertEqual(self.build()["stats"]["focus"]["seconds"], 3600)
+
     def test_exactly_fifteen_quiet_minutes_still_count(self):
         self.write_events(self.keyed("2026-03-02 09:00:00", "2026-03-02 09:15:00")
                           + self.keyed("2026-03-02 11:00:00", "2026-03-02 11:15:01"))
@@ -308,7 +345,8 @@ class AggregateTest(Home):
 
     # Messages nobody typed
 
-    AUTOMATIC = ("<agent-message from=x>", "<task-notification>", "<cross-session-message>", "[Cross-session idle notification]")
+    AUTOMATIC = ("<agent-message from=x>", "<task-notification>", "<cross-session-message>", "[Cross-session idle notification]",
+                 "Your claude.ai usage limit has reset. Continue the task")
 
     def sent(self, when, text, ws="W1", session="s1", **kw):
         """What cmux logs for one message: the workspace event, with the start of its text, then the hook without any."""
@@ -316,11 +354,11 @@ class AggregateTest(Home):
                 self.hook(when, "UserPromptSubmit", session, ws=ws, prompt_length=len(text), **kw)]
 
     def test_automatic_messages_are_neither_prompts_nor_presence(self):
-        # Key 09:00-10:00. Typed: 09:05, with a pasted block. Automatic: every 10 minutes from 09:10, and on 3 March.
+        # Key 09:00-10:00. Typed: 09:05, with a pasted block. Automatic: every 8 minutes from 09:10, and on 3 March.
         # Focus is 09:00-09:05. The messages at 09:10-09:50 would have bridged the rest of the hour.
         typed = self.sent("2026-03-02 09:05:00", "<pasted_content>secret")
         auto = [r for i, text in enumerate(self.AUTOMATIC + self.AUTOMATIC[:1])
-                for r in self.sent("2026-03-02 09:%d:00" % (10 * i + 10), " " * i + text + "secret", cwd="/work/robot")]
+                for r in self.sent("2026-03-02 09:%d:00" % (8 * i + 10), " " * i + text + "secret", cwd="/work/robot")]
         self.write_events(self.keyed("2026-03-02 09:00:00", "2026-03-02 10:00:00") + typed + auto
                           + self.sent("2026-03-03 09:00:00", self.AUTOMATIC[0] * 9, cwd="/work/robot")
                           + [self.hook("2026-03-03 09:02:00", "Stop")])
@@ -334,6 +372,11 @@ class AggregateTest(Home):
         # An agent that such a message woke still worked: 3 March, 2 minutes.
         self.assertEqual(s["agent_time"]["by_day"]["2026-03-03"], 120)
         self.assertNotIn("secret", json.dumps(out))
+
+    def test_a_typed_message_about_the_usage_limit_counts(self):
+        for text in ("It says: Your claude.ai usage limit has reset. Now what?", "Your claude.ai usage limit", "your limit"):
+            self.write_events(self.sent("2026-03-02 09:00:00", text))
+            self.assertEqual(self.build()["stats"]["prompts"]["count"], 1, text)
 
     def test_an_automatic_message_is_not_a_visit(self):
         self.write_events([self.visit("2026-03-02 09:00:00", "W1"), *self.sent("2026-03-03 09:00:00", self.AUTOMATIC[0]),

@@ -18,10 +18,11 @@ QUIET = 15 * 60      # without collector data, this long with no human event end
 AHEAD = 3600         # how far ahead a time can be and still count; the site takes no date past tomorrow, in UTC
 BRIDGE = 2 * 60      # a look at another app shorter than this doesn't end a focus block
 
-# Things only a person does. Agent hooks are missing on purpose: agents work while you're out.
-HUMAN = {"window.keyed", "window.unkeyed", "window.focused", "workspace.selected", "workspace.reordered",
-         "workspace.prompt.submitted", "surface.selected", "surface.focused", "pane.focused",
-         "feed.item.resolved"}
+# Signs that a person is there. A script that opens, closes or switches tabs, panes or workspaces logs the same surface.*,
+# pane.focused and workspace.selected. Three kinds are missing on purpose, because they come while you're out: agent hooks,
+# workspace.reordered (a notification moves its workspace up) and window.focused (a command asked for the window).
+HUMAN = {"window.keyed", "window.unkeyed", "workspace.selected", "workspace.prompt.submitted",
+         "surface.selected", "surface.focused", "pane.focused", "feed.item.resolved"}
 RUN_QUIET = 10 * 60  # an agent silent for longer than this has stopped, or is waiting for someone
 # Tool names that ship with an agent. Any other name can describe private work, so it is only counted.
 TOOLS = {"Bash", "BashOutput", "Read", "Write", "Edit", "MultiEdit", "NotebookEdit", "Glob", "Grep", "LS", "Agent", "Task",
