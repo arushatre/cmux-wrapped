@@ -80,9 +80,18 @@ Python 3.9 or newer, standard library only.
 | `socketclient.py` | Talks to cmux's socket, and recognises a refusal |
 | `agents.py` | Adds and removes the two LaunchAgents |
 | `aggregate.py` | Turns logs into `stats.json` ([format](stats-schema.md)) |
-| `deck.py`, `template.html` | Puts `stats.json` into one self-contained HTML file |
+| `deck.py`, `deck.html` | Puts `stats.json` into the built deck, one self-contained HTML file. See [the deck](#the-deck) |
 | `demo.py`, `zsh.py`, `paths.py` | Sample data, optional zsh commands, private file handling |
 | `online.py` | Builds the upload, and sends it for `share` and `unshare`. The only module that opens an internet connection |
+
+### The deck
+
+The deck is made of React components in `web/deck/`. `npm run deck`, in `web/`, builds them with Vite into `src/cmux_wrapped/deck.html`: one file of about 330 KB, with its script, styles and Geist fonts inside. `deck.py` only puts the numbers in.
+
+- **The built file is committed**, because an install straight from GitHub never runs Node. It carries a hash of its source. A Python test fails when the source is newer, and CI rebuilds it and fails if the result differs.
+- **It loads nothing.** Its policy allows its one script and one style by hash, and every request is blocked, so it works offline.
+- **Saved images** are drawn on a canvas by `web/deck/image.ts`, from the same cards and charts as the page.
+- `cards.ts` decides which cards there are and what they say, `charts.ts` draws the charts, and `tokens.css` holds the colours, which the website uses too.
 
 ### Collecting
 
@@ -128,11 +137,15 @@ One Next.js app in `web/`, on Vercel's free plan, with one Supabase project on i
 
 - The browser never talks to Supabase's database, and never receives a Supabase key.
 - The Python package contains no keys. It knows only the website's address.
-- The share page reuses `src/cmux_wrapped/template.html`, so there is one deck to maintain. A build step copies it and its fonts into `web/`, and a test fails if the copies differ. The copy reads from outside `web/`, so on Vercel the setting "Include source files outside of the Root Directory in the Build Step" must be on. The sample deck and its picture come from `docs/` the same way. `web/fonts/*.ttf` are committed copies of the fonts, used for the preview image.
+- The share page and `/demo` are the package's own `deck.html`, so there is one deck to maintain. `web/scripts/copy-deck.mjs` copies it before every build, with the sample deck and its picture from `docs/`. That reads from outside `web/`, so on Vercel the setting "Include source files outside of the Root Directory in the Build Step" must be on. `web/fonts/*.ttf` are the same fonts in the format that the preview image needs.
 - The boards sit behind a `BOARDS_ENABLED` setting, so a problem there can be switched off without touching share links. While it is off, `PUT /api/shares/{id}` leaves out `claim_url`, and the claim, join and board pages and their API answer 404. Signing in and out and `/account` always work, so nobody is locked out of deleting their data.
-- Every page except the share page and the sample deck is plain HTML from a route handler, with its styles and scripts in fixed files in `web/public/`. React pages need inline scripts, which the security policy forbids.
-- The share page and `/demo` carry the deck's own script and styles, so each has a policy that allows exactly those, by hash. `/demo` is also the only page that may be framed, and only by this site: the landing page shows it.
-- The landing page is made at build and offers the leaderboards only if `BOARDS_ENABLED` is on then. Vercel needs a new deployment for a changed setting anyway.
+- Every page is drawn by React, from the shared pieces in `web/components/`, in one of three ways:
+  - **`/` and `/privacy` are a `page.tsx`.** Next.js puts inline scripts in those, so each visit gets its own nonce, and they are made for each visit.
+  - **The leaderboards, `/boards`, `/account`, `/claim`, `/join` and the 404 page are route handlers** that draw React components through `components/reply.tsx`. A `page.tsx` can't answer 503 when the database is down, and its 404 is blank without JavaScript. These load no React in the browser. Their buttons are one small script, built from `web/client/` into `public/page.js`.
+  - **The share page and `/demo` are the built deck,** with a policy that allows exactly its script and styles, by hash.
+- `web/proxy.ts` is the only place that sets a Content Security Policy. No page allows `'unsafe-inline'`. `/demo` is the only page that may be framed, and only by this site: the landing page shows it.
+- `copy-deck.mjs` also makes the stylesheet, `public/look.css`, with Tailwind. The files it makes are not committed.
+- The landing page offers the leaderboards only if `BOARDS_ENABLED` is on. Vercel needs a new deployment for a changed setting.
 
 ### Three kinds of secret link
 
@@ -412,7 +425,8 @@ Errors have one shape: `{ "error": "A sentence the user can act on." }`.
 
 | Page | Cached | Indexed by search engines |
 | --- | --- | --- |
-| `/` landing, `/demo`, `/privacy` | At build | Yes |
+| `/` landing, `/privacy` | Never: each visit has its own nonce | Yes |
+| `/demo` | At build | Yes |
 | `/s/{id}` share page, and its preview image | Yes, see below | No |
 | `/leaderboard` and its boards | The rows, for 5 minutes. Cleared at once when a link, listing or account changes | Yes |
 | `/claim`, `/join`, `/boards/{id}` and its other periods and numbers, `/account` | Never | No |
@@ -421,7 +435,7 @@ The public boards are `/leaderboard`, which is this week's focus time, and `/lea
 
 A friend board is `/boards/{id}`, and `/boards/{id}/{period}/{metric}` with the same names. Changing a board that is missing or somebody else's always gets the same 404 from the API too.
 
-Any other address on the site gets `app/[...missing]`, a 404 in the site's own look that does no database work. Next.js's own 404 page needs inline scripts and styles, which the policy forbids. It still answers at a few addresses Next.js keeps for itself (`/404`, `/_error`, `/_not-found` and unknown ones under `/_next/data`), without its styles.
+Any other address on the site gets `app/[...missing]`, a 404 in the site's own look that does no database work. Next.js's own 404 page needs inline scripts, and would need a nonce at every address there could be. It still answers at a few addresses Next.js keeps for itself (`/404`, `/_error`, `/_not-found` and unknown ones under `/_next/data`).
 
 Share pages use a `noindex` tag and header. They are not blocked in `robots.txt`, because that could also stop the crawlers that fetch link previews.
 
@@ -447,7 +461,7 @@ The difference between "the database didn't answer" and "there is no such row" m
 
 A recheck happens in the background, so the first visitor after the hour may still see the old copy once.
 
-Next.js stores a reply by address and ignores the method. An `OPTIONS` or `POST` that arrived when no page was stored, or after its hour, would leave its empty reply as the page. So `web/proxy.ts` runs before the cache on every request under `/s/`, and answers anything but `GET` and `HEAD` with a 405. On Vercel each of those requests counts as a function call, cached visits included; the free plan has a million a month.
+Next.js stores a reply by address and ignores the method. An `OPTIONS` or `POST` that arrived when no page was stored, or after its hour, would leave its empty reply as the page. So `web/proxy.ts` runs before the cache, and answers anything but `GET` and `HEAD` under `/s/`, `/` and `/privacy` with a 405. It runs on every request except those for fonts, styles, scripts and icons. On Vercel each run counts as a function call, cached visits included; the free plan has a million a month.
 
 **The limit of this promise.** Once a link has been visited, it loads while the database is down, including after a deploy. It stops holding if the link has just been changed, or if Vercel dropped the entry because nobody had opened it for a long time or the cache was full. It also has one gap: if a row is deleted by hand in the database, an outage during a later recheck can bring the old deck back. Check `/api/health` before deploying anyway.
 
@@ -565,6 +579,8 @@ The online choices went through a four-voice council (Architect, Skeptic, Pragma
 | Two schedules for the health check | One keeps the database awake, the other alerts. The Critic's view; the Skeptic and Pragmatist wanted GitHub only, but it stops after 60 quiet days | Either alone |
 | `unshare` keeps the profile and friend boards | Taking numbers down isn't leaving. Deleting the account is separate | Deleting everything at once |
 | The link id comes from the edit token | A lost reply can't orphan a link, and ids can't be picked | Ids made by the server |
+| React pages with a nonce per visit, and route handlers where a page needs a 503 or a readable 404 | Uses only documented Next.js features, and keeps `'unsafe-inline'` out | Experimental React without inline scripts; every page as a string of HTML, as before |
+| The built deck is committed | `uvx` from GitHub never runs Node | Building it during the install |
 | Friend boards have no names | The brief wants no free text to moderate | Custom names |
 | Removing a member cancels the invite link | Otherwise they could rejoin at once | A block list |
 
@@ -585,6 +601,8 @@ The online choices went through a four-voice council (Architect, Skeptic, Pragma
 | Year change is right | Fixed dates from 27 December to 4 January, in the earliest and latest time zones |
 | Links survive an outage | Visit a link, point the app at an unreachable database, wait past the recheck, visit again. Repeat with a deploy in between |
 | Deleting really deletes | After `unshare`, the page and image both return 404 on the live site |
+| The pages' buttons do what they say | Headless Chrome claims, joins, removes a member and deletes an account on the built app |
+| The committed deck is its source | A hash in the file, checked by a test, and a rebuild in CI |
 | The whole path works | Share, open signed out, preview image, claim, join, friend board from a second account, update, unshare, delete account |
 
 ## Sources
