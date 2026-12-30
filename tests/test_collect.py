@@ -227,6 +227,37 @@ class CollectTest(Home):
                         self.assertEqual([json.loads(n) for n in notes], [gap])
                     store.close()
 
+    def test_a_poll_reads_only_what_was_added(self):
+        events = [self.prompt() for _ in range(6)]
+        self.write_events(events[:3])
+        store, tail = collect.EventStore(), collect.DiskTail()
+        tail.sync(store)
+        read, real = [], store.add
+        with mock.patch.object(store, "add", lambda batch: (read.extend(e["id"] for e in batch), real(batch))):
+            for e in events[3:]:
+                with open(self.cmux / "events.jsonl", "a") as f:
+                    f.write(json.dumps(e) + "\n")
+                tail.poll(store)
+                tail.poll(store)  # nothing new
+        store.close()
+        self.assertEqual(read, [e["id"] for e in events[3:]])
+        self.assertEqual(self.ids(), [e["id"] for e in events])
+
+    def test_lines_that_are_no_records_in_our_own_log_do_not_stop_the_copier(self):
+        events = [self.prompt() for _ in range(3)]
+        good = [json.dumps(e) for e in events]
+        self.data.mkdir()
+        (self.data / "events.jsonl").write_text("\n".join(
+            ["5", good[0], "[]", "null", '"x"', "{broken", "", good[1], "true"]) + "\n")
+        self.write_events(events)
+        self.assertEqual(list(collect.Log("events").recent(1 << 20)), events[:2])
+        for _ in range(2):
+            store = collect.EventStore()
+            collect.DiskTail().sync(store)
+            store.close()
+        saved = sources.read_jsonl(self.data / "events.jsonl", sources.Warnings())
+        self.assertEqual([e["id"] for e in saved], [e["id"] for e in events])
+
     def test_every_gap_is_noted_and_a_restart_of_cmux_between_two_batches_is_not_one(self):
         def day(d, boot):
             return [self.prompt("2026-03-%02d 09:00:0%d" % (d, i), boot) for i in range(2)]
