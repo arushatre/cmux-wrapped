@@ -26,22 +26,22 @@ Nothing below happens until the owner says yes to this list. **Owner** marks a s
 ## 3. Repo and site
 
 - [x] (29 Dec) Push `main` over HTTPS. This starts the CI and a deployment
-- [ ] Merge the branch `one-point-oh` (the new design) into `main` and push it. The site online is still the version before it, so repeat the two checks below, CI and the live site against a local build, and put the front page, the sample deck and the privacy page next to local ones
+- [x] (30 Dec) Merge the branch `one-point-oh` (the new design) into `main` and push it. The live site was then compared with a local build of the same commit: front page, sample deck, privacy page, styles and scripts are the same, apart from Vercel's own folder names for script files
 - [x] **Owner.** (on since 29 Dec) GitHub repo > Settings > Advanced Security > Private vulnerability reporting > Enable. [SECURITY.md](../SECURITY.md) relies on it, and so does the privacy page, for people who lost the key to their link
-- [ ] CI is green, `web` job included. The README's GIF loads from GitHub (29 Dec)
+- [ ] CI is green, `web` job included. The README's GIF loads from GitHub (30 Dec). At 75a05e9 the website and Python 3.9 jobs passed; the 3.15 job never started, because GitHub had no Mac runner free in three tries. The same tests pass on 3.15 on the owner's Mac
 - [x] (29 Dec) Compare the live site with a local build. `/api/health` answers 200. The Vercel cron is listed. Run the `health` workflow by hand once and see it pass.
-- [ ] Make the `health` workflow fail once (`gh workflow run health -f path=/nope`), and confirm that GitHub's email arrives (**Owner** checks the inbox)
+- [x] (29 Dec) Make the `health` workflow fail once (`gh workflow run health -f path=/nope`), and confirm that GitHub's email arrives
 
 ## 4. Live tests (F2)
 
 - [ ] Share from a temporary home folder with invented logs, open it signed out, and check the preview image in X, iMessage and Discord (**Owner** pastes the link)
 - [ ] **Owner.** Sign in with GitHub, claim, join the public board. This is the first proof that the GitHub secret is right
 - [ ] **Owner.** With a second GitHub account: join a friend board, then be removed from it
-- [x] (29 Dec) Share again, unshare, and see the page and image both return 404
+- [x] (29 Dec, and again on the new design on 30 Dec) Share again, unshare, and see the page and image both return 404
 - [ ] **Owner.** Delete the second account, and check that its profile row is gone
 - [x] (29 Dec) Vercel's address header can't be set by a visitor (D10). A signed-in user can't edit their identity record (section 9 of [ARCHITECTURE.md](ARCHITECTURE.md))
 - [ ] An outage: `vercel deploy --prod --skip-domain -e SUPABASE_URL=https://database-is-down.invalid` from a clean export, which leaves the public site alone. On that deployment's own address, a link visited on the public site still loads with its image, and an unvisited one says to try later. **Owner** opens them, because the address asks for a Vercel login. Then delete that deployment
-- [x] (29 Dec) Send `OPTIONS` and `POST` to the page and image of a link nobody has opened, and again to one opened more than an hour ago. Each gets a 405, and a `GET` afterwards still gets the deck and the picture
+- [x] (29 Dec; on the new design on 30 Dec, a new link only) Send `OPTIONS` and `POST` to the page and image of a link nobody has opened, and again to one opened more than an hour ago. Each gets a 405, and a `GET` afterwards still gets the deck and the picture
 - [ ] Vercel > Usage: `web/proxy.ts` runs on every visit under `/s/`, so check that function invocations and active CPU after these tests leave plenty of the free quota (1,000,000 and 4 hours a month)
 - [ ] If sign-in or the boards fail here, set `BOARDS_ENABLED` to `0`, redeploy, and continue. Share links don't depend on them
 
