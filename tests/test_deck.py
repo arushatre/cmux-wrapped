@@ -35,14 +35,30 @@ addEventListener("load", async () => {
   let drawn = [];
   CanvasRenderingContext2D.prototype.fillText = (t) => { drawn.push(t); };
   HTMLAnchorElement.prototype.click = () => {}; // No file is saved.
+  let copied, size, refuse = false;
+  // Chrome's virtual clock doesn't wait for a picture that is made in the background, so make it at once.
+  HTMLCanvasElement.prototype.toBlob = function (done, type) { size = [this.width, this.height]; done(new Blob([Uint8Array.from(atob(this.toDataURL(type).split(",")[1]), (c) => c.charCodeAt(0))], { type })); };
+  const clipboard = { write: async ([item]) => { if (refuse) throw new DOMException("no", "NotAllowedError"); copied = await item.getType("image/png"); } };
+  const offer = (value) => Object.defineProperty(navigator, "clipboard", { value, configurable: true }); // Nobody's own clipboard is replaced.
+  offer(clipboard);
   while (!find(".card")) await pause();
+  const button = (...names) => [...document.querySelectorAll("button")].find((b) => names.includes(b.textContent));
+  const copy = async () => { drawn = []; copied = null; button("Copy image", "Copied").click(); await pause(); return { words: drawn.join("").replace(/\u200b/g, ""), says: button("Copy image", "Copied").textContent, spoken: find("[aria-live]").textContent, note: find(".note")?.textContent ?? "", size: copied && [copied.type, copied.size > 10000, ...size] }; };
   const save = async () => { drawn = []; [...document.querySelectorAll("button")].find((b) => b.textContent === "Save image").click(); await pause(); await pause(); await pause(); return drawn.join("").replace(/\u200b/g, ""); };
   for (const tab of document.querySelectorAll(".deck-tabs button")) {
     tab.click(); await pause();
-    const card = { tab: tab.textContent, spoken: tab.getAttribute("aria-label"), lead: find(".card .lead").textContent, box: !!find(".deck-bar input"), unticked: await save() };
-    if (card.box) { find(".deck-bar input").click(); await pause(); card.ticked = await save(); find(".deck-bar input").click(); await pause(); }
+    const card = { tab: tab.textContent, spoken: tab.getAttribute("aria-label"), lead: find(".card .lead").textContent, box: !!find(".deck-bar input"), unticked: await save(), copy: await copy() };
+    if (card.box) { find(".deck-bar input").click(); await pause(); card.ticked = await save(); card.tickedCopy = await copy(); find(".deck-bar input").click(); await pause(); }
     out.push(card);
   }
+  const later = () => new Promise((done) => setTimeout(done, 7000)), failed = {}, Item = ClipboardItem, toBlob = HTMLCanvasElement.prototype.toBlob;
+  failed.twice = [await copy(), await copy()];
+  await later(); refuse = true; failed.refused = await copy(); await later(); failed.gone = find(".note") === null; refuse = false;
+  offer(undefined); failed.none = await copy(); await later(); offer(clipboard);
+  delete globalThis.ClipboardItem; failed.old = await copy(); await later(); globalThis.ClipboardItem = Item;
+  HTMLCanvasElement.prototype.toBlob = (done) => done(null); failed.undrawn = await copy(); await later(); HTMLCanvasElement.prototype.toBlob = toBlob;
+  failed.after = await copy();
+  out.push(failed);
   document.body.textContent = JSON.stringify(out);
 });
 """
@@ -144,10 +160,10 @@ class DeckTest(Home):
         page = self.home / "deck.html"  # Without its policy, which would refuse the script that presses the buttons.
         page.write_text(re.sub(r'<meta http-equiv="Content-Security-Policy"[^>]*>', "", html).replace("</body>", "<script>%s</script></body>" % PRESS), encoding="utf-8")
         done = subprocess.run([CHROME, "--headless=new", "--user-data-dir=%s" % (self.home / "chrome"), "--use-mock-keychain", "--no-first-run", "--window-size=1200,900",
-                               "--virtual-time-budget=120000", "--dump-dom", page.as_uri()], capture_output=True, text=True, encoding="utf-8", timeout=120)
+                               "--virtual-time-budget=240000", "--dump-dom", page.as_uri()], capture_output=True, text=True, encoding="utf-8", timeout=120)
         found = re.search(r"<body>(\[.*\])</body>", done.stdout, re.S)
         self.assertTrue(found, done.stdout[-500:] + done.stderr[-1000:])
-        cards = json.loads(unescape(found.group(1)))
+        *cards, copies = json.loads(unescape(found.group(1)))
         self.assertGreater(len(cards), 5)
         for card in cards:
             self.assertIn(card["tab"], card["spoken"], "somebody who says what the tab shows can't open it")
@@ -155,6 +171,16 @@ class DeckTest(Home):
             self.assertTrue(card["unticked"], card["lead"])
         self.assertIn("projectsecret", "".join(card.get("ticked", "") for card in cards))
         self.assertTrue(all("secret" in card["ticked"] for card in cards if card["box"]))
+        # A copy is the saved picture, with names under the same box.
+        good = [(card["copy"], card["unticked"]) for card in cards] + [(card["tickedCopy"], card["ticked"]) for card in cards if card["box"]]
+        for copy, saved in good + [(copy, cards[-1]["unticked"]) for copy in copies["twice"] + [copies["after"]]]:
+            self.assertEqual(copy, {"words": saved, "says": "Copied", "spoken": "Image copied", "note": "", "size": ["image/png", True, 1080, 1920]})
+        for why in ("refused", "none", "old", "undrawn"):
+            self.assertEqual(copies[why]["says"], "Copy image", why)
+            self.assertIn("Use Save image instead", copies[why]["note"], why)
+            self.assertEqual(copies[why]["spoken"], copies[why]["note"], why)
+            self.assertIsNone(copies[why]["size"], why)
+        self.assertTrue(copies["gone"], "the message goes away again")
 
 
 if __name__ == "__main__":

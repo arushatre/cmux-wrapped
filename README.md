@@ -26,7 +26,7 @@ This is an unofficial community project. It is not affiliated with or endorsed b
 | `cmux-wrapped status` | Show what is being collected, and your link if you shared one |
 | `cmux-wrapped doctor` | Check the setup. The report has no personal data, so it's safe to paste into an issue. |
 
-In the deck, use the arrow keys, click, or swipe. **Save image** exports a 1080x1920 PNG, and on the last card **Save summary** exports a 1080x1350 image with the main numbers. Images show "Project A", "Workspace A" and "Other agents" instead of your own names unless you tick **Names in image**.
+In the deck, use the arrow keys, click, or swipe. **Save image** exports a 1080x1920 PNG, **Copy image** puts the same picture on the clipboard, and on the last card **Save summary** exports a 1080x1350 image with the main numbers. Images show "Project A", "Workspace A" and "Other agents" instead of your own names unless you tick **Names in image**.
 
 ## Install, for a fuller deck
 

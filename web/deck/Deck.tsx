@@ -73,7 +73,15 @@ function download(canvas: HTMLCanvasElement, name: string, saved: () => void) {
   }, "image/png");
 }
 
+/** Copy a picture. The clipboard is handed a promise, because Safari refuses a write that starts any later than the click. */
+const copyImage = async (draw: () => HTMLCanvasElement) => {
+  const canvas = draw();
+  await navigator.clipboard.write([new ClipboardItem({ "image/png": new Promise<Blob>((done, fail) => canvas.toBlob((blob) => blob ? done(blob) : fail(new Error("no picture")), "image/png")) })]);
+};
+
 const Arrow = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>;
+
+const UNCOPIED = "Your browser didn’t let the image be copied. Use Save image instead.";
 
 /** `given` is a stats.json, or `{ deck }` from a shared link. */
 export function Deck({ given }: { given: unknown }) {
@@ -107,7 +115,7 @@ export function Deck({ given }: { given: unknown }) {
     addEventListener("keydown", press);
     return () => removeEventListener("keydown", press);
   });
-  useEffect(() => { if (!saved) return; const timer = setTimeout(() => setSaved(""), 1600); return () => clearTimeout(timer); }, [saved]);
+  useEffect(() => { if (!saved) return; const timer = setTimeout(() => setSaved(""), saved === "uncopied" ? 6000 : 1600); return () => clearTimeout(timer); }, [saved]);
   useLayoutEffect(() => {
     if (!tip.text) return;
     const box = tipBox.current!;
@@ -122,9 +130,10 @@ export function Deck({ given }: { given: unknown }) {
     if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.4) { if (e.pointerType !== "mouse" || !String(getSelection())) go(at + (dx < 0 ? 1 : -1)); }
     else if (Math.hypot(dx, dy) < 8) go(at + (e.clientX - left < width * .3 ? -1 : 1));
   };
+  const draw = (which: "image" | "summary") => paint(forImage(deck, at, which === "image" && named), { height: which === "image" ? 1920 : 1350, sample: data.sample, coverage: coverage(data.stats) });
+  const copy = () => { setSaved(""); return copyImage(() => draw("image")).then(() => setSaved("copied"), () => setSaved("uncopied")); };
   const save = (which: "image" | "summary") => {
-    const canvas = paint(forImage(deck, at, which === "image" && named), { height: which === "image" ? 1920 : 1350, sample: data.sample, coverage: coverage(data.stats) });
-    download(canvas, which === "image" ? `cmux-wrapped-${String(at + 1).padStart(2, "0")}.png` : "cmux-wrapped-summary.png", () => setSaved(which));
+    download(draw(which), which === "image" ? `cmux-wrapped-${String(at + 1).padStart(2, "0")}.png` : "cmux-wrapped-summary.png", () => setSaved(which));
   };
 
   return (
@@ -142,12 +151,14 @@ export function Deck({ given }: { given: unknown }) {
         <button type="button" className="step" aria-label="Previous card" disabled={at <= 0} onClick={() => go(at - 1)}><Arrow d="M14 5l-7 7 7 7" /></button>
         <button type="button" className={at < last ? "step go" : "step"} aria-label="Next card" disabled={at === last} onClick={() => go(at + 1)}><Arrow d="M10 5l7 7-7 7" /></button>
         <button type="button" className={at === last ? "go" : undefined} disabled={!card} onClick={() => save("image")}>{saved === "image" ? "Saved" : "Save image"}</button>
+        <button type="button" disabled={!card} onClick={copy}>{saved === "copied" ? "Copied" : "Copy image"}</button>
         {card?.finale && !data.shared && <button type="button" onClick={() => save("summary")}>{saved === "summary" ? "Saved" : "Save summary"}</button>}
         {data.shared && <a href="/">Get yours</a>}
         {card && offersNames(card, data) && <label><input type="checkbox" checked={named} onChange={(e) => setNamed(e.target.checked)} /> Names in image</label>}
+        {saved === "uncopied" && <p className="note">{UNCOPIED}</p>}
       </footer>
       {tip.text && <div className="tip" ref={tipBox}>{tip.text}</div>}
-      <div className="sr" aria-live="polite">{saved ? "Image saved" : card && [card.lead, card.big, card.tail, card.quip].filter(Boolean).join(" ")}</div>
+      <div className="sr" aria-live="polite">{saved === "uncopied" ? UNCOPIED : saved === "copied" ? "Image copied" : saved ? "Image saved" : card && [card.lead, card.big, card.tail, card.quip].filter(Boolean).join(" ")}</div>
     </div>
   );
 }

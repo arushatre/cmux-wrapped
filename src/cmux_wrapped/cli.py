@@ -99,7 +99,7 @@ def _output(given: Path) -> Path:
 
 def _next_steps(shares_this_year: bool, year: int) -> None:
     from . import agents
-    print("To post a card: open it and press Save image.")
+    print("To post a card: open it and press Save image or Copy image.")
     if not shares_this_year:  # `share` has one year, so it may have nothing from this deck
         return
     linked = (paths.data_dir() / "share.json").exists()

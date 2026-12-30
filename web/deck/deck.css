@@ -57,7 +57,7 @@
 /* cmux rings a pane that needs you. So does this, where somebody was kept waiting. */
 .ring .graph { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 28px rgb(0 145 255 / .3); }
 
-.deck-bar { grid-area: bar; display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.deck-bar { position: relative; grid-area: bar; display: flex; align-items: center; gap: 8px; min-height: 44px; }
 .deck-bar :is(button, a) { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); font-size: 15px; text-decoration: none; white-space: nowrap; transition: background .15s, border-color .15s; }
 .deck-bar .step { padding: 0; }
 .deck-bar button:disabled { color: var(--muted); background: none; border-style: dashed; cursor: default; }
@@ -67,6 +67,8 @@
 .deck-bar input { width: 18px; height: 18px; accent-color: var(--accent); }
 @media (hover: hover) { .deck-tabs button:not([aria-current]):hover { background: var(--surface); color: var(--text); } .deck-bar :is(button:not(:disabled, .go), a):hover { background: #1F1F23; border-color: #3A3A40; } .deck-bar button.go:not(:disabled):hover { background: #33A7FF; } }
 .tip { position: fixed; z-index: 5; padding: 6px 10px; border: 1px solid #3A3A40; border-radius: 8px; background: var(--bg); font: 13px var(--mono); pointer-events: none; white-space: nowrap; }
+
+.note { position: absolute; z-index: 5; left: 50%; bottom: calc(100% + 8px); width: max-content; max-width: 100%; box-sizing: border-box; margin: 0; padding: 12px 16px; transform: translateX(-50%); border: 1px solid #3A3A40; border-radius: 10px; background: var(--bg); font-size: 15px; line-height: 1.4; pointer-events: none; }
 
 /* The next card splits in like a new pane, and its marks settle. */
 .enter { animation: split .46s var(--ease) both; z-index: 1; }
@@ -98,6 +100,7 @@
   .quip { margin-top: 10px; font-size: clamp(16px, 4vw, 21px); }
   .fine { margin-top: 10px; font-size: 13px; line-height: 1.45; } .fine b { font-size: 12px; }
   .graph { padding: 14px; gap: 12px; } .unit { font-size: 12px; }
+  .deck-bar { flex-wrap: wrap-reverse; } /* What doesn't fit goes above, so the buttons stay where they are. */
   .deck-bar :is(button, a) { padding: 0 13px; flex: none; } .deck-bar label { font-size: 13px; }
   .deck { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
 }
