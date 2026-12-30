@@ -270,7 +270,7 @@ test("with boards off there are no claims, and signing in and out still works", 
   assert.match((await me.get("/account", { on: closed })).text, /Sign in with GitHub/);
 });
 
-// It can't run in the tests without a browser, so this only pins the order. The rest was checked by hand in Chrome.
+// This only pins the order. buttons.test.ts runs it.
 test("the claim and join pages' script clears the address bar before it stores, loads or sends anything", () => {
   const code = readFileSync(`${web}/public/page.js`, "utf8"), cleared = code.indexOf("history.replaceState(");
   assert(cleared > 0 && !/\bimport\b/.test(code));
