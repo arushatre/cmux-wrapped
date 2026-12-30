@@ -173,10 +173,13 @@ class DeckTest(Home):
         html = deck.render(aggregate.build(2026, now=at("2026-03-10 00:00:00")))
         page = self.home / "deck.html"  # Without its policy, which would refuse the script that presses the buttons.
         page.write_text(re.sub(r'<meta http-equiv="Content-Security-Policy"[^>]*>', "", html).replace("</body>", "<script>%s</script></body>" % PRESS), encoding="utf-8")
-        done = subprocess.run([CHROME, "--headless=new", "--user-data-dir=%s" % (self.home / "chrome"), "--use-mock-keychain", "--no-first-run", "--window-size=1200,900",
-                               "--virtual-time-budget=240000", "--dump-dom", page.as_uri()], capture_output=True, text=True, encoding="utf-8", timeout=120)
+        for start in range(3):  # On GitHub, Chrome once ended without a word, before it opened anything. No page can cause that, so it is started again.
+            done = subprocess.run([CHROME, "--headless=new", "--user-data-dir=%s" % (self.home / ("chrome%d" % start)), "--use-mock-keychain", "--no-first-run", "--window-size=1200,900",
+                                   "--virtual-time-budget=240000", "--dump-dom", page.as_uri()], capture_output=True, text=True, encoding="utf-8", timeout=120)
+            if done.stdout or done.stderr:
+                break
         found = re.search(r"<body>(\[.*\])</body>", done.stdout, re.S)
-        self.assertTrue(found, done.stdout[-500:] + done.stderr[-1000:])
+        self.assertTrue(found, "Chrome ended with %s after %d starts: %s" % (done.returncode, start + 1, done.stdout[-500:] + done.stderr[-1000:]))
         *cards, copies = json.loads(unescape(found.group(1)))
         self.assertGreater(len(cards), 5)
         for card in cards:
