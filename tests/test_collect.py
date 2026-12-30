@@ -22,14 +22,19 @@ class CollectTest(Home):
         super().setUp()
         self.data = self.home / ".cmux-wrapped"
         os.environ["CMUX_SOCKET_PATH"] = "/nonexistent/socket"
+        # The events here are of 2026, so by the real clock they would go to an archive from 2027 on.
+        clock = mock.patch.object(collect.EventStore.__init__, "__defaults__", (lambda: at("2026-12-28 12:00:00"),))
+        clock.start()
+        self.addCleanup(clock.stop)
 
     def prompt(self, when="2026-03-02 09:00:00", boot="B1", **kw):
         return self.event(when, "workspace.prompt.submitted", boot, "W1", message_length=6,
                           message_preview="secret prompt", **kw)
 
-    def ids(self, name="events.jsonl"):
-        path = self.data / name
-        return [json.loads(line)["id"] for line in path.read_text().splitlines()] if path.exists() else []
+    def ids(self, name=None):
+        """The saved ids: in one file, or in all of them, as a spawned collector files by the real clock."""
+        files = [self.data / name] if name else sources.own_logs("events")
+        return [json.loads(line)["id"] for path in files if path.exists() for line in path.read_text().splitlines()]
 
     def server(self, **kw):
         fake = FakeCmux(**kw)
@@ -413,6 +418,17 @@ class CollectTest(Home):
         self.assertEqual(self.ids(), [e["id"] for e in bad[:4] + [good]])
         self.assertEqual(store.last[1:], ("B1", good["seq"]))
 
+    def test_an_id_with_thousands_of_digits_stops_nothing(self):
+        events = [self.prompt() for _ in range(3)]
+        events[1]["id"] = "B1-" + "9" * 5000
+        self.write_events(events)
+        for _ in range(2):  # and it is known at the next start
+            store = collect.EventStore()
+            collect.DiskTail().sync(store)
+            store.close()
+        self.assertEqual(self.ids(), [e["id"][:1024] for e in events])
+        self.assertEqual(aggregate.build(2026, now=at("2026-03-03 09:00:00"))["stats"]["prompts"]["count"], 3)
+
     def test_new_year_archives_and_late_events_go_to_their_own_year(self):
         old, late = self.prompt("2026-12-31 23:00:00"), self.prompt("2026-12-31 23:59:59")
         new = self.prompt("2027-01-01 00:00:01")
@@ -422,7 +438,7 @@ class CollectTest(Home):
         store.add([late, new])
         store.close()
         self.assertEqual(self.ids("events-2026.jsonl"), [old["id"], late["id"]])
-        self.assertEqual(self.ids(), [new["id"]])
+        self.assertEqual(self.ids("events.jsonl"), [new["id"]])
 
     def test_a_line_nested_too_deeply_stops_nothing(self):
         deep = '{"usage":"assistant","a":' + "[" * 200000 + "\n"

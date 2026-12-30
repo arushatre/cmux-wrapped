@@ -686,6 +686,13 @@ class ZshTest(Home):
         self.assertEqual(top["list"], [{"name": "git", "count": 2}])
         self.assertEqual((top["from"], top["scope"]), ("2026-03-02", "all terminals"))
 
+    def test_a_time_with_thousands_of_digits_is_skipped(self):
+        t, damaged = int(at("2026-03-02 09:00:00")), ": %s:0;git secretz\n" % ("9" * 5000)
+        for around, counts in ((": %d:0;git push\n" % t, [{"name": "git", "count": 2}]), ("", None)):
+            (self.home / ".zsh_history").write_text(around + damaged + around)
+            top = zsh.top_commands(at("2026-01-01 00:00:00"), at("2027-01-01 00:00:00"))
+            self.assertEqual(top and top["list"], counts)
+
 
 class DocsTest(Home):
     def test_the_readme_works_away_from_the_repository(self):

@@ -19,8 +19,6 @@ from pathlib import Path
 from . import __version__, paths, sources
 from .agents import SOURCE, command
 
-DAY = "%Y-%m-%d"
-
 
 class Stop(Exception):
     """An expected dead end. The message says what happened and what to do next."""

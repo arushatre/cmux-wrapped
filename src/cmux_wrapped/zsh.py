@@ -10,7 +10,7 @@ from typing import Optional
 
 from .sources import local_day
 
-_ENTRY = re.compile(r": (\d+):\d+;(.*)", re.S)
+_ENTRY = re.compile(r": (\d{1,19}):\d+;(.*)", re.S)
 # VAR=value, where value may hold quoted spaces
 _ASSIGN = re.compile(r"""\s*\w+\+?=(?:"(?:\\.|[^"\\])*"|'[^']*'|\\.|[^\s"'\\()`])*(?:\s+|$)""", re.S)
 _ANY_ASSIGN = re.compile(r"\s*\w+(?:\[[^\]]*\])?\+?=")

@@ -477,7 +477,7 @@ def build(year: Optional[int] = None, month: Optional[int] = None, hide_names: b
 
     # One pass over the events. Tool calls are most of the volume, so only their effect is kept.
     events, workspaces, sessions = [], {}, {}
-    log_start = log_end = None
+    log_start = None
     hooks, steps, tools, made = [], defaultdict(list), Counter(), Counter()
     seen_from = seen_to = None
 
@@ -492,7 +492,6 @@ def build(year: Optional[int] = None, month: Optional[int] = None, hide_names: b
         if t >= now + AHEAD:
             continue
         log_start = t if log_start is None else min(log_start, t)
-        log_end = t if log_end is None else max(log_end, t)
         # A day either side keeps spans that cross the edge whole until they are clipped.
         if not start - 86400 <= t < end + 86400:
             continue

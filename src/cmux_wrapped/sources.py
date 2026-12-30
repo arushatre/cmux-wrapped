@@ -116,10 +116,12 @@ def event_key(event: dict) -> tuple:
     boot = boot if isinstance(boot, str) else None
     if isinstance(key, str) and boot is not None and key.startswith(boot + "-"):
         tail = key[len(boot) + 1:]
-        # The round trip keeps "7" and "07" apart.
-        if tail.isascii() and tail.isdigit() and str(int(tail)) == tail:
+        # The round trip keeps "7" and "07" apart. Python refuses to convert thousands of digits.
+        if len(tail) < 20 and tail.isascii() and tail.isdigit() and str(int(tail)) == tail:
             return boot, int(tail)
-    return boot, key if type(key) in (str, int) else None
+    if isinstance(key, str):
+        return boot, key[:1024]  # as clean_event saves it, or the copier would save it again at every start
+    return boot, key if type(key) is int else None
 
 
 def decode_session(value, agent: str = "") -> tuple[str, str]:
