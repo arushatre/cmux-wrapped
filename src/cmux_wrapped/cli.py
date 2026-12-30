@@ -360,7 +360,7 @@ def status(_args) -> int:
     installed = {job: agents.plist_path(job).exists() for job in agents.JOBS}
     if not any(installed.values()):
         print("Background collection is off. Decks still work, from cmux's own recent logs.\n"
-              "Turn it on with: cmux-wrapped install")
+              "Turn it on with: " + command("install"))
     else:
         for job, name in (("stream", "Event copier"), ("poller", "Poller")):
             print("%-13s %s" % (name + ":", "running" if running[job] else

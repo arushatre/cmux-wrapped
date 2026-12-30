@@ -181,7 +181,7 @@ test("expired, replaced and damaged claim tokens are refused, and looking uses n
   for (const token of [first.token, late.token, "short", newToken(), 1, null]) for (const [place, body] of [["/api/claim/preview", { token }], ["/api/claim", { token, public: true }]] as const) {
     const reply = await me.post(place, body);
     refused(reply, 410, `${place} ${token}`);
-    assert.equal(reply.data.error, "This claim link has already been used or has expired. Run cmux-wrapped share again for a new one.");
+    assert.equal(reply.data.error, "This claim link has already been used or has expired. Share again on your Mac for a new one.");
   }
   const before = await link(second.id);
   for (let i = 0; i < 3; i++) assert.equal((await me.post("/api/claim/preview", { token: second.token })).status, 200);

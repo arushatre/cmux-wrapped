@@ -35,15 +35,15 @@ addEventListener("load", async () => {
   let drawn = [];
   CanvasRenderingContext2D.prototype.fillText = (t) => { drawn.push(t); };
   HTMLAnchorElement.prototype.click = () => {}; // No file is saved.
-  let copied, size, refuse = false;
+  let copied, size, started, refuse = false;
   // Chrome's virtual clock doesn't wait for a picture that is made in the background, so make it at once.
   HTMLCanvasElement.prototype.toBlob = function (done, type) { size = [this.width, this.height]; done(new Blob([Uint8Array.from(atob(this.toDataURL(type).split(",")[1]), (c) => c.charCodeAt(0))], { type })); };
-  const clipboard = { write: async ([item]) => { if (refuse) throw new DOMException("no", "NotAllowedError"); copied = await item.getType("image/png"); } };
+  const clipboard = { write: async ([item]) => { started = true; if (refuse) throw new DOMException("no", "NotAllowedError"); copied = await item.getType("image/png"); } };
   const offer = (value) => Object.defineProperty(navigator, "clipboard", { value, configurable: true }); // Nobody's own clipboard is replaced.
   offer(clipboard);
   while (!find(".card")) await pause();
   const button = (...names) => [...document.querySelectorAll("button")].find((b) => names.includes(b.textContent));
-  const copy = async () => { drawn = []; copied = null; button("Copy image", "Copied").click(); await pause(); return { words: drawn.join("").replace(/\u200b/g, ""), says: button("Copy image", "Copied").textContent, spoken: find("[aria-live]").textContent, note: find(".note")?.textContent ?? "", size: copied && [copied.type, copied.size > 10000, ...size] }; };
+  const copy = async () => { drawn = []; copied = null; started = false; button("Copy image", "Copied").click(); const atOnce = started; await pause(); return { atOnce, words: drawn.join("").replace(/\u200b/g, ""), says: button("Copy image", "Copied").textContent, spoken: find("[aria-live]").textContent, note: find(".note")?.textContent ?? "", size: copied && [copied.type, copied.size > 10000, ...size] }; };
   const save = async () => { drawn = []; [...document.querySelectorAll("button")].find((b) => b.textContent === "Save image").click(); await pause(); await pause(); await pause(); return drawn.join("").replace(/\u200b/g, ""); };
   for (const tab of document.querySelectorAll(".deck-tabs button")) {
     tab.click(); await pause();
@@ -171,10 +171,10 @@ class DeckTest(Home):
             self.assertTrue(card["unticked"], card["lead"])
         self.assertIn("projectsecret", "".join(card.get("ticked", "") for card in cards))
         self.assertTrue(all("secret" in card["ticked"] for card in cards if card["box"]))
-        # A copy is the saved picture, with names under the same box.
+        # A copy is the saved picture, with names under the same box. Safari refuses one that starts any later than the click.
         good = [(card["copy"], card["unticked"]) for card in cards] + [(card["tickedCopy"], card["ticked"]) for card in cards if card["box"]]
         for copy, saved in good + [(copy, cards[-1]["unticked"]) for copy in copies["twice"] + [copies["after"]]]:
-            self.assertEqual(copy, {"words": saved, "says": "Copied", "spoken": "Image copied", "note": "", "size": ["image/png", True, 1080, 1920]})
+            self.assertEqual(copy, {"atOnce": True, "words": saved, "says": "Copied", "spoken": "Image copied", "note": "", "size": ["image/png", True, 1080, 1920]})
         for why in ("refused", "none", "old", "undrawn"):
             self.assertEqual(copies[why]["says"], "Copy image", why)
             self.assertIn("Use Save image instead", copies[why]["note"], why)

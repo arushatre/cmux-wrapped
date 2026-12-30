@@ -1,11 +1,10 @@
 import { Account, Button, Buttons, Face, Heading, Name, SignIn, State, Status } from "../../components/parts.tsx";
 import { closedPage, pageRoute, reply } from "../../components/reply.tsx";
-import { Pane } from "../../components/ui.tsx";
+import { Pane, Run } from "../../components/ui.tsx";
 import { avatar, signedIn, type Person } from "../../lib/auth.ts";
 import { boardsOpen } from "../../lib/boards.ts";
-import { COMMAND } from "../../lib/deck.ts";
 
-const None = () => <State name="none" heading="This page needs a claim link."><p>Run <code className="wrap-anywhere">{`${COMMAND} share`}</code> on your Mac and open the claim link it prints.</p><p><Account /></p></State>;
+const None = () => <State name="none" heading="This page needs a claim link."><p>Run <Run what="share" /> on your Mac and open the claim link it prints.</p><p><Account /></p></State>;
 
 const Claim = ({ person }: { person: Person }) => <>
   <State name="start" shown heading="Looking at the link…" />
@@ -28,7 +27,7 @@ const Claim = ({ person }: { person: Person }) => <>
     </Pane>
   </div>
   <State name="done" heading={<>{"Attached to "}<Name>{`@${person.username}`}</Name></>}><p id="listed" /><p className="flex flex-wrap gap-x-6 gap-y-2"><a id="link" href="/account">See your link</a><Account /></p></State>
-  <State name="used" heading="This link is spent."><p>It was used or replaced, or it has expired. Run <code>cmux-wrapped share</code> again for a new one.</p><p><Account /></p></State>
+  <State name="used" heading="This link is spent."><p>It was used or replaced, or it has expired. Run <Run what="share" /> again for a new one.</p><p><Account /></p></State>
   <State name="trouble" heading="That didn’t work."><p id="trouble" /><Buttons><Button id="again">Try again</Button></Buttons></State>
 </>;
 

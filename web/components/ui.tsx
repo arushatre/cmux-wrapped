@@ -1,9 +1,13 @@
 // The pieces every page is made of. They hold no state, so that a page.tsx and a route handler can both draw them.
 import type { ReactNode } from "react";
+import { COMMAND } from "../deck/data.ts";
 
 export const REPO = "https://github.com/arushatre/cmux-wrapped";
 /** Where people write about something that isn't for a public issue. */
 export const ReportForm = () => <a href={`${REPO}/security/advisories/new`}>private report form</a>;
+
+/** A command that works whether or not cmux Wrapped is installed. It is long, so it may break anywhere. */
+export const Run = ({ what }: { what: string }) => <code className="wrap-anywhere whitespace-normal">{`${COMMAND} ${what}`}</code>;
 
 /** What goes around every page. The footer's own tag stays bare, which a test looks for. */
 export const Frame = ({ children }: { children: ReactNode }) => (

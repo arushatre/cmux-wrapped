@@ -383,7 +383,7 @@ class ShareTest(Cli):
     def test_a_temporary_copy_never_names_a_command_it_did_not_leave_behind(self):
         def run():
             said = [self.run_cli()[1], self.run_cli("share", "--yes")[1], self.answer("n", "share")[1]]
-            said += [self.run_cli("uninstall")[1], self.run_cli("uninstall", "--purge", "--yes")[1]]
+            said += [self.run_cli("status")[1], self.run_cli("uninstall")[1], self.run_cli("uninstall", "--purge", "--yes")[1]]
             self.site.answer = (503, {}, b'{"error": "Try later."}')
             said += [self.run_cli("share", "--yes")[1], self.run_cli("unshare")[1]]
             self.site.answer = None

@@ -1,11 +1,10 @@
 import type { ReactNode } from "react";
 import { Account, Ask, Button, Buttons, Done, Face, Heading, InviteLink, SignIn, Status } from "../../components/parts.tsx";
 import { pageRoute, reply } from "../../components/reply.tsx";
-import { Notice, Pane, ReportForm } from "../../components/ui.tsx";
+import { Notice, Pane, ReportForm, Run } from "../../components/ui.tsx";
 import { avatar, signedIn, type Person } from "../../lib/auth.ts";
 import { boardsOpen } from "../../lib/boards.ts";
 import { db, rpc } from "../../lib/db.ts";
-import { COMMAND } from "../../lib/deck.ts";
 import { siteUrl } from "../../lib/http.ts";
 
 const NOTICES: Record<string, ReactNode> = {
@@ -21,7 +20,7 @@ const YourLink = ({ link }: { link?: Link }) => link ? <>
   <p className="font-mono text-[15px]/6 wrap-anywhere"><a href={`/s/${link.id}`}>{siteUrl(`/s/${link.id}`)}</a></p>
   <p>{`Online since ${date(link.created_at)}. Last updated ${date(link.updated_at)}.`}</p>
   <Buttons><Button plain data-ask="delete-link">Delete my link</Button></Buttons>
-</> : boardsOpen() ? <p>None yet. Run <code className="wrap-anywhere">{`${COMMAND} share`}</code> on your Mac and open the claim link it prints.</p>
+</> : boardsOpen() ? <p>None yet. Run <Run what="share" /> on your Mac and open the claim link it prints.</p>
   : <p>None. Links can’t be attached while leaderboards are closed.</p>;
 
 type Board = { id: string; name: string; mine: boolean; members: number };
@@ -61,7 +60,7 @@ const Mine = ({ person, link, boards }: { person: Person; link?: Link; boards?: 
   {link && <>
     <Ask name="delete-link" path="/api/me/share" question="Delete your link?" yes="Delete my link">
       <p>The page and its preview image go offline, and your numbers leave every board. Your account and friend boards stay.</p>
-      <p>Running <code>cmux-wrapped share</code> on that Mac again puts it back online.</p>
+      <p>Running <Run what="share" /> on that Mac again puts it back online.</p>
     </Ask>
     <Done name="delete-link" heading="Your link is deleted." text="The page is offline and your numbers are off the boards. Chat apps may keep their own copy of the preview image." link={<Account />} />
   </>}
@@ -75,7 +74,7 @@ const Mine = ({ person, link, boards }: { person: Person; link?: Link; boards?: 
       <li>friend boards you own, for everyone on them</li>
       <li>your place on other people’s boards</li>
     </ul>
-    <p>A link that another Mac’s link replaced isn’t attached to you any more, so it stays online. Only <code>cmux-wrapped unshare</code> on that Mac removes it.</p>
+    <p>A link that another Mac’s link replaced isn’t attached to you any more, so it stays online. Only <Run what="unshare" /> on that Mac removes it.</p>
     <p>Supabase, which runs the sign-in, and Vercel keep logs of their own. Deleting here doesn’t reach those.</p>
   </Ask>
   <Done name="delete-account" heading="Your account is deleted." text="Everything on the list is gone, and you’re signed out. Decks on your Mac are untouched." link={<a href="/account">Back to sign-in</a>} />

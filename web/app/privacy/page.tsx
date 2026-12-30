@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { Pane, REPO, ReportForm } from "../../components/ui.tsx";
+import { Pane, REPO, ReportForm, Run } from "../../components/ui.tsx";
 
 export const metadata: Metadata = {
   title: "Privacy: cmux Wrapped",
@@ -55,7 +55,7 @@ const PARTS: [id: string, tab: string, heading: string, body: ReactNode][] = [
   </>],
   ["deleting", "Deleting", "Deleting things", <>
     <dl className="flex flex-col gap-4 [&_dd]:text-quiet">
-      <div><dt><code>cmux-wrapped unshare</code></dt><dd>Deletes the link: its numbers, page and preview image, and its place on every board.</dd></div>
+      <div><dt><Run what="unshare" /></dt><dd>Deletes the link: its numbers, page and preview image, and its place on every board.</dd></div>
       <div><dt>“Delete my link” on {account}</dt><dd>The same, for the link attached to your account. The account stays.</dd></div>
       <div><dt>“Delete my account”, also there</dt><dd>Deletes your sign-in, profile, attached link and numbers, the friend boards you own, and your place on other people’s.</dd></div>
     </dl>
@@ -80,7 +80,7 @@ export default () => (
     <div className="grid gap-2 md:grid-cols-2">
       <Pane className="md:col-span-2">
         <h1 className="lit pb-2 text-[clamp(40px,7.2vw,104px)] leading-none font-semibold tracking-[-.04em]">Privacy, in plain words.</h1>
-        <p className="mt-6 max-w-[52ch] text-xl/8">cmux Wrapped sends nothing while it makes your deck. Only <code>cmux-wrapped share</code> puts anything online, and only after you say yes.</p>
+        <p className="mt-6 max-w-[52ch] text-xl/8">cmux Wrapped sends nothing while it makes your deck. Only its <code>share</code> command puts anything online, and only after you say yes.</p>
         <p className="mt-5 font-mono text-[13px] text-quiet">Last updated 29 December 2026.</p>
       </Pane>
       {PARTS.map(([id, , heading, body], i) => (

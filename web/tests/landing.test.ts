@@ -112,7 +112,7 @@ test("the privacy page names everything an upload can hold", async () => {
 
 test("the privacy page is dated, and says how to delete things and whom to ask, without an email address", async () => {
   const { text } = await get("/privacy");
-  for (const part of [/Last updated \d+ \w+ 20\d\d/, /cmux-wrapped unshare/, /href="\/account"/, /share\.json/, /security\/advisories\/new/, /never the address/, /Vercel/, /Supabase/, /email address/]) assert.match(text, part);
+  for (const part of [/Last updated \d+ \w+ 20\d\d/, /uvx git\+https:\S+ unshare</, /href="\/account"/, /share\.json/, /security\/advisories\/new/, /never the address/, /Vercel/, /Supabase/, /email address/]) assert.match(text, part);
   // The names and times it gives are the ones the site sets.
   const auth = readFileSync(`${web}/lib/auth.ts`, "utf8");
   assert.deepEqual([...new Set(text.match(/__Host-\w+/g))].sort(), /name: ("\w+") \| ("\w+")/.exec(auth)!.slice(1).map((name) => `__Host-${JSON.parse(name)}`).sort());

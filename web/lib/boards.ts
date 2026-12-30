@@ -12,7 +12,7 @@ const mustBeOpen = () => {
   if (!boardsOpen()) throw new Refusal(404, "Leaderboards aren't open.");
 };
 
-export const usedClaim = () => new Refusal(410, "This claim link has already been used or has expired. Run cmux-wrapped share again for a new one.");
+export const usedClaim = () => new Refusal(410, "This claim link has already been used or has expired. Share again on your Mac for a new one.");
 export const deadInvite = () => new Refusal(410, "This invite link doesn't work any more. Ask the board's owner for a new one.");
 
 /** Someone trying a claim or invite token: who they are, and exactly the fields asked for. */
