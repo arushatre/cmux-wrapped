@@ -141,7 +141,7 @@ The numbers are also saved to `~/.cmux-wrapped/stats.json`. Its format is versio
 - Without the collector, focus, switches and workspaces go back only as far as cmux's event log. Prompts, sessions and requests go back further.
 - Reading without touching anything for over 15 minutes isn't counted as focus.
 - Without the collector, a script or agent that opens, closes or switches tabs, panes or workspaces looks like you, so it can count as focus while cmux is in front. While the collector runs, only keyboard and mouse input counts.
-- A prompt that an agent types into a terminal with `cmux send` looks like one of yours, so it counts.
+- A prompt that an agent types into a terminal with `cmux send`, or that a plugin or script runs with `claude -p`, looks like one of yours, so it counts.
 - Answers you type in the terminal, rather than in cmux's feed, aren't logged by cmux. They count as requests, but not towards the response time, approvals or denials.
 - When an answer isn't logged, other tool calls running in the same session can make a wait look shorter than it was.
 - Token counts exist only for Claude Code, which deletes old transcripts after about 30 days unless the collector has saved the counts.
